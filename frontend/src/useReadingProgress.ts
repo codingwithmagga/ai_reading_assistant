@@ -40,7 +40,7 @@ export function useReadingProgress({
   useEffect(() => {
     if (
       !chapterContent ||
-      !restorePosition ||
+      restorePosition === null ||
       chapterContent.id !== selectedChapterId
     ) {
       return;
