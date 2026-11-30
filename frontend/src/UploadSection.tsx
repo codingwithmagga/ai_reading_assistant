@@ -1,81 +1,85 @@
-import { FormEvent, useState } from "react";
-import { uploadBook } from "./api";
-import { Copy, getErrorMessage } from "./i18n";
+import { Button, Checkbox, FormControlLabel, Typography } from "@mui/material";
+import { Copy } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
+import { StatusNotice } from "./StatusNotice";
+import { useUpload } from "./useUpload";
 
 export function UploadSection({
   copy,
-  disabled,
-  onUploaded,
+  upload,
+  backupBusy,
 }: {
   copy: Copy;
-  disabled: boolean;
-  onUploaded: () => Promise<void>;
+  upload: ReturnType<typeof useUpload>;
+  backupBusy: boolean;
 }) {
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadMessage, setUploadMessage] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [retryFailed, setRetryFailed] = useState(false);
-
-  async function submitUpload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedFile || uploading) return;
-    const form = event.currentTarget;
-    setUploading(true);
-    setUploadError(null);
-    setUploadMessage(null);
-    try {
-      const uploadedBook = await uploadBook(selectedFile, retryFailed);
-      if (uploadedBook.status === "error" && uploadedBook.error) {
-        setUploadError(copy.previousParsingFailed);
-        return;
-      }
-      setUploadMessage(uploadedBook.reused ? copy.duplicateSuccess : copy.uploadSuccess);
-      setSelectedFile(null);
-      setRetryFailed(false);
-      form.reset();
-      await onUploaded();
-    } catch (error) {
-      setUploadError(getErrorMessage(error, copy));
-    } finally {
-      setUploading(false);
-    }
-  }
+  const {
+    uploading,
+    uploadError,
+    uploadMessage,
+    selectedFile,
+    setSelectedFile,
+    retryFailed,
+    setRetryFailed,
+    submitUpload,
+    dismissUploadError,
+  } = upload;
 
   return (
     <>
-      <form className="upload-form" onSubmit={submitUpload}>
-        <label htmlFor="book-file">{copy.chooseFile}</label>
-        <input
-          id="book-file"
-          type="file"
-          accept=".epub,application/epub+zip"
-          onChange={(event) => setSelectedFile(event.currentTarget.files?.[0] ?? null)}
-          disabled={uploading || disabled}
-        />
-        <label className="retry-parsing">
+        <form className="upload-form" onSubmit={submitUpload}>
+          <Button
+            component="label"
+            htmlFor="book-file"
+            variant="outlined"
+            disabled={uploading || backupBusy}
+          >
+            {copy.chooseFile}
+          </Button>
           <input
-            type="checkbox"
-            checked={retryFailed}
-            onChange={(event) => setRetryFailed(event.currentTarget.checked)}
-            disabled={uploading || disabled}
+            id="book-file"
+            type="file"
+            accept=".epub,application/epub+zip"
+            aria-label={copy.chooseFile}
+            hidden
+            onChange={(event) =>
+              setSelectedFile(
+                (event.target as HTMLInputElement).files?.[0] ?? null,
+              )
+            }
+            disabled={uploading || backupBusy}
           />
-          {copy.retryFailedParsing}
-        </label>
-        <button type="submit" disabled={!selectedFile || uploading || disabled}>
-          {uploading ? copy.uploading : copy.upload}
-        </button>
-        <span className="file-name">{selectedFile?.name ?? copy.noFile}</span>
-      </form>
-      {uploadError && (
-        <ErrorNotice
-          copy={copy}
-          message={`${copy.uploadError} ${uploadError}`}
-          onDismiss={() => setUploadError(null)}
-        />
-      )}
-      {uploadMessage && <p className="message success" role="status">{uploadMessage}</p>}
+          <FormControlLabel
+            className="retry-parsing"
+            control={
+              <Checkbox
+              checked={retryFailed}
+              onChange={(event) => setRetryFailed(event.currentTarget.checked)}
+              disabled={uploading || backupBusy}
+              />
+            }
+            label={copy.retryFailedParsing}
+          />
+          <Button type="submit" variant="contained" disabled={!selectedFile || uploading || backupBusy}>
+            {uploading ? copy.uploading : copy.upload}
+          </Button>
+          <Typography component="span" color="text.secondary" className="file-name">
+            {selectedFile?.name ?? copy.noFile}
+          </Typography>
+        </form>
+
+        {uploadError && (
+          <ErrorNotice
+            copy={copy}
+            message={`${copy.uploadError} ${uploadError}`}
+            onDismiss={dismissUploadError}
+          />
+        )}
+        {uploadMessage && (
+          <StatusNotice sx={{ mt: 2 }}>
+            {uploadMessage}
+          </StatusNotice>
+        )}
     </>
   );
 }

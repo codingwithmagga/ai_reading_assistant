@@ -1,26 +1,21 @@
 import { FormEvent, useState } from "react";
-import { Chapter, NotesExportResponse, getBookNotesExport } from "./api";
-import { Copy, getErrorMessage } from "./i18n";
-import { downloadNotesExport } from "./notesExport";
+import { Chapter } from "./api";
+import { Copy } from "./i18n";
 
-export function useManualPosition({
-  chapters,
-  copy,
-  bookId,
-}: {
-  chapters: Chapter[];
-  copy: Copy;
-  bookId: string;
-}) {
+/** A manually chosen notes position that overrides the reading position. */
+export function useManualPosition(copy: Copy) {
   const [manualPosition, setManualPosition] = useState<number | null>(null);
   const [manualChapterId, setManualChapterId] = useState("");
   const [percentage, setPercentage] = useState("0");
-  const [positionMethod, setPositionMethod] = useState<"chapter" | "percentage">("chapter");
+  const [positionMethod, setPositionMethod] = useState<"chapter" | "percentage">(
+    "chapter",
+  );
   const [manualPositionError, setManualPositionError] = useState<string | null>(null);
-  const [exportLoading, setExportLoading] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
 
-  function applyManualPosition(event: FormEvent<HTMLFormElement>) {
+  function applyManualPosition(
+    event: FormEvent<HTMLFormElement>,
+    chapters: Chapter[],
+  ) {
     event.preventDefault();
     if (positionMethod === "chapter") {
       const chapter = chapters.find((item) => item.id === manualChapterId);
@@ -49,37 +44,12 @@ export function useManualPosition({
       setManualPositionError(copy.noChapters);
       return;
     }
-    const totalPositions = chapters[chapters.length - 1]?.end_position ?? 0;
+    const totalPositions = chapters[chapters.length - 1].end_position;
     const firstPosition = chapters[0].start_position;
     setManualPosition(
-      firstPosition + Math.round((percent / 100) * (totalPositions - firstPosition)),
+      firstPosition +
+        Math.round((percent / 100) * (totalPositions - firstPosition)),
     );
-    setManualPositionError(null);
-  }
-
-  async function exportNotes(format: "json" | "markdown", position: number | null) {
-    if (position === null || exportLoading) return;
-    setExportLoading(true);
-    setExportError(null);
-    try {
-      const data: NotesExportResponse = await getBookNotesExport(bookId, position);
-      downloadNotesExport(data, format, copy);
-    } catch (error) {
-      setExportError(getErrorMessage(error, copy));
-    } finally {
-      setExportLoading(false);
-    }
-  }
-
-  function followReader() {
-    setManualPosition(null);
-    setManualPositionError(null);
-  }
-
-  function changeManualChapter(chapterId: string) {
-    const chapter = chapters.find((item) => item.id === chapterId);
-    if (chapter) setManualChapterId(chapter.id);
-    setManualPositionError(null);
   }
 
   return {
@@ -88,16 +58,24 @@ export function useManualPosition({
     setManualChapterId,
     percentage,
     positionMethod,
-    setPositionMethod,
     manualPositionError,
-    setManualPositionError,
-    setPercentage,
     applyManualPosition,
-    followReader,
-    changeManualChapter,
-    exportLoading,
-    exportError,
-    exportNotes,
-    clearExportError: () => setExportError(null),
+    followReader: () => {
+      setManualPosition(null);
+      setManualPositionError(null);
+    },
+    changeManualChapter: (chapterId: string) => {
+      setManualChapterId(chapterId);
+      setManualPositionError(null);
+    },
+    changePositionMethod: (value: "chapter" | "percentage") => {
+      setPositionMethod(value);
+      setManualPositionError(null);
+    },
+    changePercentage: (value: string) => {
+      setPercentage(value);
+      setManualPositionError(null);
+    },
+    dismissManualPositionError: () => setManualPositionError(null),
   };
 }

@@ -9,9 +9,9 @@ to help contributors navigate the code.
 
 - **Backend:** Python 3.12+, FastAPI, Pydantic, SQLAlchemy, and SQLite. Alembic
   manages schema migrations.
-- **Frontend:** React and TypeScript, built with Vite. `App.tsx` owns the
-  library, upload, language, and theme preferences; `Reader.tsx` owns reading
-  and notes workflows.
+- **Frontend:** React and TypeScript, built with Vite. `App.tsx` owns language
+  and theme preferences and switches between the library and `Reader.tsx`,
+  which composes the reading and notes workflows.
 - **PWA shell:** Vite PWA builds and registers a service worker that precaches
   only static frontend assets and falls back to the app shell for offline
   navigation. API requests and book data are not cached.
@@ -61,19 +61,24 @@ navigation boundaries is rejected instead of silently remapping saved data.
 
 ## Frontend responsibilities
 
-- `src/App.tsx` handles the library, upload, language selection, and view
-  selection.
-- `src/LibraryView.tsx` renders the library state and book actions.
-- `src/UploadSection.tsx` owns EPUB upload state and retry parsing.
-- `src/BackupSection.tsx` owns backup download and restore state.
+- `src/App.tsx` handles language and theme selection, connectivity and update
+  notices, and view selection.
+- `src/LibraryView.tsx` renders the library, its notices, and the book actions.
+- `src/UploadSection.tsx` and `src/BackupSection.tsx` render EPUB upload with
+  retry parsing, and backup download and restore.
+- `src/useLibraryBooks.ts`, `src/useUpload.ts`, and `src/useBackup.ts` own the
+  library state and requests. `App.tsx` calls them so selections, notices, and
+  running requests survive a visit to the reader.
 - `src/ExtractionControls.tsx` handles extraction range selection, start/resume
   actions, job status, polling, and safe extraction error display.
-- `src/Reader.tsx` handles chapter display, saved/manual reading positions,
-  lookup, characters, and recap.
-- `src/useManualPosition.ts` owns chapter/percentage position selection and
-  position-bounded notes export.
-- `src/useReadingProgress.ts` owns intersection tracking, save debouncing,
-  queued progress persistence, and restore scrolling.
+- `src/Reader.tsx` composes the reader hooks and views: chapter display,
+  saved/manual reading positions, lookup, characters, and recap.
+- `src/useReaderPosition.ts` owns initial loading, chapter content, and the
+  shown reading position.
+- `src/useReadingProgress.ts` owns restore scrolling, intersection tracking,
+  save debouncing, and queued progress persistence.
+- `src/useManualPosition.ts` owns chapter/percentage position selection.
+- `src/useNotesExport.ts` owns the position-bounded notes export.
 - `src/useReaderNotes.ts` owns lookup, entity-list, and recap requests for the
   active reading position.
 - The reader offers a chapter-overview view. Its backend response is position

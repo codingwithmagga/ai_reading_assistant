@@ -872,6 +872,61 @@ describe("App", () => {
     });
   });
 
+  it("keeps the library selection and notices while a book is open", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.uploadBook).mockRejectedValue(new Error("offline"));
+    render(<App />);
+    await screen.findByRole("heading", { name: "Test Book" });
+    fireEvent.change(screen.getByLabelText("EPUB-Datei auswählen"), {
+      target: { files: [new File(["epub"], "kept.epub")] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "EPUB hochladen" }));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Lesen" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Zurück zur Bibliothek" }),
+    );
+
+    expect(screen.getByText("kept.epub")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "EPUB hochladen" })).toBeEnabled();
+  });
+
+  it("reports a failed progress save and saves again on retry", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue([
+      {
+        id: "chapter-1",
+        book_id: book.id,
+        index: 0,
+        title: "Chapter",
+        start_position: 0,
+        end_position: 1,
+      },
+    ]);
+    vi.mocked(api.getReadingProgress).mockResolvedValue({
+      book_id: book.id,
+      current_position: 1,
+    });
+    vi.mocked(api.saveReadingProgress).mockRejectedValueOnce(new Error("offline"));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
+
+    const alert = await screen.findByRole("alert", {}, { timeout: 2000 });
+    expect(alert).toHaveTextContent("Leseposition konnte nicht gespeichert werden");
+    fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+
+    await waitFor(
+      () => expect(api.saveReadingProgress).toHaveBeenCalledTimes(2),
+      { timeout: 2000 },
+    );
+    expect(api.saveReadingProgress).toHaveBeenLastCalledWith(book.id, 1);
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+  });
+
   it("looks up the entered term at the manual position and renders result data as text", async () => {
     vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
     vi.mocked(api.getBooks).mockResolvedValue([book]);

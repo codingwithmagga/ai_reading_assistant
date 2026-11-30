@@ -1,85 +1,126 @@
+import { Button, Card, CardActions, CardContent, Typography } from "@mui/material";
 import { Book } from "./api";
 import { Copy, getStatusLabel } from "./i18n";
-import { ExtractionControls } from "./ExtractionControls";
+import { BackupSection } from "./BackupSection";
 import { ErrorNotice } from "./ErrorNotice";
+import { ExtractionControls } from "./ExtractionControls";
+import { StatusNotice } from "./StatusNotice";
+import { UploadSection } from "./UploadSection";
+import { useBackup } from "./useBackup";
+import { useLibraryBooks } from "./useLibraryBooks";
+import { useUpload } from "./useUpload";
 
 export function LibraryView({
   copy,
-  books,
-  loading,
-  error,
-  deletingBookId,
-  deleteError,
-  deleteMessage,
-  backupBusy,
-  uploading,
-  onRetry,
-  onDismissError,
+  library,
+  upload,
+  backup,
   onOpen,
-  onDelete,
 }: {
   copy: Copy;
-  books: Book[];
-  loading: boolean;
-  error: string | null;
-  deletingBookId: string | null;
-  deleteError: string | null;
-  deleteMessage: string | null;
-  backupBusy: boolean;
-  uploading: boolean;
-  onRetry: () => void;
-  onDismissError: () => void;
+  library: ReturnType<typeof useLibraryBooks>;
+  upload: ReturnType<typeof useUpload>;
+  backup: ReturnType<typeof useBackup>;
   onOpen: (book: Book) => void;
-  onDelete: (book: Book) => void;
 }) {
+  const {
+    books,
+    booksLoading,
+    booksError,
+    refreshBooks,
+    dismissBooksError,
+    removeBook,
+    deletingBookId,
+    deleteError,
+    deleteMessage,
+    dismissDeleteError,
+  } = library;
+
   return (
-    <>
+    <section aria-labelledby="library-heading" className="library">
+      <Typography component="h2" variant="h5" id="library-heading">
+        {copy.library}
+      </Typography>
+      <BackupSection copy={copy} backup={backup} uploading={upload.uploading} />
+      <UploadSection copy={copy} upload={upload} backupBusy={backup.backupBusy} />
       {deleteError && (
-        <ErrorNotice copy={copy} message={deleteError} onDismiss={() => onDismissError()} />
+        <ErrorNotice
+          copy={copy}
+          message={deleteError}
+          onDismiss={dismissDeleteError}
+        />
       )}
-      {deleteMessage && <p className="message success" role="status">{deleteMessage}</p>}
-      {loading && (
-        <p role="status" aria-live="polite">
+      {deleteMessage && (
+        <StatusNotice sx={{ mt: 2 }}>
+          {deleteMessage}
+        </StatusNotice>
+      )}
+      {booksLoading && (
+        <StatusNotice loading sx={{ mt: 2 }}>
           {books.length > 0 ? copy.refreshingBooks : copy.loadingBooks}
-        </p>
+        </StatusNotice>
       )}
-      {error && (
-        <ErrorNotice copy={copy} message={error} onDismiss={onDismissError}>
-          <button type="button" onClick={onRetry} disabled={loading}>{copy.retry}</button>
+      {booksError && (
+        <ErrorNotice
+          copy={copy}
+          message={booksError}
+          onDismiss={dismissBooksError}
+        >
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => void refreshBooks()}
+            disabled={booksLoading}
+          >
+            {copy.retry}
+          </Button>
         </ErrorNotice>
       )}
-      {!loading && !error && books.length === 0 ? (
-        <p className="empty-state">{copy.emptyLibrary}</p>
+      {!booksLoading && !booksError && books.length === 0 ? (
+        <Typography className="empty-state" sx={{ mt: 2 }}>
+          {copy.emptyLibrary}
+        </Typography>
       ) : books.length > 0 ? (
-        <ul className="book-list" aria-busy={loading}>
+        <ul className="book-list" aria-busy={booksLoading}>
           {books.map((book) => (
-            <li className="book-card" key={book.id}>
-              <div className="book-card-copy">
-                <h3>{book.title}</h3>
-                {book.author && <p>{copy.author}: {book.author}</p>}
-                <p>{copy.status}: {getStatusLabel(book.status, copy)}</p>
-              </div>
-              {["parsed", "extracting", "error", "ready"].includes(book.status) &&
-                <ExtractionControls book={book} copy={copy} />}
-              <button
-                type="button"
-                onClick={() => onOpen(book)}
-                disabled={book.status === "error" || backupBusy}
-              >
-                {copy.openBook}
-              </button>
-              <button
-                type="button"
-                className="danger-button"
-                onClick={() => onDelete(book)}
-                disabled={deletingBookId !== null || backupBusy || uploading}
-              >
-                {deletingBookId === book.id ? copy.deletingBook : copy.deleteBook}
-              </button>
-            </li>
+            <Card component="li" variant="outlined" className="book-card" key={book.id}>
+              <CardContent className="book-card-copy" sx={{ flex: "1 1 auto" }}>
+                <Typography component="h3" variant="h6">
+                  {book.title}
+                </Typography>
+                {book.author && (
+                  <Typography color="text.secondary">
+                    {copy.author}: {book.author}
+                  </Typography>
+                )}
+                <Typography color="text.secondary">
+                  {copy.status}: {getStatusLabel(book.status, copy)}
+                </Typography>
+              </CardContent>
+              {["parsed", "extracting", "error", "ready"].includes(
+                book.status,
+              ) && <ExtractionControls book={book} copy={copy} />}
+              <CardActions sx={{ alignSelf: "center", flexShrink: 0 }}>
+                <Button
+                  variant="contained"
+                  onClick={() => onOpen(book)}
+                  disabled={book.status === "error" || backup.backupBusy}
+                >
+                  {copy.openBook}
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  onClick={() => void removeBook(book)}
+                  disabled={deletingBookId !== null || backup.backupBusy || upload.uploading}
+                >
+                  {deletingBookId === book.id ? copy.deletingBook : copy.deleteBook}
+                </Button>
+              </CardActions>
+            </Card>
           ))}
         </ul>
       ) : null}
-    </>
+    </section>
   );
 }

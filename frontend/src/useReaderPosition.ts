@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Chapter,
   ChapterContent,
@@ -8,27 +8,28 @@ import {
 } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
 
+/** Loads the book and owns which chapter and reading position are shown. */
 export function useReaderPosition({
   bookId,
   copy,
-  onManualChapterChange,
+  onChapterShown,
 }: {
   bookId: string;
   copy: Copy;
-  onManualChapterChange: (chapterId: string) => void;
+  /** Must be stable: it is a dependency of the initial load. */
+  onChapterShown: (chapterId: string) => void;
 }) {
-  const [currentPosition, setCurrentPosition] = useState<number | null>(null);
-  const latestPosition = useRef<number | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
   const [chapterContent, setChapterContent] = useState<ChapterContent | null>(null);
+  const [currentPosition, setCurrentPosition] = useState<number | null>(null);
   const [readerLoading, setReaderLoading] = useState(true);
   const [chapterLoading, setChapterLoading] = useState(false);
   const [readerError, setReaderError] = useState<string | null>(null);
+  const [readyToTrack, setReadyToTrack] = useState(false);
   const [restorePosition, setRestorePosition] = useState<number | null>(null);
   const [retryReader, setRetryReader] = useState(0);
-  const callbackRef = useRef(onManualChapterChange);
-  callbackRef.current = onManualChapterChange;
+  const latestPosition = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,80 +41,113 @@ export function useReaderPosition({
       }
       try {
         const chapterList = await getChapters(bookId);
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         setChapters(chapterList);
         if (chapterList.length === 0) {
           setReaderLoading(false);
           return;
         }
+
         const savedProgress = await getReadingProgress(bookId);
-        if (!active) return;
+        if (!active) {
+          return;
+        }
+
         const savedPosition = savedProgress.current_position;
-        const initialChapter = savedPosition === null
-          ? chapterList[0]
-          : chapterList.find((chapter) =>
-              savedPosition >= chapter.start_position &&
-              savedPosition <= chapter.end_position,
-            ) ?? chapterList[0];
+        const initialChapter =
+          savedPosition === null
+            ? chapterList[0]
+            : chapterList.find(
+                (chapter) =>
+                  savedPosition >= chapter.start_position &&
+                  savedPosition <= chapter.end_position,
+              ) ?? chapterList[0];
         const initialPosition = savedPosition ?? initialChapter.start_position;
         setSelectedChapterId(initialChapter.id);
-        callbackRef.current(initialChapter.id);
+        onChapterShown(initialChapter.id);
         latestPosition.current = initialPosition;
         setCurrentPosition(initialPosition);
         setRestorePosition(initialPosition);
       } catch (error) {
-        if (active) setReaderError(getErrorMessage(error, copy));
+        if (active) {
+          setReaderError(getErrorMessage(error, copy));
+        }
       } finally {
-        if (active) setReaderLoading(false);
+        if (active) {
+          setReaderLoading(false);
+        }
       }
     })();
+
     return () => {
       active = false;
     };
-  }, [bookId, copy, retryReader, latestPosition]);
+  }, [bookId, copy, onChapterShown, retryReader]);
 
   useEffect(() => {
-    if (!selectedChapterId) return;
+    if (!selectedChapterId) {
+      return;
+    }
+
     let active = true;
     setChapterLoading(true);
     void (async () => {
       try {
         const chapter = await getChapterContent(bookId, selectedChapterId);
-        if (active) setChapterContent(chapter);
+        if (!active) {
+          return;
+        }
+        setChapterContent(chapter);
       } catch (error) {
-        if (active) setReaderError(getErrorMessage(error, copy));
+        if (active) {
+          setReaderError(getErrorMessage(error, copy));
+        }
       } finally {
-        if (active) setChapterLoading(false);
+        if (active) {
+          setChapterLoading(false);
+        }
       }
     })();
+
     return () => {
       active = false;
     };
   }, [bookId, copy, selectedChapterId]);
 
-  function changeChapter(chapter: Chapter) {
-    latestPosition.current = chapter.start_position;
-    setCurrentPosition(chapter.start_position);
-    setRestorePosition(chapter.start_position);
-    setSelectedChapterId(chapter.id);
-    callbackRef.current(chapter.id);
-  }
+  const showPosition = useCallback(
+    (chapterId: string, position: number) => {
+      latestPosition.current = position;
+      setCurrentPosition(position);
+      setRestorePosition(position);
+      setSelectedChapterId(chapterId);
+      onChapterShown(chapterId);
+      setReadyToTrack(false);
+      setReaderError(null);
+    },
+    [onChapterShown],
+  );
 
   return {
     chapters,
     selectedChapterId,
     chapterContent,
-    readerLoading,
-    chapterLoading,
-    readerError,
-    restorePosition,
-    setRestorePosition,
-    retryReader,
-    setReaderError,
     currentPosition,
     setCurrentPosition,
     latestPosition,
-    retryReaderLoad: () => setRetryReader((attempt) => attempt + 1),
-    changeChapter,
+    readerLoading,
+    chapterLoading,
+    readerError,
+    dismissReaderError: () => setReaderError(null),
+    retryReaderLoad: () => {
+      setReaderError(null);
+      setRetryReader((attempt) => attempt + 1);
+    },
+    readyToTrack,
+    setReadyToTrack,
+    restorePosition,
+    setRestorePosition,
+    showPosition,
   };
 }

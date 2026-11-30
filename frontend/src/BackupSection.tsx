@@ -1,88 +1,77 @@
-import { FormEvent, useState } from "react";
-import { getBackup, restoreBackup } from "./api";
-import { Copy, getErrorMessage } from "./i18n";
+import { Button, Card, CardContent, Typography } from "@mui/material";
+import { Copy } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
+import { StatusNotice } from "./StatusNotice";
+import { useBackup } from "./useBackup";
 
 export function BackupSection({
   copy,
-  disabled,
-  onRestored,
-  onBusyChange,
+  backup,
+  uploading,
 }: {
   copy: Copy;
-  disabled: boolean;
-  onRestored: () => Promise<void>;
-  onBusyChange: (busy: boolean) => void;
+  backup: ReturnType<typeof useBackup>;
+  uploading: boolean;
 }) {
-  const [backupFile, setBackupFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-
-  async function download() {
-    setBusy(true);
-    onBusyChange(true);
-    onBusyChange(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const blob = await getBackup();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "reading-assistant-backup.json";
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (requestError) {
-      setError(`${copy.backupDownloadFailed} ${getErrorMessage(requestError, copy)}`);
-    } finally {
-      setBusy(false);
-      onBusyChange(false);
-    }
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!backupFile || busy || !window.confirm(copy.backupConfirm)) return;
-    const form = event.currentTarget;
-    setBusy(true);
-    onBusyChange(true);
-    setError(null);
-    setMessage(null);
-    try {
-      await restoreBackup(backupFile);
-      setBackupFile(null);
-      form.reset();
-      setMessage(copy.backupSuccess);
-      await onRestored();
-    } catch (requestError) {
-      setError(`${copy.backupRestoreFailed} ${getErrorMessage(requestError, copy)}`);
-    } finally {
-      setBusy(false);
-      onBusyChange(false);
-    }
-  }
+  const {
+    backupBusy,
+    backupError,
+    backupMessage,
+    backupFile,
+    setBackupFile,
+    downloadBackup,
+    submitBackup,
+    dismissBackupError,
+  } = backup;
 
   return (
-    <section aria-labelledby="backup-heading">
-      <h3 id="backup-heading">{copy.backupTitle}</h3>
-      <p>{copy.backupHelp}</p>
-      <button type="button" onClick={() => void download()} disabled={busy || disabled}>
-        {busy ? copy.backupWorking : copy.backupDownload}
-      </button>
-      <form className="upload-form" onSubmit={submit}>
-        <label htmlFor="backup-file">{copy.backupFile}</label>
-        <input
-          id="backup-file"
-          type="file"
-          accept=".json,application/json"
-          onChange={(event) => setBackupFile(event.currentTarget.files?.[0] ?? null)}
-          disabled={busy || disabled}
-        />
-        <button type="submit" disabled={!backupFile || busy || disabled}>{copy.backupRestore}</button>
-      </form>
-      {error && <ErrorNotice copy={copy} message={error} onDismiss={() => setError(null)} />}
-      {message && <p className="message success" role="status">{message}</p>}
-    </section>
+        <Card component="section" variant="outlined" aria-labelledby="backup-heading" sx={{ mb: 2 }}>
+          <CardContent>
+          <Typography component="h3" variant="h6" id="backup-heading">
+            {copy.backupTitle}
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>
+            {copy.backupHelp}
+          </Typography>
+          <Button
+            onClick={() => void downloadBackup()}
+            disabled={backupBusy || uploading}
+          >
+            {backupBusy ? copy.backupWorking : copy.backupDownload}
+          </Button>
+          <form className="upload-form" onSubmit={submitBackup}>
+            <Button
+              component="label"
+              htmlFor="backup-file"
+              variant="outlined"
+              disabled={backupBusy || uploading}
+            >
+              {copy.backupFile}
+            </Button>
+            <input
+              id="backup-file"
+              type="file"
+              accept=".json,application/json"
+              aria-label={copy.backupFile}
+              hidden
+              onChange={(event) =>
+                setBackupFile(
+                  (event.target as HTMLInputElement).files?.[0] ?? null,
+                )
+              }
+              disabled={backupBusy || uploading}
+            />
+            <Button type="submit" variant="contained" disabled={!backupFile || backupBusy || uploading}>
+              {copy.backupRestore}
+            </Button>
+          </form>
+          {backupError && (
+            <ErrorNotice copy={copy} message={backupError} onDismiss={dismissBackupError} />
+          )}
+          {backupMessage && (
+            <StatusNotice sx={{ mt: 2 }}>{backupMessage}</StatusNotice>
+          )}
+          </CardContent>
+        </Card>
   );
 }

@@ -1,14 +1,16 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { Button, LinearProgress, Typography } from "@mui/material";
 import {
+  Book,
   Chapter,
   ExtractionJob,
   getBookJobs,
   getChapters,
   startExtractionJob,
-  Book,
 } from "./api";
 import { Copy, getErrorMessage, getExtractionErrorMessage } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
+import { StatusNotice } from "./StatusNotice";
 
 interface ExtractionControlsProps {
   book: Book;
@@ -37,7 +39,9 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
     setLoading(true);
     Promise.all([getChapters(book.id), getBookJobs(book.id)])
       .then(([bookChapters, jobs]) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         const extractionJob = jobs.find((item) => item.type === "extraction") ?? null;
         setChapters(bookChapters);
         setJob(extractionJob);
@@ -52,30 +56,43 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
         setError(null);
       })
       .catch(() => {
-        if (active) setError(copy.extractionStatusFailed);
+        if (active) {
+          setError(copy.extractionStatusFailed);
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       });
+
     return () => {
       active = false;
     };
   }, [book.id, copy]);
 
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive) {
+      return;
+    }
+
     let active = true;
     const poll = async () => {
       try {
         const jobs = await getBookJobs(book.id);
         if (active) {
-          const extractionJob = jobs.find((item) => item.type === "extraction") ?? null;
+          const extractionJob =
+            jobs.find((item) => item.type === "extraction") ?? null;
           setJob(extractionJob);
-          if (extractionJob?.status === "completed") setChapterLimit("all");
+          if (extractionJob?.status === "completed") {
+            setChapterLimit("all");
+          }
           setError(null);
         }
       } catch {
-        if (active) setError(copy.extractionStatusFailed);
+        if (active) {
+          setError(copy.extractionStatusFailed);
+        }
       }
     };
     const interval = window.setInterval(() => void poll(), 1000);
@@ -87,15 +104,21 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
 
   async function submitExtraction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (startingRef.current || !chapters?.length) return;
+    if (startingRef.current || !chapters?.length) {
+      return;
+    }
+
     startingRef.current = true;
     setStarting(true);
     setError(null);
-    const maxChapterIndex = chapterLimit === "all" ? null : Number(chapterLimit);
+    const maxChapterIndex =
+      chapterLimit === "all" ? null : Number(chapterLimit);
     try {
       setJob(await startExtractionJob(book.id, maxChapterIndex, Number(chapterStart)));
     } catch (requestError) {
-      setError(`${copy.extractionRequestFailed} ${getErrorMessage(requestError, copy)}`);
+      setError(
+        `${copy.extractionRequestFailed} ${getErrorMessage(requestError, copy)}`,
+      );
     } finally {
       startingRef.current = false;
       setStarting(false);
@@ -122,8 +145,14 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
 
   return (
     <div className="extraction-controls">
-      {loading && <p role="status" aria-live="polite">{copy.extractionCheck}</p>}
-      {error && <ErrorNotice copy={copy} message={error} onDismiss={() => setError(null)} />}
+      {loading && (
+        <StatusNotice loading>
+          {copy.extractionCheck}
+        </StatusNotice>
+      )}
+      {error && (
+        <ErrorNotice copy={copy} message={error} onDismiss={() => setError(null)} />
+      )}
       {job && (
         <div className="extraction-status" aria-live="polite">
           <p>
@@ -132,7 +161,12 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
               : copy.extractionStatuses[job.status]}
           </p>
           <div className="extraction-progress">
-            <progress max={100} value={job.progress} aria-label={copy.extractionProgress} />
+            <LinearProgress
+              variant="determinate"
+              value={job.progress}
+              aria-label={copy.extractionProgress}
+              role="progressbar"
+            />
             <span>{job.progress}%</span>
           </div>
           {job.status === "error" && (
@@ -149,12 +183,14 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
       )}
       {canStart && chapters && (
         <form className="extraction-form" onSubmit={submitExtraction}>
-          <label htmlFor={`extraction-start-${book.id}`}>{copy.extractionFrom}</label>
+          <label htmlFor={`extraction-start-${book.id}`}>
+            {copy.extractionFrom}
+          </label>
           <select
             id={`extraction-start-${book.id}`}
             value={chapterStart}
             onChange={(event) => {
-              const start = event.currentTarget.value;
+              const start = event.target.value;
               setChapterStart(start);
               if (chapterLimit !== "all" && Number(chapterLimit) < Number(start)) {
                 setChapterLimit("all");
@@ -168,11 +204,13 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
               </option>
             ))}
           </select>
-          <label htmlFor={`extraction-limit-${book.id}`}>{copy.extractionThrough}</label>
+          <label htmlFor={`extraction-limit-${book.id}`}>
+            {copy.extractionThrough}
+          </label>
           <select
             id={`extraction-limit-${book.id}`}
             value={chapterLimit}
-            onChange={(event) => setChapterLimit(event.currentTarget.value)}
+            onChange={(event) => setChapterLimit(event.target.value)}
             disabled={starting}
           >
             <option value="all">{copy.allChapters}</option>
@@ -184,8 +222,12 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
                 </option>
               ))}
           </select>
-          <p>{copy.extractionRangeWarning}</p>
-          <button type="submit" disabled={starting}>{submitLabel}</button>
+          <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>
+            {copy.extractionRangeWarning}
+          </Typography>
+          <Button type="submit" variant="contained" disabled={starting}>
+            {submitLabel}
+          </Button>
         </form>
       )}
     </div>
