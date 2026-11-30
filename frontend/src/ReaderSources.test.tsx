@@ -89,6 +89,8 @@ const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   scrollIntoView.mockReset();
+  // jsdom does not implement page scrolling.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   Element.prototype.scrollIntoView = scrollIntoView;
   TestIntersectionObserver.active = null;
   vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
@@ -252,6 +254,34 @@ describe("Source jumps", () => {
       text.compareDocumentPosition(returnButton()!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it.each([
+    { occasion: "opening the book", act: async () => {} },
+    { occasion: "jumping to a source", act: jumpFromOverview },
+    {
+      occasion: "returning to the reader",
+      act: async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+        vi.mocked(window.scrollTo).mockClear();
+        scrollIntoView.mockClear();
+        fireEvent.click(screen.getByRole("button", { name: "Leser" }));
+        await expectScrolledTo(4);
+      },
+    },
+  ])("leave the page at the top after $occasion", async ({ act: occasion }) => {
+    await openReader();
+
+    await occasion();
+
+    expect(window.scrollTo).toHaveBeenLastCalledWith({
+      top: 0,
+      behavior: "instant",
+    });
+    // Scrolling to the paragraph also moves the page, so the reset comes last.
+    expect(
+      Math.max(...vi.mocked(window.scrollTo).mock.invocationCallOrder),
+    ).toBeGreaterThan(Math.max(...scrollIntoView.mock.invocationCallOrder));
   });
 
   it("return to the reading position and track scrolling again", async () => {

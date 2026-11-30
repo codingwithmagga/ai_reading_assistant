@@ -73,6 +73,8 @@ export function useReadingProgress({
     const target = document.getElementById(`paragraph-${restorePosition}`);
     // An animated scroll would be observed halfway and track earlier text.
     target?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    // That also moves the page; only the text box should end up scrolled.
+    window.scrollTo({ top: 0, behavior: "instant" });
     restoredScrollTop.current = scrollContainer.current?.scrollTop ?? null;
     setRestorePosition(null);
     setReadyToTrack(true);
