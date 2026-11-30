@@ -211,6 +211,38 @@ async function expectNoDialog() {
   );
 }
 
+/** The header chip shows the reading position as a percentage of the book. */
+function expectReadingPosition(percent: number) {
+  expect(
+    screen.getByRole("button", { name: `Stand: ${percent} %` }),
+  ).toBeInTheDocument();
+}
+
+async function openPosition() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: /^(Stand|Manuell):/ }),
+  );
+  return screen.getByRole("dialog");
+}
+
+function applyPosition() {
+  fireEvent.click(screen.getByRole("button", { name: "Position übernehmen" }));
+}
+
+async function applyManualChapter(chapterId: string) {
+  await openPosition();
+  fireEvent.change(screen.getByLabelText("Kapitel für Notizen"), {
+    target: { value: chapterId },
+  });
+  applyPosition();
+  await expectNoDialog();
+}
+
+function exportNotes(menuItem: string) {
+  fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: menuItem }));
+}
+
 describe("App", () => {
   it("deletes a book only after confirmation and refreshes the library", async () => {
     vi.mocked(api.getBooks)
@@ -747,7 +779,8 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Lesen" }));
     await screen.findByRole("button", { name: "Zurück zur Bibliothek" });
-    expect(within(header).queryByRole("button")).not.toBeInTheDocument();
+    // The reader brings its own header.
+    expect(header).not.toBeInTheDocument();
   });
 
   it("shows language, theme, and backup on the settings page", async () => {
@@ -960,53 +993,65 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lesen" }));
 
     expect(await screen.findByText("The restored paragraph.")).toBeInTheDocument();
-    expect(screen.getByText(/Leseposition:/)).toHaveTextContent("4 von 4");
+    expectReadingPosition(100);
     expect(api.getChapterContent).toHaveBeenCalledWith(book.id, "chapter-2");
 
     await waitFor(() => {
       expect(api.saveReadingProgress).toHaveBeenCalledWith(book.id, 3);
     });
     vi.mocked(api.saveReadingProgress).mockClear();
+    await openPosition();
     vi.useFakeTimers();
 
     fireEvent.change(screen.getByLabelText("Kapitel für Notizen"), {
       target: { value: "chapter-1" },
     });
     expect(screen.queryByLabelText("Absatz im Kapitel")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Position übernehmen" }));
-
-    expect(screen.getByText(/Manuelle Position aktiv/)).toHaveTextContent(
-      "Manuelle Position aktiv",
-    );
-    expect(screen.getByText("1 von 4")).toBeInTheDocument();
-    expect(screen.getByText(/Leseposition:/)).toHaveTextContent("4 von 4");
+    applyPosition();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(600);
     });
     expect(api.saveReadingProgress).not.toHaveBeenCalled();
     vi.useRealTimers();
+    await expectNoDialog();
+    expect(
+      screen.getByRole("button", { name: "Manuell: 0 %" }),
+    ).toBeInTheDocument();
 
+    const manual = await openPosition();
+    expect(screen.getByText(/Manuelle Position aktiv/)).toHaveTextContent(
+      "Manuelle Position aktiv",
+    );
+    expect(manual).toHaveTextContent("Position für Notizen: 1 von 4");
+    expect(manual).toHaveTextContent("Leseposition: 4 von 4");
     fireEvent.change(screen.getByLabelText("Eingabemethode"), {
       target: { value: "percentage" },
     });
     fireEvent.change(screen.getByLabelText("Fortschritt in Prozent"), {
       target: { value: "101" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Position übernehmen" }));
+    applyPosition();
     expect(screen.getByRole("alert")).toHaveTextContent("zwischen 0 und 100");
 
     fireEvent.change(screen.getByLabelText("Fortschritt in Prozent"), {
       target: { value: "50" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Position übernehmen" }));
-    expect(screen.getByText("3 von 4")).toBeInTheDocument();
+    applyPosition();
+    await expectNoDialog();
+    expect(await openPosition()).toHaveTextContent(
+      "Position für Notizen: 3 von 4",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Schließen" }));
+    await expectNoDialog();
     fireEvent.click(
       screen.getByRole("button", { name: "Reader-Position verwenden" }),
     );
-    expect(screen.getByText(/Folgt der aktuellen Leseposition/)).toHaveTextContent(
+    expectReadingPosition(100);
+    expect(await openPosition()).toHaveTextContent(
       "Folgt der aktuellen Leseposition",
     );
-    expect(screen.getByText("4 von 4")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Schließen" }));
+    await expectNoDialog();
 
     const readerScroll = document.querySelector(".reader-scroll");
     const firstParagraph = screen.getByText("A paragraph.");
@@ -1148,7 +1193,7 @@ describe("App", () => {
       .mockReturnValue({ top: 30, bottom: 60 } as DOMRect);
     act(() => TestIntersectionObserver.latest.trigger(previous));
 
-    expect(screen.getByText(/Leseposition:/)).toHaveTextContent("3 von 3");
+    expectReadingPosition(100);
     await waitFor(
       () => expect(api.saveReadingProgress).toHaveBeenCalledWith(book.id, 2),
       { timeout: 2000 },
@@ -1160,7 +1205,7 @@ describe("App", () => {
     });
     act(() => TestIntersectionObserver.latest.trigger(previous));
 
-    expect(screen.getByText(/Leseposition:/)).toHaveTextContent("2 von 3");
+    expectReadingPosition(50);
     await waitFor(
       () =>
         expect(api.saveReadingProgress).toHaveBeenLastCalledWith(book.id, 1),
@@ -1233,7 +1278,7 @@ describe("App", () => {
     });
     act(() => TestIntersectionObserver.latest.trigger(next));
 
-    expect(screen.getByText(/Leseposition:/)).toHaveTextContent("2 von 4");
+    expectReadingPosition(33);
     await waitFor(
       () =>
         expect(api.saveReadingProgress).toHaveBeenLastCalledWith(book.id, 1),
@@ -1302,7 +1347,7 @@ describe("App", () => {
     await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(initial));
     scrollTo(screen.getByText("Paragraph 2."));
 
-    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
     if (selectChapter) {
       fireEvent.change(screen.getByLabelText("Kapitel auswählen"), {
         target: { value: selectChapter },
@@ -1310,20 +1355,16 @@ describe("App", () => {
       await waitFor(() => expect(api.getChapterContent).toHaveBeenCalledTimes(2));
     }
     scrollIntoView.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Leser" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
 
     const restored = await screen.findByText(`Paragraph ${shown}.`);
     await waitFor(() =>
       expect(scrollIntoView.mock.contexts).toContain(restored),
     );
-    expect(screen.getByText(/Leseposition:/)).toHaveTextContent(
-      `${shown + 1} von 6`,
-    );
+    expectReadingPosition(shown * 20);
     scrollTo(screen.getByText(`Paragraph ${next}.`));
 
-    expect(screen.getByText(/Leseposition:/)).toHaveTextContent(
-      `${next + 1} von 6`,
-    );
+    expectReadingPosition(next * 20);
     await waitFor(
       () =>
         expect(api.saveReadingProgress).toHaveBeenLastCalledWith(
@@ -1412,10 +1453,7 @@ describe("App", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
     await screen.findByText("She notices a map.");
 
-    fireEvent.change(screen.getByLabelText("Kapitel für Notizen"), {
-      target: { value: "chapter-1" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Position übernehmen" }));
+    await applyManualChapter("chapter-1");
     fireEvent.change(screen.getByLabelText("Figur, Ort oder Begriff"), {
       target: { value: "Liora" },
     });
@@ -1440,11 +1478,11 @@ describe("App", () => {
       screen.getByRole("button", { name: "Zur Stelle im Buch" }),
     );
     // A source jump shows the passage without moving the reading position.
-    expect(screen.getByText("Leseposition: 1 von 2")).toBeInTheDocument();
     expect(screen.getByText("She notices a map.")).toHaveAttribute(
       "aria-current",
       "location",
     );
+    expect(await openPosition()).toHaveTextContent("Leseposition: 1 von 2");
   });
 
   it("exports notes at the active notes position in JSON and Markdown", async () => {
@@ -1519,17 +1557,14 @@ describe("App", () => {
 
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
-    await screen.findByText("Folgt der aktuellen Leseposition im Reader.");
-    fireEvent.change(screen.getByLabelText("Kapitel für Notizen"), {
-      target: { value: "chapter-1" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Position übernehmen" }));
+    await applyManualChapter("chapter-1");
 
-    fireEvent.click(screen.getByRole("button", { name: "JSON herunterladen" }));
+    exportNotes("JSON herunterladen");
     await waitFor(() => {
       expect(api.getBookNotesExport).toHaveBeenCalledWith(book.id, 0);
     });
-    fireEvent.click(screen.getByRole("button", { name: "Markdown herunterladen" }));
+    await waitFor(() => expect(downloads).toHaveLength(1));
+    exportNotes("Markdown herunterladen");
     await waitFor(() => {
       expect(api.getBookNotesExport).toHaveBeenCalledTimes(2);
     });
@@ -1741,10 +1776,10 @@ describe("App", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
     await screen.findByLabelText("Bekannten Eintrag auswählen");
-    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
     expect(await screen.findByRole("heading", { name: "First chapter" })).toBeInTheDocument();
     expect(screen.getByText("Liora:", { exact: false })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Leser" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
     expect(screen.getByLabelText("Eintragstyp")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Eintragstyp"), {
       target: { value: "person" },
@@ -1760,12 +1795,9 @@ describe("App", () => {
     expect(screen.getByLabelText("Bekannten Eintrag auswählen")).toHaveValue("Liora");
     expect(api.getBookEntities).toHaveBeenCalledWith(book.id, 0);
 
-    fireEvent.change(screen.getByLabelText("Kapitel für Notizen"), {
-      target: { value: "chapter-1" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Position übernehmen" }));
+    await applyManualChapter("chapter-1");
 
-    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
     expect(await screen.findByText("Liora finds a key.")).toBeInTheDocument();
     const overviewSource = screen.getByText("She found a small key.");
     expect(overviewSource).not.toBeVisible();
@@ -1895,7 +1927,7 @@ describe("App", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "Entdeckte Personen" }),
+      await screen.findByRole("tab", { name: "Personen" }),
     );
 
     expect(await screen.findByRole("heading", { name: "Liora" })).toBeInTheDocument();
@@ -1950,7 +1982,7 @@ describe("App", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
 
     expect(await screen.findByText("The reader remains available.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
     expect(
       await screen.findByText(/Notizen konnten nicht geladen/),
     ).toBeInTheDocument();
@@ -1959,7 +1991,7 @@ describe("App", () => {
     expect(
       await screen.findByText(/Bis zu dieser Position gibt es keine Kapitelübersicht/),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Leser" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
     expect(screen.getByText("The reader remains available.")).toBeInTheDocument();
   });
 });

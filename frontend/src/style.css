@@ -49,8 +49,7 @@ body {
 }
 
 .library,
-.settings,
-.reader {
+.settings {
   padding-top: var(--space-3);
 }
 
@@ -189,45 +188,69 @@ body {
   background: var(--color-surface);
 }
 
-.reader-toolbar {
-  margin-bottom: var(--space-2);
+/* The header must reach the top edge to stay there. */
+.app-shell:has(> .reader) {
+  padding-top: 0;
 }
 
-.reader-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+.reader-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   margin-bottom: var(--space-2);
+  padding: var(--space-1) 0 0;
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-background);
 }
 
-.chapter-position {
-  margin: var(--space-1) 0;
-  text-align: right;
+.reader-header-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
-.notes-position {
-  display: grid;
-  grid-template-columns: minmax(12rem, 0.8fr) minmax(18rem, 1.2fr);
-  gap: var(--space-2);
-  margin: var(--space-2) 0;
-  padding: var(--space-2);
+.reader-title {
+  flex: 1;
+  min-width: 0;
 }
 
+/* Two classes outrank MUI's width rules. */
+.reader-header .reader-chapter {
+  width: min(16rem, 40%);
+}
+
+.reader-header-views {
+  justify-content: space-between;
+  min-height: 3.5rem;
+}
+
+.reader-tabs {
+  flex: 0 1 28rem;
+  min-width: 0;
+}
+
+.reader-position {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.notes-position,
 .notes-position-status {
   display: grid;
   align-content: start;
+  gap: var(--space-2);
+}
+
+.notes-position-status {
+  justify-items: start;
   gap: var(--space-half);
-  padding: 0;
 }
 
 .manual-position-form {
   display: grid;
-  align-content: start;
-  justify-self: end;
   gap: var(--space-1-5);
-  width: min(100%, 22rem);
 }
 
 .manual-position-fields {
@@ -294,16 +317,11 @@ body {
   gap: var(--space-1);
 }
 
-.export-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  gap: var(--space-1);
-}
-
-.export-actions .MuiButton-root {
-  width: 100%;
-  min-width: 0;
+/* Wraps the export hint instead of widening the menu. */
+.export-position.MuiListSubheader-root {
+  max-width: 18rem;
+  line-height: 1.55;
+  padding-block: var(--space-1);
 }
 
 .help-text,
@@ -410,10 +428,6 @@ body {
     width: min(100% - 1.25rem, 68rem);
   }
 
-  .export-actions {
-    grid-template-columns: 1fr;
-  }
-
   .app-header-content {
     align-items: flex-start;
     flex-direction: column;
@@ -424,23 +438,57 @@ body {
     flex-direction: column;
   }
 
-  .reader-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .notes-position,
-  .manual-position-fields {
-    grid-template-columns: 1fr;
-  }
-
-  .manual-position-form {
-    justify-self: stretch;
-  }
-
   .reader-scroll {
     height: 68vh;
     min-height: 16rem;
     padding: var(--space-2);
+  }
+}
+
+/* Matches the width below MUI's "sm" breakpoint. */
+@media (max-width: 599.98px) {
+  .reader {
+    padding-bottom: var(--space-8);
+  }
+
+  /* Back, title, and menu on one line; chapter and position share the next. */
+  .reader-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-half) var(--space-1);
+    padding-bottom: var(--space-1);
+  }
+
+  .reader-header-row {
+    display: contents;
+  }
+
+  .reader-title {
+    flex-basis: calc(100% - 8rem);
+  }
+
+  .reader-header .reader-chapter {
+    order: 1;
+    flex: 1 1 10rem;
+    width: auto;
+  }
+
+  .reader-position {
+    order: 2;
+  }
+
+  .reader-tabs {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .reader-tabs .MuiTab-root {
+    min-width: 0;
   }
 }

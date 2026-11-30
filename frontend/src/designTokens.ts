@@ -16,6 +16,8 @@ interface Colors {
   accentText: string;
   focus: string;
   error: string;
+  warning: string;
+  warningText: string;
 }
 
 export const colors: Record<ThemeMode, Colors> = {
@@ -30,6 +32,8 @@ export const colors: Record<ThemeMode, Colors> = {
     accentText: "#ffffff",
     focus: "#bd7d35",
     error: "#b5483d",
+    warning: "#8f4a0b",
+    warningText: "#ffffff",
   },
   dark: {
     background: "#131210",
@@ -42,6 +46,8 @@ export const colors: Record<ThemeMode, Colors> = {
     accentText: "#151a12",
     focus: "#e0a95f",
     error: "#e58b7f",
+    warning: "#e8a85c",
+    warningText: "#1d1305",
   },
 };
 

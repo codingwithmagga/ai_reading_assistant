@@ -86,6 +86,11 @@ navigation boundaries is rejected instead of silently remapping saved data.
   `src/ExtractionStatus.tsx` keeps progress and safe errors on the book card.
 - `src/Reader.tsx` composes the reader hooks and views: chapter display,
   saved/manual reading positions, lookup, characters, and recap.
+- `src/ReaderHeader.tsx` renders the sticky reader header with chapter
+  selection, view tabs (at the bottom edge on phones), the position chip, and
+  the notes-export menu; it replaces the app header while a book is open.
+  `src/readerViews.ts` lists the views. `src/PositionDialog.tsx` holds the
+  manual chapter/percentage form.
 - `src/useReaderPosition.ts` owns initial loading, chapter content, the
   reading position, and visits to source passages. A source jump shows a passage
   without changing the reading position; tracking stays off until the reader

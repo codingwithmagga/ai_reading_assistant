@@ -98,29 +98,32 @@ export function App({ updateServiceWorker }: AppProps = {}) {
 
   return (
     <AppThemeProvider mode={theme}>
-      <AppHeader
-        copy={copy}
-        actions={
-          !selectedBook && !settingsOpen ? (
-            <>
-              <Button
-                variant="outlined"
-                startIcon={<AddIcon />}
-                onClick={upload.openDialog}
-                disabled={backup.backupBusy}
-              >
-                {copy.addBook}
-              </Button>
-              <IconButton
-                aria-label={copy.settings}
-                onClick={() => setSettingsOpen(true)}
-              >
-                <SettingsIcon />
-              </IconButton>
-            </>
-          ) : undefined
-        }
-      />
+      {/* The reader has its own, slimmer header. */}
+      {!selectedBook && (
+        <AppHeader
+          copy={copy}
+          actions={
+            !settingsOpen ? (
+              <>
+                <Button
+                  variant="outlined"
+                  startIcon={<AddIcon />}
+                  onClick={upload.openDialog}
+                  disabled={backup.backupBusy}
+                >
+                  {copy.addBook}
+                </Button>
+                <IconButton
+                  aria-label={copy.settings}
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  <SettingsIcon />
+                </IconButton>
+              </>
+            ) : undefined
+          }
+        />
+      )}
       <main className="app-shell app-container" lang={language}>
       {!isOnline && (
         <StatusNotice className="offline-notice">

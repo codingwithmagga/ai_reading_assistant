@@ -173,7 +173,7 @@ function scrollTo(position: number) {
 }
 
 async function jumpFromOverview() {
-  fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
   fireEvent.click(await screen.findByText("Textbeleg"));
   scrollIntoView.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "Zur Stelle im Buch" }));
@@ -214,10 +214,11 @@ function notesPositions() {
   return vi.mocked(api.getChapterOverview).mock.calls.map(([, shown]) => shown);
 }
 
+/** The header chip shows the position 1 to 6 as a percentage. */
 function expectReadingPosition(displayed: number) {
-  expect(screen.getByText(/Leseposition:/)).toHaveTextContent(
-    `${displayed} von 6`,
-  );
+  expect(
+    screen.getByRole("button", { name: `Stand: ${(displayed - 1) * 20} %` }),
+  ).toBeInTheDocument();
 }
 
 const returnButton = () =>
@@ -262,10 +263,10 @@ describe("Source jumps", () => {
     {
       occasion: "returning to the reader",
       act: async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
         vi.mocked(window.scrollTo).mockClear();
         scrollIntoView.mockClear();
-        fireEvent.click(screen.getByRole("button", { name: "Leser" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
         await expectScrolledTo(4);
       },
     },
@@ -318,9 +319,9 @@ describe("Source jumps", () => {
     await openReader();
     await jumpFromOverview();
 
-    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
     scrollIntoView.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Leser" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
 
     await expectScrolledTo(1);
     expect(returnButton()).toBeInTheDocument();
@@ -356,7 +357,7 @@ describe("Source jumps", () => {
         ? new Promise<api.ChapterContent>(() => {})
         : Promise.resolve(chapterContent(chapterId)),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
     fireEvent.click(await screen.findByText("Textbeleg"));
     fireEvent.click(screen.getByRole("button", { name: "Zur Stelle im Buch" }));
     await screen.findByText("Kapitel wird geladen …", { exact: false });

@@ -12,20 +12,21 @@ export function useManualPosition(copy: Copy) {
   );
   const [manualPositionError, setManualPositionError] = useState<string | null>(null);
 
+  /** Returns whether the entered value was accepted. */
   function applyManualPosition(
     event: FormEvent<HTMLFormElement>,
     chapters: Chapter[],
-  ) {
+  ): boolean {
     event.preventDefault();
     if (positionMethod === "chapter") {
       const chapter = chapters.find((item) => item.id === manualChapterId);
       if (!chapter) {
         setManualPositionError(copy.invalidPositionValue);
-        return;
+        return false;
       }
       setManualPosition(chapter.start_position);
       setManualPositionError(null);
-      return;
+      return true;
     }
 
     const percent = Number(percentage);
@@ -38,11 +39,11 @@ export function useManualPosition(copy: Copy) {
       setManualPositionError(
         copy.positionRangeError.replace("{min}", "0").replace("{max}", "100"),
       );
-      return;
+      return false;
     }
     if (chapters.length === 0) {
       setManualPositionError(copy.noChapters);
-      return;
+      return false;
     }
     const totalPositions = chapters[chapters.length - 1].end_position;
     const firstPosition = chapters[0].start_position;
@@ -50,6 +51,7 @@ export function useManualPosition(copy: Copy) {
       firstPosition +
         Math.round((percent / 100) * (totalPositions - firstPosition)),
     );
+    return true;
   }
 
   return {
