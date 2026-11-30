@@ -42,19 +42,14 @@ body {
   padding: var(--space-2) 0;
 }
 
-.header-controls {
+.header-actions {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-1-5);
-}
-
-/* Two classes outrank MUI's min-width, which would truncate the labels. */
-.header-controls .language-picker,
-.header-controls .theme-picker {
-  min-width: 9rem;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .library,
+.settings,
 .reader {
   padding-top: var(--space-3);
 }
@@ -71,44 +66,50 @@ body {
   background: var(--color-surface);
 }
 
-.retry-parsing {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
 .file-name {
   color: var(--color-muted);
   overflow-wrap: anywhere;
 }
 
+.upload-fields {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1-5);
+}
+
 .book-list {
   display: grid;
   gap: var(--space-1-5);
-  margin: var(--space-2) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .book-card {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  width: 100%;
+  gap: var(--space-1) var(--space-2);
   padding: var(--space-2);
 }
 
 .book-card-copy {
-  flex: 1 1 auto;
-  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
+.book-card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+.book-card > :not(.book-card-copy, .book-card-actions) {
+  grid-column: 1 / -1;
 }
 
 .extraction-controls {
   display: grid;
-  flex: 1 1 18rem;
   gap: var(--space-1);
-  min-width: 12rem;
 }
 
 .extraction-status,
@@ -151,8 +152,34 @@ body {
   outline-offset: 2px;
 }
 
-.library > h2 {
-  margin-bottom: var(--space-2);
+.settings {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.settings > section {
+  justify-self: stretch;
+}
+
+.settings-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Two classes outrank MUI's min-width, which would truncate the labels. */
+.settings-pickers .MuiFormControl-root {
+  min-width: 12rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
 }
 
 .empty-state {
@@ -392,23 +419,8 @@ body {
     flex-direction: column;
   }
 
-  .header-controls {
-    width: 100%;
-  }
-
-  .header-controls .language-picker,
-  .header-controls .theme-picker {
-    min-width: 0;
-    flex: 1 1 0;
-  }
-
   .upload-form {
     align-items: stretch;
-    flex-direction: column;
-  }
-
-  .book-card {
-    align-items: flex-start;
     flex-direction: column;
   }
 

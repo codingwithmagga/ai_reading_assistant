@@ -1,6 +1,6 @@
 # UI Rework Plan
 
-Status: steps 1–3 implemented; steps 4–8 planned. Findings describe the
+Status: steps 1–4 implemented; steps 5–8 planned. Findings describe the
 state before the rework.
 
 ## Goal and scope
@@ -57,6 +57,9 @@ Theodor Fontane · Keine Notizen
 - "+ Buch" opens an upload dialog. The retry-parsing option appears only after
   a failed import.
 - Backup keeps its warnings and its restore and deletion confirmations remain.
+- Implemented without the notes coverage bar: the API reports only the progress
+  of the latest extraction run. Cards show the status and that run instead. The
+  settings page is reachable from the library only.
 
 ### Reader
 

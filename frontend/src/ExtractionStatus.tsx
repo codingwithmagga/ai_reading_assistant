@@ -1,0 +1,64 @@
+import { LinearProgress, Typography } from "@mui/material";
+import { Copy, getExtractionErrorMessage } from "./i18n";
+import { ErrorNotice } from "./ErrorNotice";
+import { StatusNotice } from "./StatusNotice";
+import { useExtraction } from "./useExtraction";
+
+/** The part of the extraction state that stays visible on the book card. */
+export function ExtractionStatus({
+  copy,
+  extraction,
+}: {
+  copy: Copy;
+  extraction: ReturnType<typeof useExtraction>;
+}) {
+  const { job, interrupted, loading, error, dismissError, dialogOpen } = extraction;
+  // While the dialog is open, it shows the error itself.
+  const cardError = dialogOpen ? null : error;
+  if (!loading && !cardError && !job) {
+    return null;
+  }
+
+  return (
+    <div className="extraction-controls">
+      {loading && (
+        <StatusNotice loading>{copy.extractionCheck}</StatusNotice>
+      )}
+      {cardError && (
+        <ErrorNotice copy={copy} message={cardError} onDismiss={dismissError} />
+      )}
+      {job && (
+        <div className="extraction-status" aria-live="polite">
+          <Typography variant="body2" color="text.secondary">
+            {copy.extractionStatus}: {interrupted
+              ? copy.extractionInterrupted
+              : copy.extractionStatuses[job.status]}
+          </Typography>
+          {job.status !== "completed" && (
+            <div className="extraction-progress">
+              <LinearProgress
+                variant="determinate"
+                value={job.progress}
+                aria-label={copy.extractionProgress}
+                role="progressbar"
+              />
+              <Typography variant="body2" component="span">
+                {job.progress}%
+              </Typography>
+            </div>
+          )}
+          {job.status === "error" && (
+            <ErrorNotice
+              copy={copy}
+              message={
+                `${copy.extractionFailed} ${getExtractionErrorMessage(job.error_code, copy)} ` +
+                `${copy.extractionErrorReference}: ${job.id}`
+              }
+              onDismiss={() => {}}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -15,6 +15,11 @@ export const translations = {
     themeDark: "Dunkel",
     language: "Sprache",
     readerContent: "Buchtext",
+    settings: "Einstellungen",
+    addBook: "Buch hinzufügen",
+    bookActions: "Aktionen für {title}",
+    extractNotes: "Notizen extrahieren",
+    cancel: "Abbrechen",
     library: "Bibliothek",
     backupTitle: "Bibliothek sichern und wiederherstellen",
     backupHelp: "Das Backup enthält alle Notizen und kurze Textbelege, auch spätere Spoiler, aber keine EPUB-Dateien oder vollständigen Buchtexte. Bewahre es privat auf und importiere nur vertrauenswürdige Backups. Lade vor der Wiederherstellung alle ursprünglichen EPUB-Dateien erneut hoch.",
@@ -55,7 +60,6 @@ export const translations = {
     deleteBookFailed: "Das Buch konnte nicht gelöscht werden.",
     deletingBook: "Wird gelöscht …",
     author: "Autor",
-    status: "Status",
     statuses: {
       uploaded: "Hochgeladen",
       parsing: "Wird verarbeitet",
@@ -196,6 +200,11 @@ export const translations = {
     themeDark: "Dark",
     language: "Language",
     readerContent: "Book text",
+    settings: "Settings",
+    addBook: "Add book",
+    bookActions: "Actions for {title}",
+    extractNotes: "Extract notes",
+    cancel: "Cancel",
     library: "Library",
     backupTitle: "Back up and restore library",
     backupHelp: "The backup contains all notes and short source excerpts, including future spoilers, but no EPUB files or complete book text. Keep it private and only restore trusted backups. Upload all original EPUB files again before restoring.",
@@ -236,7 +245,6 @@ export const translations = {
     deleteBookFailed: "The book could not be deleted.",
     deletingBook: "Deleting …",
     author: "Author",
-    status: "Status",
     statuses: {
       uploaded: "Uploaded",
       parsing: "Processing",
@@ -373,7 +381,7 @@ export function isLanguage(value: string): value is Language {
   return Object.prototype.hasOwnProperty.call(translations, value);
 }
 
-export function getExtractionErrorMessage(code: string | null, copy: Copy): string | null {
+export function getExtractionErrorMessage(code: string | null, copy: Copy): string {
   switch (code) {
     case "ExtractionConfigurationError":
       return copy.extractionErrorConfig;
@@ -398,7 +406,7 @@ export function getExtractionErrorMessage(code: string | null, copy: Copy): stri
     case "OpenAIError":
       return copy.extractionErrorProvider;
     default:
-      return null;
+      return copy.extractionErrorProcessing;
   }
 }
 

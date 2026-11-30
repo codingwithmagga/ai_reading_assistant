@@ -25,7 +25,7 @@ export function BackupSection({
   } = backup;
 
   return (
-        <Card component="section" variant="outlined" aria-labelledby="backup-heading" sx={{ mb: 2 }}>
+        <Card component="section" variant="outlined" aria-labelledby="backup-heading">
           <CardContent>
           <Typography component="h3" variant="h6" id="backup-heading">
             {copy.backupTitle}
