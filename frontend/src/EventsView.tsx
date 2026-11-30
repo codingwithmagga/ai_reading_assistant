@@ -8,7 +8,7 @@ import {
   Chip,
   Stack,
 } from "@mui/material";
-import { TimelineEvent, getBookEvents } from "./api";
+import { RecapEvent, getBookRecap } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
 
@@ -19,13 +19,18 @@ interface EventsViewProps {
 }
 
 export function EventsView({ bookId, position, copy }: EventsViewProps) {
-  const [events, setEvents] = useState<TimelineEvent[]>([]);
+  const [recap, setRecap] = useState<{
+    bookId: string;
+    position: number;
+    events: RecapEvent[];
+  } | null>(null);
+  const events = recap?.bookId === bookId && recap.position === position ? recap.events : [];
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!bookId || position === null) {
-      setEvents([]);
+      setRecap(null);
       return;
     }
 
@@ -34,9 +39,9 @@ export function EventsView({ bookId, position, copy }: EventsViewProps) {
       setLoading(true);
       setError(null);
       try {
-        const fetchedEvents = await getBookEvents(bookId, position);
+        const response = await getBookRecap(bookId, position);
         if (active) {
-          setEvents(fetchedEvents);
+          setRecap({ bookId, position, events: response.events });
         }
       } catch (err) {
         if (active) {
@@ -89,7 +94,7 @@ export function EventsView({ bookId, position, copy }: EventsViewProps) {
     return (
       <Box className="notes-panel-empty">
         <Typography color="text.secondary">
-          {copy.knownEntities || "Noch keine Ereignisse verfügbar"}
+          {copy.noRecapEvents}
         </Typography>
       </Box>
     );
@@ -98,7 +103,7 @@ export function EventsView({ bookId, position, copy }: EventsViewProps) {
   return (
     <Box className="events-timeline">
       <Typography variant="h6" sx={{ mb: 2 }}>
-        {"Was ist bisher passiert?"}
+        {copy.recapTitle}
       </Typography>
       <Stack spacing={2}>
         {events.map((event) => (
@@ -115,42 +120,19 @@ export function EventsView({ bookId, position, copy }: EventsViewProps) {
             <CardContent>
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "start", mb: 1 }}>
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  {event.title}
+                  {event.entity.canonical_name}
                 </Typography>
-                {event.event_type && (
-                  <Chip
-                    label={event.event_type}
-                    size="small"
-                    variant="outlined"
-                  />
+                {event.chapter_title && (
+                  <Chip label={event.chapter_title} size="small" variant="outlined" />
                 )}
               </Box>
 
               <Typography variant="body2" sx={{ mb: 1.5 }}>
-                {event.description}
+                {event.text}
               </Typography>
 
-              {event.entities && event.entities.length > 0 && (
-                <Box sx={{ mb: 1 }}>
-                  <Typography variant="caption" display="block" sx={{ mb: 0.5 }}>
-                    {"Beteiligte:"}
-                  </Typography>
-                  <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-                    {event.entities.map((entity) => (
-                      <Chip
-                        key={entity}
-                        label={entity}
-                        size="small"
-                        variant="outlined"
-                        sx={{ cursor: "default" }}
-                      />
-                    ))}
-                  </Stack>
-                </Box>
-              )}
-
               <Typography variant="caption" color="text.secondary">
-                {"Position:"} {event.position}
+                {copy.positionLabel}: {event.position}
               </Typography>
             </CardContent>
           </Card>
