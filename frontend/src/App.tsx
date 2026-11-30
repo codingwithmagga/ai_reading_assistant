@@ -1,26 +1,17 @@
 import { useEffect, useState } from "react";
-import {
-  Box,
-  Button,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Select,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Button } from "@mui/material";
 import { Book } from "./api";
 import { Reader } from "./Reader";
 import { LibraryView } from "./LibraryView";
-import { Language, getSavedLanguage, isLanguage, translations } from "./i18n";
+import { Language, getSavedLanguage, translations } from "./i18n";
 import { AppThemeProvider } from "./AppThemeProvider";
+import { AppHeader } from "./AppHeader";
+import { ThemePreference, isThemePreference } from "./themePreference";
+import { ThemeMode, colors } from "./designTokens";
 import { StatusNotice } from "./StatusNotice";
 import { useBackup } from "./useBackup";
 import { useLibraryBooks } from "./useLibraryBooks";
 import { useUpload } from "./useUpload";
-
-type Theme = "light" | "dark";
-type ThemePreference = "system" | Theme;
 
 interface AppProps {
   updateServiceWorker?: () => Promise<void>;
@@ -28,10 +19,10 @@ interface AppProps {
 
 function getThemePreference(): ThemePreference {
   const savedTheme = window.localStorage.getItem("ui-theme");
-  return savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system";
+  return savedTheme && isThemePreference(savedTheme) ? savedTheme : "system";
 }
 
-function getSystemTheme(): Theme {
+function getSystemTheme(): ThemeMode {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
@@ -41,7 +32,7 @@ export function App({ updateServiceWorker }: AppProps = {}) {
   const [language, setLanguage] = useState<Language>(getSavedLanguage);
   const [themePreference, setThemePreference] =
     useState<ThemePreference>(getThemePreference);
-  const [systemTheme, setSystemTheme] = useState<Theme>(getSystemTheme);
+  const [systemTheme, setSystemTheme] = useState<ThemeMode>(getSystemTheme);
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [updateAvailable, setUpdateAvailable] = useState(false);
@@ -63,10 +54,7 @@ export function App({ updateServiceWorker }: AppProps = {}) {
     document.documentElement.style.colorScheme = theme;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute(
-        "content",
-        theme === "dark" ? "hsl(220, 30%, 7%)" : "#f5f2eb",
-      );
+      ?.setAttribute("content", colors[theme].surface);
   }, [theme]);
 
   useEffect(() => {
@@ -103,61 +91,19 @@ export function App({ updateServiceWorker }: AppProps = {}) {
     };
   }, [refreshBooks]);
 
-
   return (
     <AppThemeProvider mode={theme}>
-      <main className="app-shell" lang={language}>
-      <Box component="header" className="app-header">
-        <Box>
-          <Typography component="h1" variant="h4">
-            {copy.heading}
-          </Typography>
-          <Typography color="text.secondary">{copy.description}</Typography>
-        </Box>
-        <Stack direction="row" spacing={1.5} className="header-controls">
-          <FormControl size="small" className="language-picker">
-            <InputLabel id="language-picker-label">{copy.language}</InputLabel>
-            <Select
-              labelId="language-picker-label"
-              label={copy.language}
-              value={language}
-              onChange={(event) => {
-                const nextLanguage = String(event.target.value);
-                if (isLanguage(nextLanguage)) {
-                  setLanguage(nextLanguage);
-                }
-              }}
-            >
-              <MenuItem value="de">Deutsch</MenuItem>
-              <MenuItem value="en">English</MenuItem>
-            </Select>
-          </FormControl>
-          <FormControl size="small" className="theme-picker">
-            <InputLabel id="theme-picker-label">{copy.theme}</InputLabel>
-            <Select
-              labelId="theme-picker-label"
-              label={copy.theme}
-              value={themePreference}
-              onChange={(event) => {
-                const nextTheme = String(event.target.value);
-                if (
-                  nextTheme === "system" ||
-                  nextTheme === "light" ||
-                  nextTheme === "dark"
-                ) {
-                  window.localStorage.setItem("ui-theme", nextTheme);
-                  setThemePreference(nextTheme);
-                }
-              }}
-            >
-              <MenuItem value="system">{copy.themeSystem}</MenuItem>
-              <MenuItem value="light">{copy.themeLight}</MenuItem>
-              <MenuItem value="dark">{copy.themeDark}</MenuItem>
-            </Select>
-          </FormControl>
-        </Stack>
-      </Box>
-
+      <AppHeader
+        copy={copy}
+        language={language}
+        onLanguageChange={setLanguage}
+        themePreference={themePreference}
+        onThemePreferenceChange={(preference) => {
+          window.localStorage.setItem("ui-theme", preference);
+          setThemePreference(preference);
+        }}
+      />
+      <main className="app-shell app-container" lang={language}>
       {!isOnline && (
         <StatusNotice className="offline-notice">
           {copy.offlineNotice}

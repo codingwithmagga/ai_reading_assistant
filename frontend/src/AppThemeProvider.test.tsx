@@ -33,7 +33,7 @@ describe("AppThemeProvider", () => {
     );
 
     expect(
-      screen.getByText("dark:#90a4ae:hsl(220, 30%, 7%)"),
+      screen.getByText("dark:#a3b899:#131210"),
     ).toBeInTheDocument();
   });
 

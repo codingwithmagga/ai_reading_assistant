@@ -5,10 +5,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "./api";
 import { App } from "./App";
+import { colors } from "./designTokens";
 
 const book: api.Book = {
   id: "book-1",
@@ -625,7 +627,7 @@ describe("App", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(
       document.querySelector('meta[name="theme-color"]'),
-    ).toHaveAttribute("content", "hsl(220, 30%, 7%)");
+    ).toHaveAttribute("content", colors.dark.surface);
 
     await selectMuiOption("Darstellung", "Hell");
     expect(window.localStorage.getItem("ui-theme")).toBe("light");
@@ -640,6 +642,22 @@ describe("App", () => {
       screen.getByRole("combobox", { name: "Darstellung" }),
     ).toHaveTextContent("Hell");
     expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("shows the app header with its settings above the main content", () => {
+    render(<App />);
+
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("heading", { level: 1 }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByRole("combobox", { name: "Sprache" }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByRole("combobox", { name: "Darstellung" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("main")).not.toContainElement(header);
   });
 
   it("uses a saved dark theme on startup", () => {

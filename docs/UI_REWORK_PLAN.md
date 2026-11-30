@@ -1,6 +1,6 @@
 # UI Rework Plan
 
-Status: steps 1 and 2 implemented; steps 3–8 planned. Findings describe the
+Status: steps 1–3 implemented; steps 4–8 planned. Findings describe the
 state before the rework.
 
 ## Goal and scope

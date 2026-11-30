@@ -61,8 +61,14 @@ navigation boundaries is rejected instead of silently remapping saved data.
 
 ## Frontend responsibilities
 
-- `src/App.tsx` handles language and theme selection, connectivity and update
-  notices, and view selection.
+- `src/App.tsx` handles language and theme state, connectivity and update
+  notices, and view selection. `src/AppHeader.tsx` renders the app header with
+  the language and theme pickers.
+- `src/designTokens.ts` is the single source of colors and spacing.
+  `appTheme.ts` builds the MUI theme from it, `AppThemeProvider.tsx` publishes
+  the CSS variables used by `style.css`, and `vite.config.ts` takes the PWA
+  manifest colors from it. The initial `theme-color` in `index.html` is a
+  literal that a test keeps in sync.
 - `src/LibraryView.tsx` renders the library, its notices, and the book actions.
 - `src/UploadSection.tsx` and `src/BackupSection.tsx` render EPUB upload with
   retry parsing, and backup download and restore.

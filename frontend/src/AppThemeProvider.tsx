@@ -1,10 +1,11 @@
-import { CssBaseline, ThemeProvider } from "@mui/material";
+import { CssBaseline, GlobalStyles, ThemeProvider } from "@mui/material";
 import { ReactNode, useMemo } from "react";
-import { AppThemeMode, createAppTheme } from "./appTheme";
+import { createAppTheme } from "./appTheme";
+import { ThemeMode, cssVariables } from "./designTokens";
 
 interface AppThemeProviderProps {
   children: ReactNode;
-  mode: AppThemeMode;
+  mode: ThemeMode;
 }
 
 export function AppThemeProvider({
@@ -16,6 +17,9 @@ export function AppThemeProvider({
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <GlobalStyles
+        styles={{ ":root": { colorScheme: mode, ...cssVariables(mode) } }}
+      />
       {children}
     </ThemeProvider>
   );

@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { colors } from "./src/designTokens";
 
 export default defineConfig({
   plugins: [
@@ -17,8 +18,8 @@ export default defineConfig({
         start_url: "/",
         scope: "/",
         display: "standalone",
-        background_color: "#f5f2eb",
-        theme_color: "#f5f2eb",
+        background_color: colors.light.background,
+        theme_color: colors.light.surface,
         icons: [
           {
             src: "/icons/reader-192.png",
