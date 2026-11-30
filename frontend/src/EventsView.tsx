@@ -122,9 +122,11 @@ export function EventsView({ bookId, position, copy }: EventsViewProps) {
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {event.entity.canonical_name}
                 </Typography>
-                {event.chapter_title && (
-                  <Chip label={event.chapter_title} size="small" variant="outlined" />
-                )}
+                <Chip
+                  label={event.chapter_title || `${copy.chapter} ${event.chapter_index + 1}`}
+                  size="small"
+                  variant="outlined"
+                />
               </Box>
 
               <Typography variant="body2" sx={{ mb: 1.5 }}>
@@ -132,8 +134,12 @@ export function EventsView({ bookId, position, copy }: EventsViewProps) {
               </Typography>
 
               <Typography variant="caption" color="text.secondary">
-                {copy.positionLabel}: {event.position}
+                {copy.positionLabel}: {event.position + 1}
               </Typography>
+              <details className="source-excerpt">
+                <summary>{copy.source}</summary>
+                <blockquote>{event.source_excerpt}</blockquote>
+              </details>
             </CardContent>
           </Card>
         ))}
