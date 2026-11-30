@@ -67,12 +67,20 @@ def test_extraction_job_api_starts_once_and_reports_job_status(
     assert duplicate_start.json()["id"] == job["id"]
     assert queued_job_ids == [job["id"], job["id"]]
 
+    lease_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+    created_at = datetime.fromisoformat(job["created_at"]).replace(tzinfo=UTC)
     with Session(client.app.state.test_engine) as session:
         extraction_job = session.get(Job, job["id"])
         assert extraction_job is not None
         extraction_job.status = "running"
-        extraction_job.lease_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+        extraction_job.lease_expires_at = lease_expires_at
         session.commit()
+
+    running_response = client.get(f"/books/{book_id}/jobs")
+    assert running_response.status_code == 200
+    running_job = next(entry for entry in running_response.json() if entry["id"] == job["id"])
+    assert datetime.fromisoformat(running_job["lease_expires_at"]) == lease_expires_at
+    assert datetime.fromisoformat(running_job["created_at"]) == created_at
 
     active_start = client.post(f"/books/{book_id}/extraction-jobs")
     assert active_start.status_code == 409
@@ -97,6 +105,7 @@ def test_extraction_job_api_starts_once_and_reports_job_status(
     jobs = jobs_response.json()
     assert jobs[0]["id"] == job["id"]
     assert jobs[0]["status"] == "error"
+    assert jobs[0]["lease_expires_at"] is None
     assert jobs[0]["progress"] == 50
     assert jobs[0]["last_completed_chapter_index"] == 0
     assert jobs[0]["last_completed_block_index"] == 1

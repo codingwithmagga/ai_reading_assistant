@@ -174,4 +174,5 @@ requeues them for automatic resume. Processing still claims jobs atomically,
 each block is persisted together with its checkpoint, and a worker that loses
 its lease cannot complete or persist a later block. The API exposes
 `lease_expires_at` so clients can distinguish a live running job from an
-interrupted job whose lease has expired and offer a resume action.
+interrupted job whose lease has expired and offer a resume action. Job response timestamps
+(`lease_expires_at` and `created_at`) include an explicit UTC offset.

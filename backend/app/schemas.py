@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.extraction_schemas import EntityType, FactKind
 
@@ -90,6 +90,16 @@ class JobResponse(BaseModel):
     output_tokens: int
     lease_expires_at: datetime | None
     created_at: datetime
+
+    @field_validator("lease_expires_at", "created_at")
+    @classmethod
+    def _normalize_job_timestamp(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        # SQLite returns stored UTC timestamps without timezone information.
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
 
 class EntityAliasResponse(BaseModel):
