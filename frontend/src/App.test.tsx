@@ -496,6 +496,8 @@ describe("App", () => {
     ["RateLimitError", "Limit"],
     ["APIConnectionError", "Verbindung"],
     ["ValueError", "Verarbeitung"],
+    ["TypeError", "Verarbeitung"],
+    [null, "Verarbeitung"],
   ])("shows a safe diagnosis for extraction error %s", async (errorCode, expected) => {
     vi.mocked(api.getBooks).mockResolvedValue([{ ...book, status: "error" }]);
     vi.mocked(api.getBookJobs).mockResolvedValue([{
@@ -510,6 +512,7 @@ describe("App", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(expected);
     expect(alert).toHaveTextContent("Fehlerreferenz: job-1");
+    expect(alert).not.toHaveTextContent("null");
     expect(alert).not.toHaveTextContent("private source text");
     expect(alert).not.toHaveTextContent("secret");
   });

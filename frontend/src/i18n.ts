@@ -381,7 +381,7 @@ export function isLanguage(value: string): value is Language {
   return Object.prototype.hasOwnProperty.call(translations, value);
 }
 
-export function getExtractionErrorMessage(code: string | null, copy: Copy): string | null {
+export function getExtractionErrorMessage(code: string | null, copy: Copy): string {
   switch (code) {
     case "ExtractionConfigurationError":
       return copy.extractionErrorConfig;
@@ -406,7 +406,7 @@ export function getExtractionErrorMessage(code: string | null, copy: Copy): stri
     case "OpenAIError":
       return copy.extractionErrorProvider;
     default:
-      return null;
+      return copy.extractionErrorProcessing;
   }
 }
 
