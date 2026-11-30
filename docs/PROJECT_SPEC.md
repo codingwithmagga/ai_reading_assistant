@@ -297,6 +297,10 @@ Views:
 4. **Discovered-persons view:** an overall reader view of persons introduced
    up to the active notes position, with known names, position-bounded facts,
    and relationships between persons. Source jumps switch back to the reader.
+   A source jump from any view, including lookup results, changes neither the
+   saved reading position nor the notes position, even while scrolling. The
+   reader offers to return to the reading position or to continue reading at the
+   visible passage. Selecting a chapter still moves the reading position there.
 5. **Position-selection fallback:** chapter/percentage selector for reading
    outside the app.
 

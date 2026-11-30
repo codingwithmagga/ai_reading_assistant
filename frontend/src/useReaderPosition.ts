@@ -28,6 +28,8 @@ export function useReaderPosition({
   const [readerError, setReaderError] = useState<string | null>(null);
   const [readyToTrack, setReadyToTrack] = useState(false);
   const [restorePosition, setRestorePosition] = useState<number | null>(null);
+  // A visited source passage is shown without becoming the reading position.
+  const [sourcePosition, setSourcePosition] = useState<number | null>(null);
   const [retryReader, setRetryReader] = useState(0);
   const latestPosition = useRef<number | null>(null);
 
@@ -70,6 +72,7 @@ export function useReaderPosition({
         latestPosition.current = initialPosition;
         setCurrentPosition(initialPosition);
         setRestorePosition(initialPosition);
+        setSourcePosition(null);
       } catch (error) {
         if (active) {
           setReaderError(getErrorMessage(error, copy));
@@ -121,6 +124,7 @@ export function useReaderPosition({
       latestPosition.current = position;
       setCurrentPosition(position);
       setRestorePosition(position);
+      setSourcePosition(null);
       setSelectedChapterId(chapterId);
       onChapterShown(chapterId);
       setReadyToTrack(false);
@@ -129,11 +133,36 @@ export function useReaderPosition({
     [onChapterShown],
   );
 
+  /** Shows a source passage and leaves the reading position unchanged. */
+  const showSource = useCallback((chapterId: string, position: number) => {
+    setSourcePosition(position);
+    setRestorePosition(position);
+    setSelectedChapterId(chapterId);
+    setReaderError(null);
+  }, []);
+
+  function returnToReadingPosition() {
+    const readingPosition = latestPosition.current;
+    const chapter = chapters.find(
+      (item) =>
+        readingPosition !== null &&
+        item.start_position <= readingPosition &&
+        readingPosition <= item.end_position,
+    );
+    if (chapter && readingPosition !== null) {
+      showPosition(chapter.id, readingPosition);
+    }
+  }
+
   /** Restores the shown position after the reader text was mounted anew. */
   const restoreShownPosition = useCallback(() => {
+    if (sourcePosition !== null) {
+      setRestorePosition(sourcePosition);
+      return;
+    }
     setRestorePosition(latestPosition.current);
     setReadyToTrack(false);
-  }, []);
+  }, [sourcePosition]);
 
   return {
     chapters,
@@ -154,7 +183,10 @@ export function useReaderPosition({
     setReadyToTrack,
     restorePosition,
     setRestorePosition,
+    sourcePosition,
     showPosition,
+    showSource,
+    returnToReadingPosition,
     restoreShownPosition,
   };
 }

@@ -1,6 +1,7 @@
 # UI Rework Plan
 
-Status: steps 1–4 implemented; steps 5–8 planned. Findings describe the
+Status: steps 1–4 and the source navigation of step 5 implemented; the reader
+frame of step 5 and steps 6–8 planned. Findings describe the
 state before the rework.
 
 ## Goal and scope

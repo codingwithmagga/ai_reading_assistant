@@ -3,6 +3,27 @@ import { saveReadingProgress } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
 import { useReaderPosition } from "./useReaderPosition";
 
+/** The position of the topmost paragraph visible in the scroll container. */
+export function findFirstVisiblePosition(container: HTMLElement): number | null {
+  const containerBounds = container.getBoundingClientRect();
+  const firstVisible = Array.from(
+    container.querySelectorAll<HTMLElement>("[data-reading-position]"),
+  )
+    .filter((paragraph) => {
+      const bounds = paragraph.getBoundingClientRect();
+      return (
+        bounds.bottom > containerBounds.top &&
+        bounds.top < containerBounds.bottom
+      );
+    })
+    .sort(
+      (left, right) =>
+        left.getBoundingClientRect().top - right.getBoundingClientRect().top,
+    )[0];
+  const position = Number(firstVisible?.dataset.readingPosition);
+  return Number.isInteger(position) ? position : null;
+}
+
 /** Restores the shown position, then tracks scrolling and saves progress. */
 export function useReadingProgress({
   bookId,
@@ -17,11 +38,13 @@ export function useReadingProgress({
 }) {
   const {
     chapterContent,
+    chapterLoading,
     currentPosition,
     latestPosition,
     readyToTrack,
     restorePosition,
     selectedChapterId,
+    sourcePosition,
     setCurrentPosition,
     setReadyToTrack,
     setRestorePosition,
@@ -40,6 +63,8 @@ export function useReadingProgress({
   useEffect(() => {
     if (
       !chapterContent ||
+      // The text is not rendered while another chapter loads.
+      chapterLoading ||
       restorePosition === null ||
       chapterContent.id !== selectedChapterId
     ) {
@@ -53,6 +78,7 @@ export function useReadingProgress({
     setReadyToTrack(true);
   }, [
     chapterContent,
+    chapterLoading,
     restorePosition,
     scrollContainer,
     selectedChapterId,
@@ -62,7 +88,12 @@ export function useReadingProgress({
 
   useEffect(() => {
     const container = scrollContainer.current;
-    if (!container || !chapterContent || !readyToTrack) {
+    if (
+      !container ||
+      !chapterContent ||
+      !readyToTrack ||
+      sourcePosition !== null
+    ) {
       return;
     }
     const paragraphs = container.querySelectorAll<HTMLElement>(
@@ -79,27 +110,10 @@ export function useReadingProgress({
           return;
         }
         restoredScrollTop.current = null;
-        const containerBounds = container.getBoundingClientRect();
-        const visibleParagraphs = Array.from(paragraphs)
-          .filter((paragraph) => {
-            const bounds = paragraph.getBoundingClientRect();
-            return (
-              bounds.bottom > containerBounds.top &&
-              bounds.top < containerBounds.bottom
-            );
-          })
-          .sort(
-            (left, right) =>
-              left.getBoundingClientRect().top -
-              right.getBoundingClientRect().top,
-          );
-        const firstVisible = visibleParagraphs[0];
-        if (firstVisible instanceof HTMLElement) {
-          const position = Number(firstVisible.dataset.readingPosition);
-          if (Number.isInteger(position)) {
-            latestPosition.current = position;
-            setCurrentPosition(position);
-          }
+        const position = findFirstVisiblePosition(container);
+        if (position !== null) {
+          latestPosition.current = position;
+          setCurrentPosition(position);
         }
       },
       { root: container, threshold: 0.1 },
@@ -112,6 +126,7 @@ export function useReadingProgress({
     readyToTrack,
     scrollContainer,
     setCurrentPosition,
+    sourcePosition,
   ]);
 
   useEffect(() => {

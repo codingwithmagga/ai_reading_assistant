@@ -1439,7 +1439,8 @@ describe("App", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Zur Stelle im Buch" }),
     );
-    expect(screen.getByText("Leseposition: 2 von 2")).toBeInTheDocument();
+    // A source jump shows the passage without moving the reading position.
+    expect(screen.getByText("Leseposition: 1 von 2")).toBeInTheDocument();
     expect(screen.getByText("She notices a map.")).toHaveAttribute(
       "aria-current",
       "location",
