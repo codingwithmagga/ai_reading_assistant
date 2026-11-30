@@ -134,7 +134,9 @@ being merged. Sizes are relative estimates.
    selection action.
    *Done when:* lookup uses the same position rules as before in all layouts.
 8. **Content views (M).** Make chapters, persons, and events consistent and
-   collapsible; fix the `EventsView` defects listed above.
+   collapsible; fix the `EventsView` defects listed above. The hard-coded
+   text, position display, and empty-state text of `EventsView` are already
+   fixed (#91); the reader's events button label remains.
    *Done when:* all text is available in German and English and displayed
    positions match the other views.
 
