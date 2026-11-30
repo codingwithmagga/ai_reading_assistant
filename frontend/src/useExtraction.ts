@@ -1,5 +1,4 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Button, LinearProgress, Typography } from "@mui/material";
 import {
   Book,
   Chapter,
@@ -8,23 +7,21 @@ import {
   getChapters,
   startExtractionJob,
 } from "./api";
-import { Copy, getErrorMessage, getExtractionErrorMessage } from "./i18n";
-import { ErrorNotice } from "./ErrorNotice";
-import { StatusNotice } from "./StatusNotice";
+import { Copy, getErrorMessage } from "./i18n";
 
-interface ExtractionControlsProps {
-  book: Book;
-  copy: Copy;
-}
+const EXTRACTABLE_STATUSES = ["parsed", "extracting", "error", "ready"];
 
-export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
+/** Owns a book's extraction job, the chosen chapter range, and job polling. */
+export function useExtraction(book: Book, copy: Copy) {
+  const supported = EXTRACTABLE_STATUSES.includes(book.status);
   const [chapters, setChapters] = useState<Chapter[] | null>(null);
   const [job, setJob] = useState<ExtractionJob | null>(null);
   const [chapterLimit, setChapterLimit] = useState("all");
   const [chapterStart, setChapterStart] = useState("0");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(supported);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const startingRef = useRef(false);
   const interrupted =
     job?.status === "running" &&
@@ -35,6 +32,9 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
     (job?.status === "running" && !interrupted);
 
   useEffect(() => {
+    if (!supported) {
+      return;
+    }
     let active = true;
     setLoading(true);
     Promise.all([getChapters(book.id), getBookJobs(book.id)])
@@ -69,7 +69,7 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
     return () => {
       active = false;
     };
-  }, [book.id, copy]);
+  }, [book.id, copy, supported]);
 
   useEffect(() => {
     if (!isActive) {
@@ -115,6 +115,7 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
       chapterLimit === "all" ? null : Number(chapterLimit);
     try {
       setJob(await startExtractionJob(book.id, maxChapterIndex, Number(chapterStart)));
+      setDialogOpen(false);
     } catch (requestError) {
       setError(
         `${copy.extractionRequestFailed} ${getErrorMessage(requestError, copy)}`,
@@ -122,6 +123,13 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
     } finally {
       startingRef.current = false;
       setStarting(false);
+    }
+  }
+
+  function changeChapterStart(start: string) {
+    setChapterStart(start);
+    if (chapterLimit !== "all" && Number(chapterLimit) < Number(start)) {
+      setChapterLimit("all");
     }
   }
 
@@ -143,93 +151,24 @@ export function ExtractionControls({ book, copy }: ExtractionControlsProps) {
         ? copy.continueExtraction
         : copy.startExtraction;
 
-  return (
-    <div className="extraction-controls">
-      {loading && (
-        <StatusNotice loading>
-          {copy.extractionCheck}
-        </StatusNotice>
-      )}
-      {error && (
-        <ErrorNotice copy={copy} message={error} onDismiss={() => setError(null)} />
-      )}
-      {job && (
-        <div className="extraction-status" aria-live="polite">
-          <p>
-            {copy.extractionStatus}: {interrupted
-              ? copy.extractionInterrupted
-              : copy.extractionStatuses[job.status]}
-          </p>
-          <div className="extraction-progress">
-            <LinearProgress
-              variant="determinate"
-              value={job.progress}
-              aria-label={copy.extractionProgress}
-              role="progressbar"
-            />
-            <span>{job.progress}%</span>
-          </div>
-          {job.status === "error" && (
-            <ErrorNotice
-              copy={copy}
-              message={
-                `${copy.extractionFailed} ${getExtractionErrorMessage(job.error_code, copy)} ` +
-                `${copy.extractionErrorReference}: ${job.id}`
-              }
-              onDismiss={() => {}}
-            />
-          )}
-        </div>
-      )}
-      {canStart && chapters && (
-        <form className="extraction-form" onSubmit={submitExtraction}>
-          <label htmlFor={`extraction-start-${book.id}`}>
-            {copy.extractionFrom}
-          </label>
-          <select
-            id={`extraction-start-${book.id}`}
-            value={chapterStart}
-            onChange={(event) => {
-              const start = event.target.value;
-              setChapterStart(start);
-              if (chapterLimit !== "all" && Number(chapterLimit) < Number(start)) {
-                setChapterLimit("all");
-              }
-            }}
-            disabled={starting}
-          >
-            {chapters.map((chapter) => (
-              <option key={chapter.id} value={chapter.index}>
-                {chapter.title ?? `${copy.chapter} ${chapter.index + 1}`}
-              </option>
-            ))}
-          </select>
-          <label htmlFor={`extraction-limit-${book.id}`}>
-            {copy.extractionThrough}
-          </label>
-          <select
-            id={`extraction-limit-${book.id}`}
-            value={chapterLimit}
-            onChange={(event) => setChapterLimit(event.target.value)}
-            disabled={starting}
-          >
-            <option value="all">{copy.allChapters}</option>
-            {chapters
-              .filter((chapter) => chapter.index >= Number(chapterStart))
-              .map((chapter) => (
-                <option key={chapter.id} value={chapter.index}>
-                  {chapter.title ?? `${copy.chapter} ${chapter.index + 1}`}
-                </option>
-              ))}
-          </select>
-          <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>
-            {copy.extractionRangeWarning}
-          </Typography>
-          <Button type="submit" variant="contained" disabled={starting}>
-            {submitLabel}
-          </Button>
-        </form>
-      )}
-    </div>
-  );
+  return {
+    supported,
+    chapters,
+    job,
+    interrupted,
+    loading,
+    starting,
+    error,
+    dismissError: () => setError(null),
+    canStart,
+    submitLabel,
+    chapterStart,
+    chapterLimit,
+    changeChapterStart,
+    setChapterLimit,
+    submitExtraction,
+    dialogOpen,
+    openDialog: () => setDialogOpen(true),
+    closeDialog: () => setDialogOpen(false),
+  };
 }

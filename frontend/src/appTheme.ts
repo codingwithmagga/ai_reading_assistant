@@ -61,6 +61,19 @@ export function createAppTheme(mode: ThemeMode) {
           },
         },
       },
+      MuiPaper: {
+        styleOverrides: {
+          // MUI's dark elevation overlay would gray out the warm surface.
+          root: { backgroundImage: "none" },
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
+          // The dialog itself receives focus when it opens; its controls keep
+          // their own focus indicators.
+          paper: { outline: "none" },
+        },
+      },
       MuiTextField: {
         defaultProps: {
           variant: "outlined",

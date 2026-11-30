@@ -62,21 +62,28 @@ navigation boundaries is rejected instead of silently remapping saved data.
 ## Frontend responsibilities
 
 - `src/App.tsx` handles language and theme state, connectivity and update
-  notices, and view selection. `src/AppHeader.tsx` renders the app header with
-  the language and theme pickers.
+  notices, and view selection between library, settings, and reader.
+  `src/AppHeader.tsx` renders the app header; in the library it holds the "add
+  book" and settings actions.
 - `src/designTokens.ts` is the single source of colors and spacing.
   `appTheme.ts` builds the MUI theme from it, `AppThemeProvider.tsx` publishes
   the CSS variables used by `style.css`, and `vite.config.ts` takes the PWA
   manifest colors from it. The initial `theme-color` in `index.html` is a
   literal that a test keeps in sync.
-- `src/LibraryView.tsx` renders the library, its notices, and the book actions.
-- `src/UploadSection.tsx` and `src/BackupSection.tsx` render EPUB upload with
-  retry parsing, and backup download and restore.
+- `src/LibraryView.tsx` renders the book list and library notices.
+  `src/BookCard.tsx` holds the open button and the card menu (note extraction,
+  deletion).
+- `src/UploadDialog.tsx` renders EPUB upload; retry parsing is offered only
+  after a failed import.
+- `src/SettingsView.tsx` renders the language and theme pickers and
+  `src/BackupSection.tsx` for backup download and restore. It is reachable only
+  from the library, so the reader is never open while the language changes.
 - `src/useLibraryBooks.ts`, `src/useUpload.ts`, and `src/useBackup.ts` own the
   library state and requests. `App.tsx` calls them so selections, notices, and
   running requests survive a visit to the reader.
-- `src/ExtractionControls.tsx` handles extraction range selection, start/resume
-  actions, job status, polling, and safe extraction error display.
+- `src/useExtraction.ts` owns extraction range selection, start/resume
+  actions, and job polling. `src/ExtractionDialog.tsx` renders the form;
+  `src/ExtractionStatus.tsx` keeps progress and safe errors on the book card.
 - `src/Reader.tsx` composes the reader hooks and views: chapter display,
   saved/manual reading positions, lookup, characters, and recap.
 - `src/useReaderPosition.ts` owns initial loading, chapter content, and the

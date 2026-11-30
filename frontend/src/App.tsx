@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
-import { Button } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import SettingsIcon from "@mui/icons-material/Settings";
+import { Button, IconButton } from "@mui/material";
 import { Book } from "./api";
 import { Reader } from "./Reader";
 import { LibraryView } from "./LibraryView";
+import { SettingsView } from "./SettingsView";
+import { UploadDialog } from "./UploadDialog";
 import { Language, getSavedLanguage, translations } from "./i18n";
 import { AppThemeProvider } from "./AppThemeProvider";
 import { AppHeader } from "./AppHeader";
@@ -34,6 +38,7 @@ export function App({ updateServiceWorker }: AppProps = {}) {
     useState<ThemePreference>(getThemePreference);
   const [systemTheme, setSystemTheme] = useState<ThemeMode>(getSystemTheme);
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const copy = translations[language];
@@ -95,13 +100,26 @@ export function App({ updateServiceWorker }: AppProps = {}) {
     <AppThemeProvider mode={theme}>
       <AppHeader
         copy={copy}
-        language={language}
-        onLanguageChange={setLanguage}
-        themePreference={themePreference}
-        onThemePreferenceChange={(preference) => {
-          window.localStorage.setItem("ui-theme", preference);
-          setThemePreference(preference);
-        }}
+        actions={
+          !selectedBook && !settingsOpen ? (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<AddIcon />}
+                onClick={upload.openDialog}
+                disabled={backup.backupBusy}
+              >
+                {copy.addBook}
+              </Button>
+              <IconButton
+                aria-label={copy.settings}
+                onClick={() => setSettingsOpen(true)}
+              >
+                <SettingsIcon />
+              </IconButton>
+            </>
+          ) : undefined
+        }
       />
       <main className="app-shell app-container" lang={language}>
       {!isOnline && (
@@ -133,14 +151,32 @@ export function App({ updateServiceWorker }: AppProps = {}) {
           copy={copy}
           onBack={() => setSelectedBook(null)}
         />
-      ) : (
-        <LibraryView
+      ) : settingsOpen ? (
+        <SettingsView
           copy={copy}
-          library={library}
-          upload={upload}
+          language={language}
+          onLanguageChange={setLanguage}
+          themePreference={themePreference}
+          onThemePreferenceChange={(preference) => {
+            window.localStorage.setItem("ui-theme", preference);
+            setThemePreference(preference);
+          }}
           backup={backup}
-          onOpen={setSelectedBook}
+          uploading={upload.uploading}
+          onBack={() => setSettingsOpen(false)}
         />
+      ) : (
+        <>
+          <LibraryView
+            copy={copy}
+            library={library}
+            uploading={upload.uploading}
+            uploadMessage={upload.uploadMessage}
+            backupBusy={backup.backupBusy}
+            onOpen={setSelectedBook}
+          />
+          <UploadDialog copy={copy} upload={upload} backupBusy={backup.backupBusy} />
+        </>
       )}
       </main>
     </AppThemeProvider>

@@ -29,11 +29,12 @@ terms apply. The model, output
 language, timeout, and number of validation attempts are configurable in `.env`.
 The AI output language defaults to German and can be changed with
 `APP_OUTPUT_LANGUAGE` (for example, `APP_OUTPUT_LANGUAGE=en`). The interface
-also defaults to German; use its language selector to switch to English. Its
+also defaults to German; switch to English on the settings page (gear icon in
+the library). Its
 translation map is designed to accommodate additional languages.
 The appearance follows the operating-system light/dark setting by default.
-Choose System, Light, or Dark in the appearance selector; an explicit choice
-is saved in the browser.
+Choose System, Light, or Dark on the settings page; an explicit choice is
+saved in the browser.
 
 The web app provides a library, EPUB upload, and an in-app reader. Reading
 progress is stored per book and restored when the book is reopened. The reader
@@ -118,8 +119,9 @@ curl -F "file=@/path/to/book.epub" http://localhost:8080/api/books
 ```
 
 Identical uploads are detected by SHA-256 and return the existing book record.
-To retry a previously failed parsing import, select **Retry failed imports**
-when uploading the same file, or add `-F "retry_failed=true"` to the upload
+To retry a previously failed parsing import, upload the same file again and
+select **Retry failed imports** (the web upload dialog offers it after a failed
+import), or add `-F "retry_failed=true"` to the upload
 request. This only retries empty failed-parsing records; successfully parsed
 books, reading progress, and extraction data are not replaced. A repeated
 parsing failure is returned as an error.
@@ -189,7 +191,7 @@ notes are spoiler-free. The backup contains neither EPUBs nor complete book
 text. Empty records from failed EPUB parsing are omitted.
 
 On the new server, upload the exact same EPUB files, then select and confirm
-the backup in the library. Matching uses the EPUB SHA-256 and chapter and
+the backup on the settings page. Matching uses the EPUB SHA-256 and chapter and
 paragraph positions. Restore atomically replaces matching books' metadata,
 notes, jobs and progress; other books are untouched. All EPUBs in the backup
 must be present. Wait for active jobs to finish before backup or restore.

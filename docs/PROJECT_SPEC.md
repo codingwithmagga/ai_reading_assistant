@@ -284,7 +284,8 @@ block-setting compatibility checks.
 
 Views:
 
-1. **Library:** books, upload, and processing status.
+1. **Library:** books and processing status, with upload and note extraction in
+   dialogs. A settings page holds language, theme, and backup.
 2. **Reader:** render stored chapter paragraphs with safe plain-text fallback
    and approved inline formatting, navigate chapters, track the current
    paragraph, and persist/restore reading progress.

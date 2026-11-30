@@ -176,6 +176,41 @@ async function selectMuiOption(
   );
 }
 
+async function openBookMenu() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Aktionen für|Actions for/ }),
+  );
+  return screen.getByRole("menu");
+}
+
+/** Opens the extraction dialog once the book's extraction state allows it. */
+async function openExtraction(menuItem = "Notizen extrahieren") {
+  await openBookMenu();
+  const item = screen.getByRole("menuitem", { name: menuItem });
+  await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(item);
+  return screen.findByRole("dialog");
+}
+
+function openUpload() {
+  fireEvent.click(screen.getByRole("button", { name: "Buch hinzufügen" }));
+  return screen.getByRole("dialog");
+}
+
+function openSettings() {
+  fireEvent.click(screen.getByRole("button", { name: "Einstellungen" }));
+}
+
+function closeSettings() {
+  fireEvent.click(screen.getByRole("button", { name: "Zurück zur Bibliothek" }));
+}
+
+async function expectNoDialog() {
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+}
+
 describe("App", () => {
   it("deletes a book only after confirmation and refreshes the library", async () => {
     vi.mocked(api.getBooks)
@@ -185,7 +220,8 @@ describe("App", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
 
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Buch löschen" }));
+    await openBookMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Buch löschen" }));
     await waitFor(() => expect(api.deleteBook).toHaveBeenCalledWith(book.id));
     expect(confirm).toHaveBeenCalledOnce();
     expect(await screen.findByText("Buch wurde gelöscht.")).toBeInTheDocument();
@@ -203,6 +239,7 @@ describe("App", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<App />);
     await screen.findByText(/Noch keine Bücher/);
+    openSettings();
     fireEvent.click(screen.getByRole("button", { name: "Backup herunterladen" }));
     await waitFor(() => expect(click).toHaveBeenCalledOnce());
     expect(createUrl).toHaveBeenCalledWith(blob);
@@ -215,6 +252,7 @@ describe("App", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<App />);
     await screen.findByText(/Noch keine Bücher/);
+    openSettings();
     const file = new File(["{}"], "backup.json", { type: "application/json" });
     fireEvent.change(screen.getByLabelText("Backup-Datei auswählen"), {
       target: { files: [file] },
@@ -233,6 +271,7 @@ describe("App", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<App />);
     await screen.findByText(/Noch keine Bücher/);
+    openSettings();
     fireEvent.change(screen.getByLabelText("Backup-Datei auswählen"), {
       target: { files: [new File(["bad"], "backup.json")] },
     });
@@ -250,11 +289,14 @@ describe("App", () => {
     );
     vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<App />);
-    const open = await screen.findByRole("button", { name: "Lesen" });
+    await screen.findByRole("button", { name: "Lesen" });
+    openSettings();
     fireEvent.change(screen.getByLabelText("Backup-Datei auswählen"), {
       target: { files: [new File(["{}"], "backup.json")] },
     });
     fireEvent.click(screen.getByRole("button", { name: "Backup wiederherstellen" }));
+    closeSettings();
+    const open = screen.getByRole("button", { name: "Lesen" });
     expect(open).toBeDisabled();
     await act(async () => finishRestore({ restored: 1 }));
     expect(open).toBeEnabled();
@@ -283,7 +325,8 @@ describe("App", () => {
 
     render(<App />);
 
-    fireEvent.change(await screen.findByLabelText("Extraktion bis"), {
+    await openExtraction();
+    fireEvent.change(screen.getByLabelText("Extraktion bis"), {
       target: { value: "1" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Extraktion starten" }));
@@ -291,13 +334,15 @@ describe("App", () => {
     await waitFor(() => {
       expect(api.startExtractionJob).toHaveBeenCalledWith(book.id, 1, 0);
     });
-    expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+    await expectNoDialog();
+    expect(screen.getByText(/Wartet/)).toBeInTheDocument();
     expect(
       screen.getByRole("progressbar", { name: "Extraktionsfortschritt" }),
     ).toHaveAttribute("aria-valuenow", "0");
+    await openBookMenu();
     expect(
-      screen.queryByRole("button", { name: "Extraktion starten" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("menuitem", { name: "Notizen extrahieren" }),
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   it("allows selecting the first and last extraction sections", async () => {
@@ -308,7 +353,8 @@ describe("App", () => {
       { id: "c2", book_id: book.id, index: 2, title: "Nachwort", start_position: 2, end_position: 2 },
     ]);
     render(<App />);
-    fireEvent.change(await screen.findByLabelText("Extraktion ab"), {
+    await openExtraction();
+    fireEvent.change(screen.getByLabelText("Extraktion ab"), {
       target: { value: "1" },
     });
     fireEvent.change(await screen.findByLabelText("Extraktion bis"), {
@@ -333,7 +379,8 @@ describe("App", () => {
       }]);
 
       render(<App />);
-      fireEvent.change(await screen.findByLabelText("Extraktion bis"), {
+      await openExtraction();
+      fireEvent.change(screen.getByLabelText("Extraktion bis"), {
         target: { value: "1" },
       });
       fireEvent.click(screen.getByRole("button", {
@@ -365,10 +412,10 @@ describe("App", () => {
     expect(
       screen.getByRole("progressbar", { name: "Extraktionsfortschritt" }),
     ).toHaveAttribute("aria-valuenow", "35");
-    expect(screen.queryByLabelText("Extraktion bis")).not.toBeInTheDocument();
+    await openBookMenu();
     expect(
-      screen.queryByRole("button", { name: "Extraktion starten" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("menuitem", { name: "Notizen extrahieren" }),
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   it("offers recovery when a running extraction lease has expired", async () => {
@@ -395,6 +442,7 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText(/Unterbrochen/)).toBeInTheDocument();
+    await openExtraction();
     expect(
       screen.getByRole("button", { name: "Extraktion wiederaufnehmen" }),
     ).toBeInTheDocument();
@@ -434,6 +482,7 @@ describe("App", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent(
       "Internal provider detail",
     );
+    await openExtraction();
     fireEvent.click(screen.getByRole("button", { name: "Extraktion erneut versuchen" }));
 
     await waitFor(() => {
@@ -481,9 +530,9 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Test Book" })).toBeVisible();
-    expect(screen.queryByLabelText("Extraktion bis")).not.toBeInTheDocument();
+    await openBookMenu();
     expect(
-      screen.queryByRole("button", { name: "Extraktion starten" }),
+      screen.queryByRole("menuitem", { name: "Notizen extrahieren" }),
     ).not.toBeInTheDocument();
   });
 
@@ -503,7 +552,8 @@ describe("App", () => {
 
     render(<App />);
 
-    expect(await screen.findByLabelText("Extract through")).toBeInTheDocument();
+    await openExtraction("Extract notes");
+    expect(screen.getByLabelText("Extract through")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Start extraction" }),
     ).toBeInTheDocument();
@@ -536,6 +586,7 @@ describe("App", () => {
 
     render(<App />);
     await screen.findByText(/Noch keine Bücher/);
+    openUpload();
     const file = new File(["epub"], "retry.epub", {
       type: "application/epub+zip",
     });
@@ -551,28 +602,50 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "EPUB hochladen" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    await expectNoDialog();
+    expect(screen.getByRole("status")).toHaveTextContent(
       "Buch wurde hochgeladen.",
     );
   });
 
-  it("sends the retry option and resets it after a successful upload", async () => {
+  it("offers the retry option only after a failed import and resets it", async () => {
+    vi.mocked(api.uploadBook).mockRejectedValueOnce(
+      new api.ApiError("invalid", "invalid_epub"),
+    );
     render(<App />);
     await screen.findByText(/Noch keine Bücher/);
+    openUpload();
+    const retryName = { name: "Fehlgeschlagene Imports erneut parsen" };
+    expect(screen.queryByRole("checkbox", retryName)).not.toBeInTheDocument();
     const file = new File(["epub"], "retry.epub");
-    const retry = screen.getByRole("checkbox", {
-      name: "Fehlgeschlagene Imports erneut parsen",
-    });
-    expect(retry).not.toBeChecked();
     fireEvent.change(screen.getByLabelText("EPUB-Datei auswählen"), {
       target: { files: [file] },
     });
-    fireEvent.click(retry);
+    fireEvent.click(screen.getByRole("button", { name: "EPUB hochladen" }));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("checkbox", retryName));
     fireEvent.click(screen.getByRole("button", { name: "EPUB hochladen" }));
 
     expect(await screen.findByText("Buch wurde hochgeladen.")).toBeInTheDocument();
-    expect(api.uploadBook).toHaveBeenCalledWith(file, true);
-    expect(retry).not.toBeChecked();
+    expect(api.uploadBook).toHaveBeenLastCalledWith(file, true);
+    await expectNoDialog();
+    openUpload();
+    expect(screen.queryByRole("checkbox", retryName)).not.toBeInTheDocument();
+  });
+
+  it("does not offer the retry option after a server error", async () => {
+    vi.mocked(api.uploadBook).mockRejectedValueOnce(new Error("offline"));
+    render(<App />);
+    await screen.findByText(/Noch keine Bücher/);
+    openUpload();
+    fireEvent.change(screen.getByLabelText("EPUB-Datei auswählen"), {
+      target: { files: [new File(["epub"], "book.epub")] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "EPUB hochladen" }));
+    await screen.findByRole("alert");
+
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("does not report a reused failed import as successful", async () => {
@@ -585,6 +658,7 @@ describe("App", () => {
     });
     render(<App />);
     await screen.findByText(/Noch keine Bücher/);
+    openUpload();
     fireEvent.change(screen.getByLabelText("EPUB-Datei auswählen"), {
       target: { files: [new File(["epub"], "broken.epub")] },
     });
@@ -592,6 +666,9 @@ describe("App", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Der frühere Import ist fehlgeschlagen. Aktiviere die Checkbox",
     );
+    expect(
+      screen.getByRole("checkbox", { name: "Fehlgeschlagene Imports erneut parsen" }),
+    ).not.toBeChecked();
     expect(screen.queryByText("Dieses Buch war bereits vorhanden.")).not.toBeInTheDocument();
   });
 
@@ -618,6 +695,7 @@ describe("App", () => {
 
   it("follows the system theme until a user choice is saved", async () => {
     const { unmount } = render(<App />);
+    openSettings();
     const themePicker = screen.getByRole("combobox", { name: "Darstellung" });
 
     expect(themePicker).toHaveTextContent("System");
@@ -638,32 +716,79 @@ describe("App", () => {
 
     unmount();
     render(<App />);
+    openSettings();
     expect(
       screen.getByRole("combobox", { name: "Darstellung" }),
     ).toHaveTextContent("Hell");
     expect(document.documentElement.dataset.theme).toBe("light");
   });
 
-  it("shows the app header with its settings above the main content", () => {
+  it("offers adding a book and the settings in the library header", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
     render(<App />);
+    await screen.findByRole("heading", { name: "Test Book" });
 
     const header = screen.getByRole("banner");
     expect(
-      within(header).getByRole("heading", { level: 1 }),
+      within(header).getByRole("button", { name: "Buch hinzufügen" }),
     ).toBeInTheDocument();
     expect(
-      within(header).getByRole("combobox", { name: "Sprache" }),
-    ).toBeInTheDocument();
-    expect(
-      within(header).getByRole("combobox", { name: "Darstellung" }),
+      within(header).getByRole("button", { name: "Einstellungen" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("main")).not.toContainElement(header);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Backup/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("EPUB-Datei auswählen"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Lesen" }));
+    await screen.findByRole("button", { name: "Zurück zur Bibliothek" });
+    expect(within(header).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows language, theme, and backup on the settings page", async () => {
+    render(<App />);
+    openSettings();
+
+    expect(
+      screen.getByRole("heading", { name: "Einstellungen" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Sprache" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Darstellung" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Backup herunterladen" }),
+    ).toBeInTheDocument();
+
+    closeSettings();
+    expect(await screen.findByText(/Noch keine Bücher/)).toBeInTheDocument();
+  });
+
+  it("keeps a failed extraction start in the dialog and on the card", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue([
+      { id: "c0", book_id: book.id, index: 0, title: "Kapitel", start_position: 0, end_position: 0 },
+    ]);
+    vi.mocked(api.startExtractionJob).mockRejectedValue(new Error("offline"));
+    render(<App />);
+    const dialog = await openExtraction();
+    fireEvent.click(screen.getByRole("button", { name: "Extraktion starten" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Die KI-Extraktion konnte nicht gestartet werden.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await expectNoDialog();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Die KI-Extraktion konnte nicht gestartet werden.",
+    );
   });
 
   it("uses a saved dark theme on startup", () => {
     window.localStorage.setItem("ui-theme", "dark");
 
     render(<App />);
+    openSettings();
 
     expect(
       screen.getByRole("combobox", { name: "Darstellung" }),
@@ -709,7 +834,9 @@ describe("App", () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Test Book" })).toBeVisible();
 
+    openSettings();
     await selectMuiOption("Sprache", "English");
+    fireEvent.click(screen.getByRole("button", { name: "Back to library" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The request failed.",
@@ -746,6 +873,7 @@ describe("App", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/aktuellen Leseposition/)).toBeInTheDocument();
 
+    openSettings();
     await selectMuiOption("Sprache", "English");
 
     expect(
@@ -814,6 +942,7 @@ describe("App", () => {
     render(<App />);
     await screen.findByText(/Noch keine Bücher/);
 
+    openUpload();
     const file = new File(["epub"], "test.epub", {
       type: "application/epub+zip",
     });
@@ -822,6 +951,7 @@ describe("App", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "EPUB hochladen" }));
 
+    await expectNoDialog();
     await screen.findByRole("heading", { name: "Test Book" });
     expect(api.uploadBook).toHaveBeenCalledWith(file, false);
     fireEvent.click(screen.getByRole("button", { name: "Lesen" }));
@@ -901,17 +1031,23 @@ describe("App", () => {
     vi.mocked(api.uploadBook).mockRejectedValue(new Error("offline"));
     render(<App />);
     await screen.findByRole("heading", { name: "Test Book" });
+    openUpload();
     fireEvent.change(screen.getByLabelText("EPUB-Datei auswählen"), {
       target: { files: [new File(["epub"], "kept.epub")] },
     });
     fireEvent.click(screen.getByRole("button", { name: "EPUB hochladen" }));
     await screen.findByRole("alert");
 
+    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await expectNoDialog();
+
     fireEvent.click(screen.getByRole("button", { name: "Lesen" }));
     fireEvent.click(
       await screen.findByRole("button", { name: "Zurück zur Bibliothek" }),
     );
 
+    await screen.findByRole("heading", { name: "Test Book" });
+    openUpload();
     expect(screen.getByText("kept.epub")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "EPUB hochladen" })).toBeEnabled();
