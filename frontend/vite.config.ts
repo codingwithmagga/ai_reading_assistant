@@ -59,5 +59,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: "./src/test-setup.ts",
+    // Vitest empties CSS by default; style tests need the real stylesheet.
+    css: { include: [/style\.css/] },
   },
 });

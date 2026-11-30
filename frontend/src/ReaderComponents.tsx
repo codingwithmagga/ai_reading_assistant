@@ -74,8 +74,7 @@ export function ReaderContent({
         {chapterContent.title || `${copy.chapter} ${chapterContent.index + 1}`}
       </Typography>
       {chapterContent.paragraphs.map((paragraph) => (
-        <Typography
-          component="p"
+        <p
           key={paragraph.id}
           id={`paragraph-${paragraph.position}`}
           data-reading-position={paragraph.position}
@@ -91,7 +90,7 @@ export function ReaderContent({
                 />
               ))
             : paragraph.text}
-        </Typography>
+        </p>
       ))}
     </article>
   );

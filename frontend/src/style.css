@@ -13,7 +13,6 @@
   --color-error-border: #b5483d;
   --color-error-text: #7d211a;
   --color-success-text: #35442f;
-  --color-highlight: #f8eedc;
   --color-subtle: #f0ede5;
   font-family: system-ui, sans-serif;
   color: var(--color-text);
@@ -39,7 +38,6 @@
   --color-error-border: #ff8a80;
   --color-error-text: #ffb4ab;
   --color-success-text: #b9d8aa;
-  --color-highlight: #384030;
   --color-subtle: #34382f;
 }
 
@@ -242,11 +240,10 @@ body {
 }
 
 .reader-scroll article {
-  max-width: 44rem;
+  /* About 65 characters per line; em resolves against the book font size. */
+  max-width: 31em;
   margin: 0 auto;
-  font-family: Georgia, "Times New Roman", serif;
   font-size: 1.12rem;
-  line-height: 1.85;
 }
 
 .reader-scroll article h3 {
@@ -256,12 +253,12 @@ body {
 }
 
 .reader-scroll article p {
+  margin: 0 0 1em;
   scroll-margin-top: 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.12rem;
+  line-height: 1.85;
   white-space: pre-wrap;
-}
-
-.reader-scroll article p[aria-current="location"] {
-  background: var(--color-highlight);
 }
 
 .reader-columns {
