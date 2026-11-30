@@ -576,6 +576,54 @@ def test_extraction_results_are_resolved_and_saved_at_server_positions(session: 
     ).aliases == ["die Wirtin"]
 
 
+@pytest.mark.parametrize("first_target", ["Dorf", "Unbekannt"])
+def test_every_relationship_of_a_block_is_processed(
+    session: Session, first_target: str
+) -> None:
+    book = _create_parsed_book(session)
+    job = create_extraction_job(session, book.id)
+    block = ChapterExtraction(
+        entities=[
+            EntityExtraction(
+                canonical_name=name,
+                entity_type=entity_type,
+                first_mention_ref=reference,
+            )
+            for name, entity_type, reference in (
+                ("Marta", EntityType.PERSON, "p0"),
+                ("Dorf", EntityType.PLACE, "p1"),
+                ("Gast", EntityType.PERSON, "p1"),
+            )
+        ],
+        aliases=[],
+        facts=[],
+        relationships=[
+            RelationshipExtraction(
+                entity_a_name="Marta",
+                entity_b_name=target,
+                label=label,
+                paragraph_ref="p1",
+            )
+            for target, label in ((first_target, "a lebt in"), ("Gast", "b begrüßt"))
+        ],
+    )
+    empty = ChapterExtraction(entities=[], aliases=[], facts=[], relationships=[])
+
+    completed = _run(session, job, QueuedExtractor([block, empty, empty]))
+
+    assert completed.status == "completed"
+    stored = {
+        (relation.label, relation.position)
+        for relation in session.scalars(
+            select(Relationship).where(Relationship.book_id == book.id)
+        )
+    }
+    expected = {("b begrüßt", 1)}
+    if first_target == "Dorf":
+        expected.add(("a lebt in", 1))
+    assert stored == expected
+
+
 def test_late_block_items_use_their_own_paragraph_positions(session: Session) -> None:
     book = Book(title="Late facts", source_hash="d" * 64, status="parsed")
     chapter = Chapter(book=book, index=0, start_position=0, end_position=24, title="Late")

@@ -331,22 +331,18 @@ def persist_block_extraction(
         extraction.relationships,
         key=lambda relation: normalize_entity_name(relation.label),
     ):
-        resolved_relationship_position = relationship_position(
-            item.entity_a_name,
-            item.entity_b_name,
-        )
-        relationship_position = resolved_relationship_position
-        if relationship_position is None:
+        position = relationship_position(item.entity_a_name, item.entity_b_name)
+        if position is None:
             continue
-        entity_a = resolver.find(item.entity_a_name, relationship_position)
-        entity_b = resolver.find(item.entity_b_name, relationship_position)
+        entity_a = resolver.find(item.entity_a_name, position)
+        entity_b = resolver.find(item.entity_b_name, position)
         if entity_a is None or entity_b is None:
             continue
         relationship_key = (
             entity_a.id,
             entity_b.id,
             item.label,
-            relationship_position,
+            position,
         )
         if relationship_key in existing_relationships:
             continue
@@ -356,7 +352,7 @@ def persist_block_extraction(
                 entity_a_id=entity_a.id,
                 entity_b_id=entity_b.id,
                 label=item.label,
-                position=relationship_position,
+                position=position,
             )
         )
         existing_relationships.add(relationship_key)
