@@ -24,7 +24,11 @@ import { StatusNotice } from "./StatusNotice";
 import { useManualPosition } from "./useManualPosition";
 import { useNotesExport } from "./useNotesExport";
 import { useReaderPosition } from "./useReaderPosition";
-import { useReadingProgress } from "./useReadingProgress";
+import {
+  findFirstVisiblePosition,
+  useReadingProgress,
+} from "./useReadingProgress";
+import { SourceVisitNotice } from "./SourceVisitNotice";
 
 export interface ReaderProps {
   book: Book;
@@ -51,6 +55,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     readerLoading,
     chapterLoading,
     readerError,
+    sourcePosition,
   } = position;
   const {
     manualPosition,
@@ -83,9 +88,18 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     position.restoreShownPosition();
   }
 
-  function showSource(chapterId: string, sourcePosition: number) {
+  function showSource(chapterId: string, passagePosition: number) {
     setReaderView("reader");
-    position.showPosition(chapterId, sourcePosition);
+    position.showSource(chapterId, passagePosition);
+  }
+
+  function resumeReadingHere() {
+    const container = scrollContainer.current;
+    const visiblePosition =
+      (container && findFirstVisiblePosition(container)) ?? sourcePosition;
+    if (selectedChapterId && visiblePosition !== null) {
+      position.showPosition(selectedChapterId, visiblePosition);
+    }
   }
 
   if (readerLoading) {
@@ -280,10 +294,18 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
             <ReaderContent
               chapterContent={chapterContent}
               chapterLoading={chapterLoading}
-              currentPosition={currentPosition}
+              currentPosition={sourcePosition ?? currentPosition}
               copy={copy}
             />
           </Paper>
+          {sourcePosition !== null && currentPosition !== null && (
+            <SourceVisitNotice
+              copy={copy}
+              readingPosition={currentPosition}
+              onReturn={position.returnToReadingPosition}
+              onResumeHere={resumeReadingHere}
+            />
+          )}
           <Typography className="chapter-position" color="text.secondary">
             {activeChapter?.title || `${copy.chapter} ${(activeChapter?.index ?? 0) + 1}`}
           </Typography>
@@ -312,7 +334,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onLookupRetry={notes.retryLookup}
           onLookupEntityTypeChange={notes.changeLookupEntityType}
           onLookupEntityNameChange={notes.changeLookupEntityName}
-          onJumpToSource={position.showPosition}
+          onJumpToSource={position.showSource}
         />
       </div>
       )}

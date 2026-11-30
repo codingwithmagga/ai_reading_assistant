@@ -86,8 +86,11 @@ navigation boundaries is rejected instead of silently remapping saved data.
   `src/ExtractionStatus.tsx` keeps progress and safe errors on the book card.
 - `src/Reader.tsx` composes the reader hooks and views: chapter display,
   saved/manual reading positions, lookup, characters, and recap.
-- `src/useReaderPosition.ts` owns initial loading, chapter content, and the
-  shown reading position.
+- `src/useReaderPosition.ts` owns initial loading, chapter content, the
+  reading position, and visits to source passages. A source jump shows a passage
+  without changing the reading position; tracking stays off until the reader
+  returns, continues there (`src/SourceVisitNotice.tsx`), or selects a chapter.
+  Selecting a chapter moves the reading position.
 - `src/useReadingProgress.ts` owns restore scrolling, intersection tracking,
   save debouncing, and queued progress persistence. Restore scrolling is
   instant, and tracking ignores observations until the reader has scrolled
