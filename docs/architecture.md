@@ -79,6 +79,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
   save debouncing, and queued progress persistence. Restore scrolling is
   instant, and tracking ignores observations until the reader has scrolled
   away from the restored offset, so a restore never changes the position.
+  Other reader views unmount the text, so returning to the reader restores the
+  shown position again, which also reattaches tracking.
 - `src/useManualPosition.ts` owns chapter/percentage position selection.
 - `src/useNotesExport.ts` owns the position-bounded notes export.
 - `src/useReaderNotes.ts` owns lookup, entity-list, and recap requests for the

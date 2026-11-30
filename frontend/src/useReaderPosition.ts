@@ -129,6 +129,12 @@ export function useReaderPosition({
     [onChapterShown],
   );
 
+  /** Restores the shown position after the reader text was mounted anew. */
+  const restoreShownPosition = useCallback(() => {
+    setRestorePosition(latestPosition.current);
+    setReadyToTrack(false);
+  }, []);
+
   return {
     chapters,
     selectedChapterId,
@@ -149,5 +155,6 @@ export function useReaderPosition({
     restorePosition,
     setRestorePosition,
     showPosition,
+    restoreShownPosition,
   };
 }

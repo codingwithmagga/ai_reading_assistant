@@ -1084,6 +1084,99 @@ describe("App", () => {
     );
   });
 
+  it.each([
+    { name: "returning to the reader", selectChapter: null, shown: 2, next: 1 },
+    { name: "selecting a chapter in another view", selectChapter: "chapter-1", shown: 3, next: 4 },
+  ])("tracks the shown position after $name", async ({ selectChapter, shown, next }) => {
+    vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const chapters = [0, 1].map((index) => ({
+      id: `chapter-${index}`,
+      book_id: book.id,
+      index,
+      title: `Chapter ${index}`,
+      start_position: index * 3,
+      end_position: index * 3 + 2,
+    }));
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue(chapters);
+    vi.mocked(api.getReadingProgress).mockResolvedValue({
+      book_id: book.id,
+      current_position: 1,
+    });
+    vi.mocked(api.getChapterContent).mockImplementation(async (_, chapterId) => {
+      const chapter = chapters.find(({ id }) => id === chapterId)!;
+      return {
+        ...chapter,
+        paragraphs: [0, 1, 2].map((offset) => {
+          const position = chapter.start_position + offset;
+          return {
+            id: `paragraph-${position}`,
+            chapter_id: chapter.id,
+            position,
+            text: `Paragraph ${position}.`,
+          };
+        }),
+      };
+    });
+    const scrollTo = (paragraph: HTMLElement) => {
+      const container = document.querySelector(".reader-scroll") as HTMLDivElement;
+      vi.spyOn(container, "getBoundingClientRect").mockReturnValue(
+        { top: 0, bottom: 100 } as DOMRect,
+      );
+      container.querySelectorAll("p").forEach((other) => {
+        vi.spyOn(other, "getBoundingClientRect").mockReturnValue(
+          (other === paragraph
+            ? { top: 10, bottom: 40 }
+            : { top: -80, bottom: -20 }) as DOMRect,
+        );
+      });
+      Object.defineProperty(container, "scrollTop", {
+        configurable: true,
+        value: 90,
+      });
+      act(() => TestIntersectionObserver.latest.trigger(paragraph));
+    };
+
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
+    const initial = await screen.findByText("Paragraph 1.");
+    await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(initial));
+    scrollTo(screen.getByText("Paragraph 2."));
+
+    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    if (selectChapter) {
+      fireEvent.change(screen.getByLabelText("Kapitel auswählen"), {
+        target: { value: selectChapter },
+      });
+      await waitFor(() => expect(api.getChapterContent).toHaveBeenCalledTimes(2));
+    }
+    scrollIntoView.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Leser" }));
+
+    const restored = await screen.findByText(`Paragraph ${shown}.`);
+    await waitFor(() =>
+      expect(scrollIntoView.mock.contexts).toContain(restored),
+    );
+    expect(screen.getByText(/Leseposition:/)).toHaveTextContent(
+      `${shown + 1} von 6`,
+    );
+    scrollTo(screen.getByText(`Paragraph ${next}.`));
+
+    expect(screen.getByText(/Leseposition:/)).toHaveTextContent(
+      `${next + 1} von 6`,
+    );
+    await waitFor(
+      () =>
+        expect(api.saveReadingProgress).toHaveBeenLastCalledWith(
+          book.id,
+          next,
+        ),
+      { timeout: 2000 },
+    );
+  });
+
   it("looks up the entered term at the manual position and renders result data as text", async () => {
     vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
     vi.mocked(api.getBooks).mockResolvedValue([book]);

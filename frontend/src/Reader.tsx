@@ -74,6 +74,15 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
   const { exportLoading, exportError, exportNotes, dismissExportError } =
     useNotesExport({ bookId: book.id, position: activeNotesPosition, copy });
 
+  function openReaderView() {
+    if (readerView === "reader") {
+      return;
+    }
+    setReaderView("reader");
+    // The other views unmount the text, so scroll offset and tracking are lost.
+    position.restoreShownPosition();
+  }
+
   function showSource(chapterId: string, sourcePosition: number) {
     setReaderView("reader");
     position.showPosition(chapterId, sourcePosition);
@@ -130,7 +139,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         <Stack direction="row" spacing={1}>
           <Button
             variant={readerView === "reader" ? "contained" : "outlined"}
-            onClick={() => setReaderView("reader")}
+            onClick={openReaderView}
           >
             {copy.readerView}
           </Button>
