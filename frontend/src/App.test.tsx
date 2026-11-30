@@ -122,6 +122,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // jsdom has no scrollIntoView; remove stubs assigned by single tests.
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
 });
 
 class TestIntersectionObserver {
@@ -865,6 +867,10 @@ describe("App", () => {
       top: 10,
       bottom: 40,
     } as DOMRect);
+    Object.defineProperty(readerScroll, "scrollTop", {
+      configurable: true,
+      value: -10,
+    });
     TestIntersectionObserver.latest.trigger(firstParagraph);
 
     await waitFor(() => {
@@ -925,6 +931,85 @@ describe("App", () => {
     await waitFor(() =>
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
     );
+  });
+
+  it("keeps the restored position until the reader is scrolled", async () => {
+    vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue([
+      {
+        id: "chapter-1",
+        book_id: book.id,
+        index: 0,
+        title: "Chapter",
+        start_position: 0,
+        end_position: 2,
+      },
+    ]);
+    vi.mocked(api.getReadingProgress).mockResolvedValue({
+      book_id: book.id,
+      current_position: 2,
+    });
+    vi.mocked(api.getChapterContent).mockResolvedValue({
+      id: "chapter-1",
+      book_id: book.id,
+      index: 0,
+      title: "Chapter",
+      start_position: 0,
+      end_position: 2,
+      paragraphs: [0, 1, 2].map((position) => ({
+        id: `paragraph-${position}`,
+        chapter_id: "chapter-1",
+        position,
+        text: `Paragraph ${position}.`,
+      })),
+    });
+
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
+    const previous = await screen.findByText("Paragraph 1.");
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    // An animated restore would be observed halfway through.
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: "start",
+      behavior: "instant",
+    });
+
+    // The previous paragraph stays visible, as at the end of a chapter.
+    const container = document.querySelector(".reader-scroll") as HTMLDivElement;
+    vi.spyOn(container, "getBoundingClientRect").mockReturnValue(
+      { top: 0, bottom: 100 } as DOMRect,
+    );
+    vi.spyOn(screen.getByText("Paragraph 0."), "getBoundingClientRect")
+      .mockReturnValue({ top: -80, bottom: -20 } as DOMRect);
+    vi.spyOn(previous, "getBoundingClientRect").mockReturnValue(
+      { top: -10, bottom: 20 } as DOMRect,
+    );
+    vi.spyOn(screen.getByText("Paragraph 2."), "getBoundingClientRect")
+      .mockReturnValue({ top: 30, bottom: 60 } as DOMRect);
+    act(() => TestIntersectionObserver.latest.trigger(previous));
+
+    expect(screen.getByText(/Leseposition:/)).toHaveTextContent("3 von 3");
+    await waitFor(
+      () => expect(api.saveReadingProgress).toHaveBeenCalledWith(book.id, 2),
+      { timeout: 2000 },
+    );
+
+    Object.defineProperty(container, "scrollTop", {
+      configurable: true,
+      value: -5,
+    });
+    act(() => TestIntersectionObserver.latest.trigger(previous));
+
+    expect(screen.getByText(/Leseposition:/)).toHaveTextContent("2 von 3");
+    await waitFor(
+      () =>
+        expect(api.saveReadingProgress).toHaveBeenLastCalledWith(book.id, 1),
+      { timeout: 2000 },
+    );
+    expect(api.saveReadingProgress).toHaveBeenCalledTimes(2);
   });
 
   it("looks up the entered term at the manual position and renders result data as text", async () => {

@@ -76,7 +76,9 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/useReaderPosition.ts` owns initial loading, chapter content, and the
   shown reading position.
 - `src/useReadingProgress.ts` owns restore scrolling, intersection tracking,
-  save debouncing, and queued progress persistence.
+  save debouncing, and queued progress persistence. Restore scrolling is
+  instant, and tracking ignores observations until the reader has scrolled
+  away from the restored offset, so a restore never changes the position.
 - `src/useManualPosition.ts` owns chapter/percentage position selection.
 - `src/useNotesExport.ts` owns the position-bounded notes export.
 - `src/useReaderNotes.ts` owns lookup, entity-list, and recap requests for the

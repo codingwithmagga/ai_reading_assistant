@@ -30,6 +30,7 @@ export function useReadingProgress({
   const [savingProgress, setSavingProgress] = useState(false);
   const [retrySave, setRetrySave] = useState(0);
   const progressQueue = useRef<Promise<void>>(Promise.resolve());
+  const restoredScrollTop = useRef<number | null>(null);
   const copyRef = useRef(copy);
 
   useEffect(() => {
@@ -45,12 +46,15 @@ export function useReadingProgress({
       return;
     }
     const target = document.getElementById(`paragraph-${restorePosition}`);
-    target?.scrollIntoView?.({ block: "start" });
+    // An animated scroll would be observed halfway and track earlier text.
+    target?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    restoredScrollTop.current = scrollContainer.current?.scrollTop ?? null;
     setRestorePosition(null);
     setReadyToTrack(true);
   }, [
     chapterContent,
     restorePosition,
+    scrollContainer,
     selectedChapterId,
     setReadyToTrack,
     setRestorePosition,
@@ -69,6 +73,12 @@ export function useReadingProgress({
     }
     const observer = new IntersectionObserver(
       () => {
+        // Until the reader scrolls, earlier text may remain visible above the
+        // restored paragraph, for example at the end of a chapter.
+        if (container.scrollTop === restoredScrollTop.current) {
+          return;
+        }
+        restoredScrollTop.current = null;
         const containerBounds = container.getBoundingClientRect();
         const visibleParagraphs = Array.from(paragraphs)
           .filter((paragraph) => {

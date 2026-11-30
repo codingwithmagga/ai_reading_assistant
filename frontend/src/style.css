@@ -236,7 +236,6 @@ body {
   overflow: auto;
   padding: clamp(1rem, 4vw, 3rem);
   background: var(--color-surface);
-  scroll-behavior: smooth;
 }
 
 .reader-scroll article {
