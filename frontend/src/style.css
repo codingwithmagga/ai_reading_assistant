@@ -151,6 +151,10 @@ body {
   outline-offset: 2px;
 }
 
+.library > h2 {
+  margin-bottom: var(--space-2);
+}
+
 .empty-state {
   margin-top: var(--space-2);
   padding: var(--space-2);
