@@ -97,7 +97,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
   returns, continues there (`src/SourceVisitNotice.tsx`), or selects a chapter.
   Selecting a chapter moves the reading position.
 - `src/useReadingProgress.ts` owns restore scrolling, intersection tracking,
-  save debouncing, and queued progress persistence. Restore scrolling is
+  save debouncing, and queued progress persistence. Only a slow save shows a
+  notice, below the text, so reading does not flicker. Restore scrolling is
   instant, and tracking ignores observations until the reader has scrolled
   away from the restored offset, so a restore never changes the position. After
   a restore the page is at the top and only the text box stays scrolled. Other

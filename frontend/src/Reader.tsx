@@ -251,11 +251,6 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
               </Button>
             </ErrorNotice>
           )}
-          {!progress.progressError && progress.savingProgress && (
-            <StatusNotice loading>
-              {copy.savePending}
-            </StatusNotice>
-          )}
           <Paper
             component="div"
             variant="outlined"
@@ -273,6 +268,10 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
               copy={copy}
             />
           </Paper>
+          {/* Below the text, so that appearing does not move it. */}
+          {!progress.progressError && progress.savingSlowly && (
+            <StatusNotice loading>{copy.savePending}</StatusNotice>
+          )}
           {sourcePosition !== null && currentPosition !== null && (
             <SourceVisitNotice
               copy={copy}

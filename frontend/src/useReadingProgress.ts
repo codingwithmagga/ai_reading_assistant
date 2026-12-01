@@ -3,6 +3,9 @@ import { saveReadingProgress } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
 import { useReaderPosition } from "./useReaderPosition";
 
+/** Saves are routine; only an unusually slow one is worth a notice. */
+const SLOW_SAVE_MS = 2000;
+
 /** The position of the topmost paragraph visible in the scroll container. */
 export function findFirstVisiblePosition(container: HTMLElement): number | null {
   const containerBounds = container.getBoundingClientRect();
@@ -50,7 +53,7 @@ export function useReadingProgress({
     setRestorePosition,
   } = position;
   const [progressError, setProgressError] = useState<string | null>(null);
-  const [savingProgress, setSavingProgress] = useState(false);
+  const [savingSlowly, setSavingSlowly] = useState(false);
   const [retrySave, setRetrySave] = useState(0);
   const progressQueue = useRef<Promise<void>>(Promise.resolve());
   const restoredScrollTop = useRef<number | null>(null);
@@ -137,19 +140,25 @@ export function useReadingProgress({
     }
     const positionToSave = currentPosition;
     const timer = window.setTimeout(() => {
-      setSavingProgress(true);
       progressQueue.current = progressQueue.current
         .then(async () => {
-          await saveReadingProgress(bookId, positionToSave);
+          const slowNotice = window.setTimeout(
+            () => setSavingSlowly(true),
+            SLOW_SAVE_MS,
+          );
+          try {
+            await saveReadingProgress(bookId, positionToSave);
+          } finally {
+            window.clearTimeout(slowNotice);
+            setSavingSlowly(false);
+          }
           if (latestPosition.current === positionToSave) {
             setProgressError(null);
-            setSavingProgress(false);
           }
         })
         .catch((error: unknown) => {
           if (latestPosition.current === positionToSave) {
             setProgressError(getErrorMessage(error, copyRef.current));
-            setSavingProgress(false);
           }
         });
     }, 500);
@@ -158,7 +167,7 @@ export function useReadingProgress({
 
   return {
     progressError,
-    savingProgress,
+    savingSlowly,
     dismissProgressError: () => setProgressError(null),
     retryProgressSave: () => {
       setProgressError(null);
