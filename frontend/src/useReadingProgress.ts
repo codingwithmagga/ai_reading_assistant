@@ -1,4 +1,10 @@
-import { RefObject, useEffect, useRef, useState } from "react";
+import {
+  RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { saveReadingProgress } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
 import { useReaderPosition } from "./useReaderPosition";
@@ -81,6 +87,7 @@ export function useReadingProgress({
   const progressQueue = useRef<Promise<void>>(Promise.resolve());
   const restoredScrollY = useRef<number | null>(null);
   const copyRef = useRef(copy);
+  const heldPlace = useRef<{ paragraph: Element; top: number } | null>(null);
 
   useEffect(() => {
     copyRef.current = copy;
@@ -192,7 +199,43 @@ export function useReadingProgress({
     return () => window.clearTimeout(timer);
   }, [bookId, currentPosition, latestPosition, readyToTrack, retrySave]);
 
+  // Applies keepPlace() once the layout change has been rendered.
+  useLayoutEffect(() => {
+    const held = heldPlace.current;
+    if (!held) {
+      return;
+    }
+    heldPlace.current = null;
+    window.scrollBy({
+      top: held.paragraph.getBoundingClientRect().top - held.top,
+      behavior: "instant",
+    });
+    restoredScrollY.current = window.scrollY;
+  });
+
+  /**
+   * Call before a layout change that reflows the text: the topmost visible
+   * paragraph stays where it is, and the reading position does not change.
+   */
+  function keepPlace() {
+    const container = textContainer.current;
+    if (!textShown || !container) {
+      return;
+    }
+    const visiblePosition = findFirstVisiblePosition(container);
+    const paragraph = container.querySelector(
+      `[data-reading-position="${visiblePosition}"]`,
+    );
+    if (paragraph) {
+      heldPlace.current = {
+        paragraph,
+        top: paragraph.getBoundingClientRect().top,
+      };
+    }
+  }
+
   return {
+    keepPlace,
     progressError,
     savingSlowly,
     dismissProgressError: () => setProgressError(null),

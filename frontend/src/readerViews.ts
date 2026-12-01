@@ -7,6 +7,7 @@ export const READER_VIEWS = [
 
 export type ReaderViewId = (typeof READER_VIEWS)[number]["id"];
 
+export const LOOKUP_TOGGLE_ID = "reader-lookup-toggle";
 export const READER_PANEL_ID = "reader-panel";
 
 export function readerTabId(view: ReaderViewId): string {

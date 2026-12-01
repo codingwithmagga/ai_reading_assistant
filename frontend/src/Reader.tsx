@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Box, Button, Paper, Typography } from "@mui/material";
 import { Book, Chapter } from "./api";
 import { ChapterNavigation } from "./ChapterNavigation";
-import { LookupDrawer } from "./LookupDrawer";
+import { LookupPanel } from "./LookupPanel";
 import {
   ChapterOverview,
   DiscoveredPersons,
@@ -24,6 +24,9 @@ import {
   findFirstVisiblePosition,
   useReadingProgress,
 } from "./useReadingProgress";
+import { SelectionLookupAction } from "./SelectionLookupAction";
+import { useLookupPanel } from "./useLookupPanel";
+import { useTextSelection } from "./useTextSelection";
 import { ReadingSettings, readingVariables } from "./readingSettings";
 import { useReadingSettings } from "./useReadingSettings";
 import { SourceVisitNotice } from "./SourceVisitNotice";
@@ -43,7 +46,7 @@ function toPercent(position: number, first: number, last: number): number {
 export function Reader({ book, copy, onBack }: ReaderProps) {
   const [readerView, setReaderView] = useState<ReaderViewId>("reader");
   const [positionOpen, setPositionOpen] = useState(false);
-  const [lookupOpen, setLookupOpen] = useState(false);
+  const lookup = useLookupPanel();
   const textContainer = useRef<HTMLDivElement>(null);
   const [readingSettings, setReadingSettings] = useReadingSettings();
   const manual = useManualPosition(copy);
@@ -82,6 +85,11 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     textContainer,
     textShown: readerView === "reader",
   });
+  const { selection, dismissSelection } = useTextSelection(
+    textContainer,
+    // Another view or chapter replaces the selected text.
+    readerView === "reader" ? chapterContent : null,
+  );
   const { exportLoading, exportError, exportNotes, dismissExportError } =
     useNotesExport({ bookId: book.id, position: activeNotesPosition, copy });
 
@@ -96,7 +104,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
   }
 
   function showSource(chapterId: string, passagePosition: number) {
-    setLookupOpen(false);
+    lookup.closeOverlay();
     setReaderView("reader");
     position.showSource(chapterId, passagePosition);
   }
@@ -115,12 +123,31 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     }
   }
 
+  function setLookupOpen(open: boolean) {
+    if (lookup.layout === "sidebar") {
+      // The sidebar narrows or widens the text.
+      progress.keepPlace();
+    }
+    lookup.setOpen(open);
+  }
+
+  // A source visit shows other text, which must not reveal later notes.
+  const selectionLimit = sourcePosition === null ? null : activeNotesPosition;
+
   function captureSelectedText() {
-    notes.captureSelectedText(
-      textContainer.current,
-      // A source visit shows other text, which must not reveal later notes.
-      sourcePosition === null ? null : activeNotesPosition,
-    );
+    notes.captureSelectedText(textContainer.current, selectionLimit);
+  }
+
+  function lookUpSelection() {
+    if (!selection) {
+      return;
+    }
+    notes.lookUpSelection(selection, selectionLimit);
+    if (!lookup.open) {
+      setLookupOpen(true);
+    }
+    window.getSelection()?.removeAllRanges();
+    dismissSelection();
   }
 
   function resumeReadingHere() {
@@ -192,7 +219,11 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         onBack={onBack}
         onViewChange={changeView}
         onChapterChange={showChapter}
-        onOpenLookup={() => setLookupOpen(true)}
+        lookupExpanded={lookup.layout === "sidebar" ? lookup.open : null}
+        onLookup={() =>
+          // Only the sidebar leaves the magnifier reachable while open.
+          setLookupOpen(!(lookup.layout === "sidebar" && lookup.open))
+        }
         onOpenPosition={() => setPositionOpen(true)}
         onFollowReader={manual.followReader}
         onExport={(format) => void exportNotes(format)}
@@ -236,6 +267,14 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
       />
 
       <div
+        className={
+          lookup.layout === "sidebar" && lookup.open
+            ? "reader-body with-sidebar"
+            : "reader-body"
+        }
+      >
+      <div
+        className="reader-view"
         role="tabpanel"
         id={READER_PANEL_ID}
         aria-labelledby={readerTabId(readerView)}
@@ -309,14 +348,20 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         {!progress.progressError && progress.savingSlowly && (
           <StatusNotice loading>{copy.savePending}</StatusNotice>
         )}
-        {sourcePosition !== null && currentPosition !== null && (
-          <SourceVisitNotice
-            copy={copy}
-            readingPosition={currentPosition}
-            onReturn={position.returnToReadingPosition}
-            onResumeHere={resumeReadingHere}
-          />
-        )}
+        {/* Stays at the lower screen edge, wherever the page is scrolled. */}
+        <div className="reader-bottom">
+          {selection && (
+            <SelectionLookupAction copy={copy} onLookUp={lookUpSelection} />
+          )}
+          {sourcePosition !== null && currentPosition !== null && (
+            <SourceVisitNotice
+              copy={copy}
+              readingPosition={currentPosition}
+              onReturn={position.returnToReadingPosition}
+              onResumeHere={resumeReadingHere}
+            />
+          )}
+        </div>
         <ChapterNavigation
           copy={copy}
           previous={chapters[chapterIndex - 1]}
@@ -326,7 +371,13 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
       </div>
       )}
       </div>
-      <LookupDrawer open={lookupOpen} copy={copy} onClose={() => setLookupOpen(false)}>
+      <LookupPanel
+        layout={lookup.layout}
+        open={lookup.open}
+        takeFocus={lookup.openedByUser}
+        copy={copy}
+        onClose={() => setLookupOpen(false)}
+      >
         <NotesPanel
           copy={copy}
           lookupTerm={notes.lookupTerm}
@@ -342,7 +393,8 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onLookupSuggestionChosen={notes.searchSuggestion}
           onJumpToSource={showSource}
         />
-      </LookupDrawer>
+      </LookupPanel>
+      </div>
     </section>
   );
 }

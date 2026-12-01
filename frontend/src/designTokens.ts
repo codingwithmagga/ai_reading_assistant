@@ -94,6 +94,8 @@ export function cssVariables(mode: ThemeMode): Record<string, string> {
     "--color-border": palette.border,
     "--color-control-border": palette.controlBorder,
     "--color-focus": palette.focus,
+    // The reader sets the measured header height on the lookup sidebar.
+    "--lookup-top": "0px",
     ...Object.fromEntries(
       Object.entries(readingBackgrounds).flatMap(([name, background]) => [
         [`--reading-${name}-surface`, background.surface],

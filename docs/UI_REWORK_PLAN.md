@@ -1,7 +1,6 @@
 # UI Rework Plan
 
-Status: steps 1–6 and the search field of step 7 implemented; the layouts and
-selection action of step 7 and step 8 planned. Findings describe the state
+Status: steps 1–7 implemented; step 8 planned. Findings describe the state
 before the rework.
 
 ## Goal and scope

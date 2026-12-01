@@ -235,7 +235,9 @@ curl -X PUT http://localhost:8080/api/books/BOOK_ID/progress \
 ```
 
 The reader also includes a notes panel for spoiler-safe lookup, opened with the
-search button in the reader header. A
+search button in the reader header: a sidebar from 1100px width (its open state
+is remembered in the browser), a drawer below that, and a bottom sheet on
+phones. Selecting book text offers "look up selection", which searches at once. A
 manual position selector, opened from the position chip in the reader header,
 covers reading the book outside the in-app reader. The notes panel uses the current reader position by default; if the user
 chooses a manual chapter or percentage value, that position is used only for

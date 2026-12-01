@@ -109,8 +109,13 @@ navigation boundaries is rejected instead of silently remapping saved data.
   reader restores the shown position again.
 - `src/ChapterNavigation.tsx` offers the previous and next chapter below the
   text; like the chapter selection, it moves the reading position.
-- `src/LookupDrawer.tsx` shows lookup beside the page, opened from the header,
-  so reaching it never scrolls past later passages.
+- `src/LookupPanel.tsx` shows lookup as sidebar, drawer, or bottom sheet,
+  opened from the header, so reaching it never scrolls past later passages.
+  `src/useLookupPanel.ts` picks the layout and remembers an open sidebar.
+  Opening or closing the sidebar reflows the text; `useReadingProgress` keeps
+  the topmost visible paragraph in place, so the reading position stays.
+  `src/useTextSelection.ts` follows selections (also by touch) for
+  `src/SelectionLookupAction.tsx`.
   `src/LookupSearchField.tsx` is its search field, which suggests the names
   known at the notes position.
 - `src/readingSettings.ts` defines, validates, and stores the reading settings

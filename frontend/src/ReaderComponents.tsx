@@ -413,7 +413,7 @@ export function NotesPanel({
   onJumpToSource,
 }: NotesPanelProps) {
   return (
-    <aside className="notes-panel" aria-label={copy.notesPanel}>
+    <div className="notes-panel">
       <form className="lookup-form" onSubmit={onLookupSubmit}>
         <LookupSearchField
           copy={copy}
@@ -530,6 +530,6 @@ export function NotesPanel({
           ))}
         </div>
       )}
-    </aside>
+    </div>
   );
 }

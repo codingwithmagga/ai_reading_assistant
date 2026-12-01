@@ -8,7 +8,7 @@ import {
   lookupBookEntity,
 } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
-import { getSelectionParagraph } from "./readerSelection";
+import { TextSelection, readTextSelection } from "./readerSelection";
 
 interface UseReaderNotesOptions {
   bookId: string;
@@ -223,36 +223,45 @@ export function useReaderNotes({
   }
 
   /**
+   * Fills the search field with selected text and returns the position to
+   * search it at.
+   *
    * @param positionLimit The latest position to search the selection at, or
    * null to use the position of the selected paragraph.
    */
+  function applySelection(
+    selection: TextSelection,
+    positionLimit: number | null,
+  ): number {
+    const searchPosition =
+      positionLimit === null
+        ? selection.position
+        : Math.min(selection.position, positionLimit);
+    lookupRequestId.current += 1;
+    lookupTermRef.current = selection.term;
+    setLookupTerm(selection.term);
+    setSelectedTextPosition(searchPosition);
+    setLookupResponse(null);
+    setLookupError(null);
+    setLookupLoading(false);
+    return searchPosition;
+  }
+
   function captureSelectedText(
     container: HTMLElement | null,
     positionLimit: number | null,
   ) {
-    const selection = window.getSelection();
-    const paragraph = getSelectionParagraph(selection, container);
-    const selectedText = selection?.toString().trim();
-
-    if (!selectedText || !paragraph) {
-      return;
+    const selection = readTextSelection(window.getSelection(), container);
+    if (selection) {
+      applySelection(selection, positionLimit);
     }
+  }
 
-    const selectedPosition = Number(paragraph.dataset.readingPosition);
-    if (!Number.isSafeInteger(selectedPosition) || selectedPosition < 0) {
-      return;
-    }
-    lookupRequestId.current += 1;
-    lookupTermRef.current = selectedText;
-    setLookupTerm(selectedText);
-    setSelectedTextPosition(
-      positionLimit === null
-        ? selectedPosition
-        : Math.min(selectedPosition, positionLimit),
-    );
-    setLookupResponse(null);
-    setLookupError(null);
-    setLookupLoading(false);
+  function lookUpSelection(
+    selection: TextSelection,
+    positionLimit: number | null,
+  ) {
+    void performLookup(selection.term, applySelection(selection, positionLimit));
   }
 
   function clearLookup() {
@@ -284,6 +293,7 @@ export function useReaderNotes({
     searchSuggestion,
     retryLookup: () => void performLookup(lookupTerm, activeLookupPosition),
     captureSelectedText,
+    lookUpSelection,
     chapterOverview: visibleChapterOverview,
     chapterOverviewLoading,
     chapterOverviewError,
