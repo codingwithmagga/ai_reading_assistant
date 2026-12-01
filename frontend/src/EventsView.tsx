@@ -1,32 +1,60 @@
 import { useEffect, useState } from "react";
-import {
-  Box,
-  CircularProgress,
-  Typography,
-  Card,
-  CardContent,
-  Chip,
-  Stack,
-} from "@mui/material";
+import { Typography } from "@mui/material";
 import { RecapEvent, getBookRecap } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
-import { ErrorNotice } from "./ErrorNotice";
+import {
+  CollapsibleSection,
+  ContentView,
+  NoteFact,
+  NotesLoadError,
+} from "./noteBlocks";
+import { ExpandedSections } from "./useExpandedSections";
 
 interface EventsViewProps {
   bookId: string;
   position: number | null;
   copy: Copy;
+  sections: ExpandedSections;
+  onJumpToSource: (chapterId: string, position: number) => void;
 }
 
-export function EventsView({ bookId, position, copy }: EventsViewProps) {
+/** Groups the events, which arrive in reading order, by chapter. */
+function groupByChapter(events: RecapEvent[]) {
+  const chapters = new Map<
+    string,
+    { id: string; index: number; title: string | null; events: RecapEvent[] }
+  >();
+  for (const event of events) {
+    const chapter = chapters.get(event.chapter_id) ?? {
+      id: event.chapter_id,
+      index: event.chapter_index,
+      title: event.chapter_title,
+      events: [],
+    };
+    chapter.events.push(event);
+    chapters.set(event.chapter_id, chapter);
+  }
+  return Array.from(chapters.values());
+}
+
+export function EventsView({
+  bookId,
+  position,
+  copy,
+  sections,
+  onJumpToSource,
+}: EventsViewProps) {
   const [recap, setRecap] = useState<{
     bookId: string;
     position: number;
     events: RecapEvent[];
   } | null>(null);
-  const events = recap?.bookId === bookId && recap.position === position ? recap.events : [];
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // Events of another position could reveal later content.
+  const shown =
+    recap?.bookId === bookId && recap.position === position ? recap : null;
+  const [loading, setLoading] = useState(position !== null);
 
   useEffect(() => {
     if (!bookId || position === null) {
@@ -58,92 +86,56 @@ export function EventsView({ bookId, position, copy }: EventsViewProps) {
     return () => {
       active = false;
     };
-  }, [bookId, position, copy]);
+  }, [bookId, position, copy, attempt]);
 
-  if (!position && position !== 0) {
+  if (position === null) {
     return (
-      <Box className="notes-panel-empty">
-        <Typography color="text.secondary">
-          {copy.notesPosition}
-        </Typography>
-      </Box>
+      <Typography className="empty-state">{copy.notesPosition}</Typography>
     );
   }
-
+  if (loading) {
+    return <Typography role="status">{copy.loadingRecap}</Typography>;
+  }
   if (error) {
     return (
-      <Box className="notes-panel-error">
-        <ErrorNotice
-          copy={copy}
-          message={error}
-          onDismiss={() => setError(null)}
-        />
-      </Box>
+      <NotesLoadError
+        copy={copy}
+        error={error}
+        onRetry={() => setAttempt((current) => current + 1)}
+        onDismiss={() => setError(null)}
+      />
     );
   }
-
-  if (loading) {
-    return (
-      <Box className="notes-panel-loading" display="flex" justifyContent="center" p={2}>
-        <CircularProgress size={32} />
-      </Box>
-    );
+  if (!shown || shown.events.length === 0) {
+    return <Typography className="empty-state">{copy.noRecapEvents}</Typography>;
   }
 
-  if (events.length === 0) {
-    return (
-      <Box className="notes-panel-empty">
-        <Typography color="text.secondary">
-          {copy.noRecapEvents}
-        </Typography>
-      </Box>
-    );
-  }
-
+  const chapters = groupByChapter(shown.events);
   return (
-    <Box className="events-timeline">
-      <Typography variant="h6" sx={{ mb: 2 }}>
-        {copy.recapTitle}
-      </Typography>
-      <Stack spacing={2}>
-        {events.map((event) => (
-          <Card
-            key={event.id}
-            variant="outlined"
-            className="event-card"
-            sx={{
-              borderLeft: "4px solid",
-              borderLeftColor: "primary.main",
-              position: "relative",
-            }}
-          >
-            <CardContent>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "start", mb: 1 }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  {event.entity.canonical_name}
-                </Typography>
-                <Chip
-                  label={event.chapter_title || `${copy.chapter} ${event.chapter_index + 1}`}
-                  size="small"
-                  variant="outlined"
-                />
-              </Box>
-
-              <Typography variant="body2" sx={{ mb: 1.5 }}>
-                {event.text}
-              </Typography>
-
-              <Typography variant="caption" color="text.secondary">
-                {copy.positionLabel}: {event.position + 1}
-              </Typography>
-              <details className="source-excerpt">
-                <summary>{copy.source}</summary>
-                <blockquote>{event.source_excerpt}</blockquote>
-              </details>
-            </CardContent>
-          </Card>
-        ))}
-      </Stack>
-    </Box>
+    <ContentView copy={copy} position={shown.position}>
+      {chapters.map(({ id, index, title, events }, order) => (
+        <CollapsibleSection
+          key={id}
+          id={`events-${id}`}
+          title={title || `${copy.chapter} ${index + 1}`}
+          initiallyExpanded={order === chapters.length - 1}
+          sections={sections}
+        >
+          <ul className="note-list">
+            {events.map((event) => (
+              <NoteFact
+                key={event.id}
+                copy={copy}
+                text={event.text}
+                entityName={event.entity.canonical_name}
+                position={event.position}
+                sourceExcerpt={event.source_excerpt}
+                onJumpToSource={() => onJumpToSource(id, event.position)}
+              />
+            ))}
+          </ul>
+        </CollapsibleSection>
+      ))}
+    </ContentView>
   );
 }
