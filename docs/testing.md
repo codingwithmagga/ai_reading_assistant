@@ -86,6 +86,10 @@ Tests live alongside the application in `frontend/src/`. Exercise user-visible
 behavior with accessible roles, labels, and text; avoid inspecting component
 state or private implementation details.
 
+The test timeout in `vite.config.ts` is 30 seconds, because some whole-app
+tests exceed Vitest's default on slower machines. `findBy` and `waitFor` wait up
+to 5 seconds (`src/test-setup.ts`).
+
 ## API and cross-stack changes
 
 When changing an API contract, update backend tests, backend implementation
