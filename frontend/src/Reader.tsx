@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { Box, Button, Paper, Typography } from "@mui/material";
-import { Book } from "./api";
+import { Book, Chapter } from "./api";
+import { ChapterNavigation } from "./ChapterNavigation";
+import { LookupDrawer } from "./LookupDrawer";
 import {
   ChapterOverview,
   DiscoveredPersons,
@@ -39,7 +41,8 @@ function toPercent(position: number, first: number, last: number): number {
 export function Reader({ book, copy, onBack }: ReaderProps) {
   const [readerView, setReaderView] = useState<ReaderViewId>("reader");
   const [positionOpen, setPositionOpen] = useState(false);
-  const scrollContainer = useRef<HTMLDivElement>(null);
+  const [lookupOpen, setLookupOpen] = useState(false);
+  const textContainer = useRef<HTMLDivElement>(null);
   const manual = useManualPosition(copy);
   const position = useReaderPosition({
     bookId: book.id,
@@ -73,7 +76,8 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     bookId: book.id,
     copy,
     position,
-    scrollContainer,
+    textContainer,
+    textShown: readerView === "reader",
   });
   const { exportLoading, exportError, exportNotes, dismissExportError } =
     useNotesExport({ bookId: book.id, position: activeNotesPosition, copy });
@@ -83,16 +87,24 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     if (view === "reader") {
       // The other views unmount the text, so scroll offset and tracking are lost.
       position.restoreShownPosition();
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
   }
 
   function showSource(chapterId: string, passagePosition: number) {
+    setLookupOpen(false);
     setReaderView("reader");
     position.showSource(chapterId, passagePosition);
   }
 
+  /** Selecting a chapter moves the reading position to its start. */
+  function showChapter(chapter: Chapter) {
+    position.showPosition(chapter.id, chapter.start_position);
+  }
+
   function resumeReadingHere() {
-    const container = scrollContainer.current;
+    const container = textContainer.current;
     const visiblePosition =
       (container && findFirstVisiblePosition(container)) ?? sourcePosition;
     if (selectedChapterId && visiblePosition !== null) {
@@ -135,6 +147,9 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
 
   const firstPosition = chapters[0].start_position;
   const totalPositions = chapters[chapters.length - 1].end_position;
+  const chapterIndex = chapters.findIndex(
+    (chapter) => chapter.id === selectedChapterId,
+  );
   const notesPercent =
     activeNotesPosition === null
       ? null
@@ -154,9 +169,8 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         exportLoading={exportLoading}
         onBack={onBack}
         onViewChange={changeView}
-        onChapterChange={(chapter) =>
-          position.showPosition(chapter.id, chapter.start_position)
-        }
+        onChapterChange={showChapter}
+        onOpenLookup={() => setLookupOpen(true)}
         onOpenPosition={() => setPositionOpen(true)}
         onFollowReader={manual.followReader}
         onExport={(format) => void exportNotes(format)}
@@ -234,54 +248,61 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onJumpToSource={showSource}
         />
       ) : (
-      <div className="reader-columns">
-        <div className="reader-main">
-          {progress.progressError && (
-            <ErrorNotice
-              copy={copy}
-              message={`${copy.saveFailed} ${progress.progressError}`}
-              onDismiss={progress.dismissProgressError}
-            >
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={progress.retryProgressSave}
-              >
-                {copy.retry}
-              </Button>
-            </ErrorNotice>
-          )}
-          <Paper
-            component="div"
-            variant="outlined"
-            className="reader-scroll"
-            ref={scrollContainer}
-            tabIndex={0}
-            aria-label={copy.readerContent}
-            onMouseUp={() => notes.captureSelectedText(scrollContainer.current)}
-            onKeyUp={() => notes.captureSelectedText(scrollContainer.current)}
+      <div className="reader-main">
+        {progress.progressError && (
+          <ErrorNotice
+            copy={copy}
+            message={`${copy.saveFailed} ${progress.progressError}`}
+            onDismiss={progress.dismissProgressError}
           >
-            <ReaderContent
-              chapterContent={chapterContent}
-              chapterLoading={chapterLoading}
-              currentPosition={sourcePosition ?? currentPosition}
-              copy={copy}
-            />
-          </Paper>
-          {/* Below the text, so that appearing does not move it. */}
-          {!progress.progressError && progress.savingSlowly && (
-            <StatusNotice loading>{copy.savePending}</StatusNotice>
-          )}
-          {sourcePosition !== null && currentPosition !== null && (
-            <SourceVisitNotice
-              copy={copy}
-              readingPosition={currentPosition}
-              onReturn={position.returnToReadingPosition}
-              onResumeHere={resumeReadingHere}
-            />
-          )}
-        </div>
-
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={progress.retryProgressSave}
+            >
+              {copy.retry}
+            </Button>
+          </ErrorNotice>
+        )}
+        <Paper
+          component="div"
+          variant="outlined"
+          className="reader-text"
+          ref={textContainer}
+          tabIndex={0}
+          aria-label={copy.readerContent}
+          onMouseUp={() => notes.captureSelectedText(textContainer.current)}
+          onKeyUp={() => notes.captureSelectedText(textContainer.current)}
+        >
+          <ReaderContent
+            chapterContent={chapterContent}
+            chapterLoading={chapterLoading}
+            currentPosition={sourcePosition ?? currentPosition}
+            copy={copy}
+          />
+        </Paper>
+        {/* Below the text, so that appearing does not move it. */}
+        {!progress.progressError && progress.savingSlowly && (
+          <StatusNotice loading>{copy.savePending}</StatusNotice>
+        )}
+        {sourcePosition !== null && currentPosition !== null && (
+          <SourceVisitNotice
+            copy={copy}
+            readingPosition={currentPosition}
+            onReturn={position.returnToReadingPosition}
+            onResumeHere={resumeReadingHere}
+          />
+        )}
+        <ChapterNavigation
+          copy={copy}
+          previous={chapters[chapterIndex - 1]}
+          next={chapters[chapterIndex + 1]}
+          onSelect={showChapter}
+        />
+      </div>
+      )}
+      </div>
+      <LookupDrawer open={lookupOpen} copy={copy} onClose={() => setLookupOpen(false)}>
         <NotesPanel
           copy={copy}
           lookupTerm={notes.lookupTerm}
@@ -297,11 +318,9 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onLookupRetry={notes.retryLookup}
           onLookupEntityTypeChange={notes.changeLookupEntityType}
           onLookupEntityNameChange={notes.changeLookupEntityName}
-          onJumpToSource={position.showSource}
+          onJumpToSource={showSource}
         />
-      </div>
-      )}
-      </div>
+      </LookupDrawer>
     </section>
   );
 }

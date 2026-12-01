@@ -1,8 +1,5 @@
 import { FormEventHandler, ReactNode } from "react";
 import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
   Button,
   Card,
   CardContent,
@@ -10,7 +7,6 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   ChapterContent,
   EntityListItem,
@@ -429,195 +425,180 @@ export function NotesPanel({
         );
 
   return (
-    <Card
-      component="aside"
-      variant="outlined"
-      className="notes-panel"
-      aria-label={copy.notesPanel}
-    >
-      <Accordion defaultExpanded disableGutters elevation={0}>
-        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-          <Typography component="span" variant="subtitle1" fontWeight={650}>
-            {copy.notesPanel}
-          </Typography>
-        </AccordionSummary>
-        <AccordionDetails>
-        <form className="lookup-form" onSubmit={onLookupSubmit}>
-          <Typography component="label" htmlFor="entity-lookup" fontWeight={600}>
-            {copy.searchEntity}
-          </Typography>
-          <Typography id="lookup-help" className="help-text">
-            {copy.exactMatchHelp}
-          </Typography>
-          <label htmlFor="entity-type-filter">{copy.entityTypeFilter}</label>
-          <select
-            id="entity-type-filter"
-            value={lookupEntityType}
-            onChange={(event) =>
-              onLookupEntityTypeChange(
-                event.currentTarget.value as EntityType | "all",
-              )
-            }
-          >
-            <option value="all">{copy.allEntityTypes}</option>
-            <option value="person">{getEntityTypeLabel("person", copy)}</option>
-            <option value="place">{getEntityTypeLabel("place", copy)}</option>
-            <option value="group">{getEntityTypeLabel("group", copy)}</option>
-            <option value="object">{getEntityTypeLabel("object", copy)}</option>
-            <option value="concept">{getEntityTypeLabel("concept", copy)}</option>
-          </select>
-          <label htmlFor="known-entity-select">
-            {copy.selectKnownEntity}
-          </label>
-          <select
-            id="known-entity-select"
-            value={lookupTerm && filteredEntityOptions.some(
-              (entity) =>
-                entity.canonical_name === lookupTerm ||
-                entity.aliases.some((alias) => alias.alias === lookupTerm),
-            ) ? lookupTerm : ""}
-            onChange={(event) =>
-              onLookupEntityNameChange(event.currentTarget.value)
-            }
-          >
-            <option value="">{copy.chooseKnownEntity}</option>
-            {filteredEntityOptions.flatMap((entity) => [
+    <aside className="notes-panel" aria-label={copy.notesPanel}>
+      <form className="lookup-form" onSubmit={onLookupSubmit}>
+        <Typography component="label" htmlFor="entity-lookup" fontWeight={600}>
+          {copy.searchEntity}
+        </Typography>
+        <Typography id="lookup-help" className="help-text">
+          {copy.exactMatchHelp}
+        </Typography>
+        <label htmlFor="entity-type-filter">{copy.entityTypeFilter}</label>
+        <select
+          id="entity-type-filter"
+          value={lookupEntityType}
+          onChange={(event) =>
+            onLookupEntityTypeChange(
+              event.currentTarget.value as EntityType | "all",
+            )
+          }
+        >
+          <option value="all">{copy.allEntityTypes}</option>
+          <option value="person">{getEntityTypeLabel("person", copy)}</option>
+          <option value="place">{getEntityTypeLabel("place", copy)}</option>
+          <option value="group">{getEntityTypeLabel("group", copy)}</option>
+          <option value="object">{getEntityTypeLabel("object", copy)}</option>
+          <option value="concept">{getEntityTypeLabel("concept", copy)}</option>
+        </select>
+        <label htmlFor="known-entity-select">
+          {copy.selectKnownEntity}
+        </label>
+        <select
+          id="known-entity-select"
+          value={lookupTerm && filteredEntityOptions.some(
+            (entity) =>
+              entity.canonical_name === lookupTerm ||
+              entity.aliases.some((alias) => alias.alias === lookupTerm),
+          ) ? lookupTerm : ""}
+          onChange={(event) =>
+            onLookupEntityNameChange(event.currentTarget.value)
+          }
+        >
+          <option value="">{copy.chooseKnownEntity}</option>
+          {filteredEntityOptions.flatMap((entity) => [
+            <option
+              key={`canonical-${entity.id}`}
+              value={entity.canonical_name}
+            >
+              {entity.canonical_name} ({getEntityTypeLabel(entity.type, copy)})
+            </option>,
+            ...entity.aliases.map((alias) => (
               <option
-                key={`canonical-${entity.id}`}
-                value={entity.canonical_name}
+                key={`alias-${entity.id}-${alias.alias}`}
+                value={alias.alias}
               >
-                {entity.canonical_name} ({getEntityTypeLabel(entity.type, copy)})
-              </option>,
-              ...entity.aliases.map((alias) => (
-                <option
-                  key={`alias-${entity.id}-${alias.alias}`}
-                  value={alias.alias}
-                >
-                  {alias.alias} ({getEntityTypeLabel(entity.type, copy)})
-                </option>
-              )),
-            ])}
-          </select>
-          <TextField
-            id="entity-lookup"
-            type="search"
-            size="small"
-            fullWidth
-            value={lookupTerm}
-            aria-describedby="lookup-help"
-            onChange={(event) => onLookupTermChange(event.currentTarget.value)}
-          />
-          {selectedTextPosition !== null && (
-            <p className="selection-context" role="status">
-              {copy.selectionAtPosition.replace(
-                "{position}",
-                String(selectedTextPosition + 1),
-              )}
-            </p>
-          )}
-          <Stack direction="row" spacing={1} flexWrap="wrap" className="lookup-actions">
-            <Button type="submit" variant="contained" disabled={lookupLoading}>
-              {lookupLoading ? copy.searchLoading : copy.search}
-            </Button>
-            <Button
-              variant="outlined"
-              onClick={onLookupClear}
-              disabled={!lookupTerm && !lookupResponse && !lookupError}
-            >
-              {copy.clearSearch}
-            </Button>
-          </Stack>
-        </form>
-        {lookupError && (
-          <ErrorNotice
-            copy={copy}
-            message={`${copy.searchFailed} ${lookupError}`}
-            onDismiss={onLookupClear}
+                {alias.alias} ({getEntityTypeLabel(entity.type, copy)})
+              </option>
+            )),
+          ])}
+        </select>
+        <TextField
+          id="entity-lookup"
+          type="search"
+          size="small"
+          fullWidth
+          value={lookupTerm}
+          aria-describedby="lookup-help"
+          onChange={(event) => onLookupTermChange(event.currentTarget.value)}
+        />
+        {selectedTextPosition !== null && (
+          <p className="selection-context" role="status">
+            {copy.selectionAtPosition.replace(
+              "{position}",
+              String(selectedTextPosition + 1),
+            )}
+          </p>
+        )}
+        <Stack direction="row" spacing={1} flexWrap="wrap" className="lookup-actions">
+          <Button type="submit" variant="contained" disabled={lookupLoading}>
+            {lookupLoading ? copy.searchLoading : copy.search}
+          </Button>
+          <Button
+            variant="outlined"
+            onClick={onLookupClear}
+            disabled={!lookupTerm && !lookupResponse && !lookupError}
           >
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={onLookupRetry}
-              disabled={lookupLoading}
-            >
-              {copy.retry}
-            </Button>
-          </ErrorNotice>
-        )}
-        {lookupLoading && (
-          <Typography role="status">{copy.searchLoading}</Typography>
-        )}
-        {lookupResponse && lookupResponse.matches.length === 0 && (
-          <Typography className="empty-state" role="status">
-            {copy.noSearchMatches}
-          </Typography>
-        )}
-        {lookupResponse && lookupResponse.matches.length > 0 && (
-          <div className="lookup-results" aria-live="polite">
-            {lookupResponse.matches.map((match) => (
-              <article className="lookup-match" key={match.entity.id}>
-                <h3>{match.entity.canonical_name}</h3>
-                <p className="entity-type">
-                  {getEntityTypeLabel(match.entity.type, copy)}
+            {copy.clearSearch}
+          </Button>
+        </Stack>
+      </form>
+      {lookupError && (
+        <ErrorNotice
+          copy={copy}
+          message={`${copy.searchFailed} ${lookupError}`}
+          onDismiss={onLookupClear}
+        >
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={onLookupRetry}
+            disabled={lookupLoading}
+          >
+            {copy.retry}
+          </Button>
+        </ErrorNotice>
+      )}
+      {lookupLoading && (
+        <Typography role="status">{copy.searchLoading}</Typography>
+      )}
+      {lookupResponse && lookupResponse.matches.length === 0 && (
+        <Typography className="empty-state" role="status">
+          {copy.noSearchMatches}
+        </Typography>
+      )}
+      {lookupResponse && lookupResponse.matches.length > 0 && (
+        <div className="lookup-results" aria-live="polite">
+          {lookupResponse.matches.map((match) => (
+            <article className="lookup-match" key={match.entity.id}>
+              <h3>{match.entity.canonical_name}</h3>
+              <p className="entity-type">
+                {getEntityTypeLabel(match.entity.type, copy)}
+              </p>
+              {match.aliases.length > 0 && (
+                <p>
+                  <strong>{copy.aliases}:</strong>{" "}
+                  {match.aliases.map((alias) => alias.alias).join(", ")}
                 </p>
-                {match.aliases.length > 0 && (
-                  <p>
-                    <strong>{copy.aliases}:</strong>{" "}
-                    {match.aliases.map((alias) => alias.alias).join(", ")}
-                  </p>
-                )}
-                <h4>{copy.facts}</h4>
-                {match.facts.length > 0 ? (
-                  <ul className="fact-list">
-                    {match.facts.map((fact) => (
-                      <li key={fact.id}>
-                        <p>{fact.text}</p>
-                        <p className="fact-metadata">
-                          {fact.kind} · {copy.chapterLabel}{" "}
-                          {fact.chapter_title || fact.chapter_index + 1} ·{" "}
-                          {copy.positionLabel} {fact.position + 1}
-                        </p>
-                        <details className="source-excerpt">
-                          <summary>{copy.source}</summary>
-                          <blockquote>{fact.source_excerpt}</blockquote>
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            onClick={() =>
-                              onJumpToSource(fact.chapter_id, fact.position)
-                            }
-                          >
-                            {copy.jumpToSource}
-                          </Button>
-                        </details>
+              )}
+              <h4>{copy.facts}</h4>
+              {match.facts.length > 0 ? (
+                <ul className="fact-list">
+                  {match.facts.map((fact) => (
+                    <li key={fact.id}>
+                      <p>{fact.text}</p>
+                      <p className="fact-metadata">
+                        {fact.kind} · {copy.chapterLabel}{" "}
+                        {fact.chapter_title || fact.chapter_index + 1} ·{" "}
+                        {copy.positionLabel} {fact.position + 1}
+                      </p>
+                      <details className="source-excerpt">
+                        <summary>{copy.source}</summary>
+                        <blockquote>{fact.source_excerpt}</blockquote>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() =>
+                            onJumpToSource(fact.chapter_id, fact.position)
+                          }
+                        >
+                          {copy.jumpToSource}
+                        </Button>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{copy.noFacts}</p>
+              )}
+              {match.relationships.length > 0 && (
+                <>
+                  <h4>{copy.relationships}</h4>
+                  <ul>
+                    {match.relationships.map((relationship) => (
+                      <li key={relationship.id}>
+                        {relationship.entity_a.canonical_name}{" "}
+                        {relationship.label}{" "}
+                        {relationship.entity_b.canonical_name} (
+                        {copy.positionLabel} {relationship.position + 1})
                       </li>
                     ))}
                   </ul>
-                ) : (
-                  <p>{copy.noFacts}</p>
-                )}
-                {match.relationships.length > 0 && (
-                  <>
-                    <h4>{copy.relationships}</h4>
-                    <ul>
-                      {match.relationships.map((relationship) => (
-                        <li key={relationship.id}>
-                          {relationship.entity_a.canonical_name}{" "}
-                          {relationship.label}{" "}
-                          {relationship.entity_b.canonical_name} (
-                          {copy.positionLabel} {relationship.position + 1})
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
-
-        </AccordionDetails>
-      </Accordion>
-    </Card>
+                </>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </aside>
   );
 }

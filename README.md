@@ -39,7 +39,8 @@ saved in the browser.
 The web app provides a library, EPUB upload, and an in-app reader. Reading
 progress is stored per book and restored when the book is reopened. Jumping to
 a source passage keeps that position until you choose to continue reading there;
-selecting a chapter moves it. The reader renders approved inline formatting from
+selecting a chapter, also with the previous and next buttons below the text,
+moves it. The reader renders approved inline formatting from
 bounded rich-text segments and keeps plain paragraph text as a safe fallback. It
 does not execute EPUB HTML or render images and footnotes in this first reader
 enhancement.
@@ -229,7 +230,8 @@ curl -X PUT http://localhost:8080/api/books/BOOK_ID/progress \
   -d '{"position":42}'
 ```
 
-The reader also includes an optional notes panel for spoiler-safe lookup. A
+The reader also includes a notes panel for spoiler-safe lookup, opened with the
+search button in the reader header. A
 manual position selector, opened from the position chip in the reader header,
 covers reading the book outside the in-app reader. The notes panel uses the current reader position by default; if the user
 chooses a manual chapter or percentage value, that position is used only for

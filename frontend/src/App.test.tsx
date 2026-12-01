@@ -126,6 +126,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   // jsdom has no scrollIntoView; remove stubs assigned by single tests.
   delete (Element.prototype as Partial<Element>).scrollIntoView;
+  Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
 
 class TestIntersectionObserver {
@@ -241,6 +242,16 @@ async function applyManualChapter(chapterId: string) {
 function exportNotes(menuItem: string) {
   fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
   fireEvent.click(screen.getByRole("menuitem", { name: menuItem }));
+}
+
+async function openLookup() {
+  fireEvent.click(await screen.findByRole("button", { name: "Nachschlagen" }));
+  return screen.getByRole("dialog");
+}
+
+async function closeLookup() {
+  fireEvent.click(screen.getByRole("button", { name: "Schließen" }));
+  await expectNoDialog();
 }
 
 describe("App", () => {
@@ -1053,7 +1064,7 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Schließen" }));
     await expectNoDialog();
 
-    const readerScroll = document.querySelector(".reader-scroll");
+    const readerScroll = document.querySelector(".reader-text");
     const firstParagraph = screen.getByText("A paragraph.");
     expect(readerScroll).not.toBeNull();
     vi.spyOn(readerScroll as HTMLDivElement, "getBoundingClientRect").mockReturnValue(
@@ -1063,7 +1074,7 @@ describe("App", () => {
       top: 10,
       bottom: 40,
     } as DOMRect);
-    Object.defineProperty(readerScroll, "scrollTop", {
+    Object.defineProperty(window, "scrollY", {
       configurable: true,
       value: -10,
     });
@@ -1180,7 +1191,7 @@ describe("App", () => {
     });
 
     // The previous paragraph stays visible, as at the end of a chapter.
-    const container = document.querySelector(".reader-scroll") as HTMLDivElement;
+    const container = document.querySelector(".reader-text") as HTMLDivElement;
     vi.spyOn(container, "getBoundingClientRect").mockReturnValue(
       { top: 0, bottom: 100 } as DOMRect,
     );
@@ -1199,7 +1210,7 @@ describe("App", () => {
       { timeout: 2000 },
     );
 
-    Object.defineProperty(container, "scrollTop", {
+    Object.defineProperty(window, "scrollY", {
       configurable: true,
       value: -5,
     });
@@ -1263,7 +1274,7 @@ describe("App", () => {
     await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(first));
     const next = screen.getByText("Paragraph 1.");
 
-    const container = document.querySelector(".reader-scroll") as HTMLDivElement;
+    const container = document.querySelector(".reader-text") as HTMLDivElement;
     vi.spyOn(container, "getBoundingClientRect").mockReturnValue(
       { top: 0, bottom: 100 } as DOMRect,
     );
@@ -1272,7 +1283,7 @@ describe("App", () => {
     vi.spyOn(next, "getBoundingClientRect").mockReturnValue(
       { top: 10, bottom: 40 } as DOMRect,
     );
-    Object.defineProperty(container, "scrollTop", {
+    Object.defineProperty(window, "scrollY", {
       configurable: true,
       value: 90,
     });
@@ -1323,7 +1334,7 @@ describe("App", () => {
       };
     });
     const scrollTo = (paragraph: HTMLElement) => {
-      const container = document.querySelector(".reader-scroll") as HTMLDivElement;
+      const container = document.querySelector(".reader-text") as HTMLDivElement;
       vi.spyOn(container, "getBoundingClientRect").mockReturnValue(
         { top: 0, bottom: 100 } as DOMRect,
       );
@@ -1334,9 +1345,10 @@ describe("App", () => {
             : { top: -80, bottom: -20 }) as DOMRect,
         );
       });
-      Object.defineProperty(container, "scrollTop", {
+      Object.defineProperty(window, "scrollY", {
         configurable: true,
-        value: 90,
+        // A restore leaves the page elsewhere than the next scroll does.
+        value: 90 + Number(paragraph.dataset.readingPosition),
       });
       act(() => TestIntersectionObserver.latest.trigger(paragraph));
     };
@@ -1454,6 +1466,7 @@ describe("App", () => {
     await screen.findByText("She notices a map.");
 
     await applyManualChapter("chapter-1");
+    await openLookup();
     fireEvent.change(screen.getByLabelText("Figur, Ort oder Begriff"), {
       target: { value: "Liora" },
     });
@@ -1482,6 +1495,7 @@ describe("App", () => {
       "aria-current",
       "location",
     );
+    await expectNoDialog();
     expect(await openPosition()).toHaveTextContent("Leseposition: 1 von 2");
   });
 
@@ -1637,6 +1651,7 @@ describe("App", () => {
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
     fireEvent.mouseUp(screen.getByLabelText("Buchtext"));
+    await openLookup();
 
     expect(screen.getByLabelText("Figur, Ort oder Begriff")).toHaveValue(
       "She notices a map.",
@@ -1682,7 +1697,7 @@ describe("App", () => {
 
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
-    await screen.findByLabelText("Figur, Ort oder Begriff");
+    await openLookup();
     fireEvent.change(screen.getByLabelText("Figur, Ort oder Begriff"), {
       target: { value: "Liora" },
     });
@@ -1775,11 +1790,11 @@ describe("App", () => {
 
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Lesen" }));
-    await screen.findByLabelText("Bekannten Eintrag auswählen");
-    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Kapitel" }));
     expect(await screen.findByRole("heading", { name: "First chapter" })).toBeInTheDocument();
     expect(screen.getByText("Liora:", { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
+    await openLookup();
     expect(screen.getByLabelText("Eintragstyp")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Eintragstyp"), {
       target: { value: "person" },
@@ -1794,6 +1809,7 @@ describe("App", () => {
     });
     expect(screen.getByLabelText("Bekannten Eintrag auswählen")).toHaveValue("Liora");
     expect(api.getBookEntities).toHaveBeenCalledWith(book.id, 0);
+    await closeLookup();
 
     await applyManualChapter("chapter-1");
 

@@ -88,7 +88,7 @@ describe("Saving the reading position", () => {
 
     await advance(2000);
 
-    const text = document.querySelector(".reader-scroll")!;
+    const text = document.querySelector(".reader-text")!;
     expect(
       text.compareDocumentPosition(savingNotice()!) &
         Node.DOCUMENT_POSITION_FOLLOWING,

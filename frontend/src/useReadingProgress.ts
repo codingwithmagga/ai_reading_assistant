@@ -6,18 +6,25 @@ import { useReaderPosition } from "./useReaderPosition";
 /** Saves are routine; only an unusually slow one is worth a notice. */
 const SLOW_SAVE_MS = 2000;
 
-/** The position of the topmost paragraph visible in the scroll container. */
+/** Space between the sticky header and a restored paragraph. */
+const RESTORE_GAP_PX = 8;
+
+/** The lower edge of the sticky reader header, which covers the page top. */
+function getHeaderBottom(): number {
+  return (
+    document.querySelector(".reader-header")?.getBoundingClientRect().bottom ?? 0
+  );
+}
+
+/** The position of the topmost paragraph visible below the reader header. */
 export function findFirstVisiblePosition(container: HTMLElement): number | null {
-  const containerBounds = container.getBoundingClientRect();
+  const top = getHeaderBottom();
   const firstVisible = Array.from(
     container.querySelectorAll<HTMLElement>("[data-reading-position]"),
   )
     .filter((paragraph) => {
       const bounds = paragraph.getBoundingClientRect();
-      return (
-        bounds.bottom > containerBounds.top &&
-        bounds.top < containerBounds.bottom
-      );
+      return bounds.bottom > top && bounds.top < window.innerHeight;
     })
     .sort(
       (left, right) =>
@@ -27,17 +34,33 @@ export function findFirstVisiblePosition(container: HTMLElement): number | null 
   return Number.isInteger(position) ? position : null;
 }
 
+function scrollToParagraph(position: number, isChapterStart: boolean) {
+  const target = document.getElementById(`paragraph-${position}`);
+  if (target) {
+    target.style.scrollMarginTop = `${getHeaderBottom() + RESTORE_GAP_PX}px`;
+    // An animated scroll would be observed halfway and track earlier text.
+    target.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }
+  if (isChapterStart) {
+    // Keeps the chapter heading visible.
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+}
+
 /** Restores the shown position, then tracks scrolling and saves progress. */
 export function useReadingProgress({
   bookId,
   copy,
   position,
-  scrollContainer,
+  textContainer,
+  textShown,
 }: {
   bookId: string;
   copy: Copy;
   position: ReturnType<typeof useReaderPosition>;
-  scrollContainer: RefObject<HTMLDivElement>;
+  textContainer: RefObject<HTMLDivElement>;
+  /** False while another reader view replaces the book text. */
+  textShown: boolean;
 }) {
   const {
     chapterContent,
@@ -56,7 +79,7 @@ export function useReadingProgress({
   const [savingSlowly, setSavingSlowly] = useState(false);
   const [retrySave, setRetrySave] = useState(0);
   const progressQueue = useRef<Promise<void>>(Promise.resolve());
-  const restoredScrollTop = useRef<number | null>(null);
+  const restoredScrollY = useRef<number | null>(null);
   const copyRef = useRef(copy);
 
   useEffect(() => {
@@ -73,27 +96,26 @@ export function useReadingProgress({
     ) {
       return;
     }
-    const target = document.getElementById(`paragraph-${restorePosition}`);
-    // An animated scroll would be observed halfway and track earlier text.
-    target?.scrollIntoView?.({ block: "start", behavior: "instant" });
-    // That also moves the page; only the text box should end up scrolled.
-    window.scrollTo({ top: 0, behavior: "instant" });
-    restoredScrollTop.current = scrollContainer.current?.scrollTop ?? null;
+    scrollToParagraph(
+      restorePosition,
+      chapterContent.paragraphs[0]?.position === restorePosition,
+    );
+    restoredScrollY.current = window.scrollY;
     setRestorePosition(null);
     setReadyToTrack(true);
   }, [
     chapterContent,
     chapterLoading,
     restorePosition,
-    scrollContainer,
     selectedChapterId,
     setReadyToTrack,
     setRestorePosition,
   ]);
 
   useEffect(() => {
-    const container = scrollContainer.current;
+    const container = textContainer.current;
     if (
+      !textShown ||
       !container ||
       !chapterContent ||
       !readyToTrack ||
@@ -111,17 +133,21 @@ export function useReadingProgress({
       () => {
         // Until the reader scrolls, earlier text may remain visible above the
         // restored paragraph, for example at the end of a chapter.
-        if (container.scrollTop === restoredScrollTop.current) {
+        if (window.scrollY === restoredScrollY.current) {
           return;
         }
-        restoredScrollTop.current = null;
+        restoredScrollY.current = null;
         const position = findFirstVisiblePosition(container);
         if (position !== null) {
           latestPosition.current = position;
           setCurrentPosition(position);
         }
       },
-      { root: container, threshold: 0.1 },
+      // Text behind the header no longer counts as visible.
+      {
+        rootMargin: `-${Math.round(getHeaderBottom())}px 0px 0px 0px`,
+        threshold: [0, 0.1],
+      },
     );
     paragraphs.forEach((paragraph) => observer.observe(paragraph));
     return () => observer.disconnect();
@@ -129,9 +155,10 @@ export function useReadingProgress({
     chapterContent,
     latestPosition,
     readyToTrack,
-    scrollContainer,
     setCurrentPosition,
     sourcePosition,
+    textContainer,
+    textShown,
   ]);
 
   useEffect(() => {
