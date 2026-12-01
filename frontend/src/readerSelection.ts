@@ -21,3 +21,24 @@ export function getSelectionParagraph(
 
   return paragraph;
 }
+
+export interface TextSelection {
+  term: string;
+  /** The position of the paragraph that holds the selected text. */
+  position: number;
+}
+
+export function readTextSelection(
+  selection: Selection | null,
+  container: HTMLElement | null,
+): TextSelection | null {
+  const paragraph = getSelectionParagraph(selection, container);
+  const term = selection?.toString().trim();
+  if (!term || !paragraph) {
+    return null;
+  }
+  const position = Number(paragraph.dataset.readingPosition);
+  return Number.isSafeInteger(position) && position >= 0
+    ? { term, position }
+    : null;
+}

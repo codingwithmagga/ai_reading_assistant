@@ -19,6 +19,7 @@ import {
 import { Book, Chapter } from "./api";
 import { Copy } from "./i18n";
 import {
+  LOOKUP_TOGGLE_ID,
   READER_PANEL_ID,
   READER_VIEWS,
   ReaderViewId,
@@ -86,7 +87,8 @@ export function ReaderHeader({
   onBack,
   onViewChange,
   onChapterChange,
-  onOpenLookup,
+  lookupExpanded,
+  onLookup,
   onOpenPosition,
   onFollowReader,
   onExport,
@@ -105,7 +107,9 @@ export function ReaderHeader({
   onBack: () => void;
   onViewChange: (view: ReaderViewId) => void;
   onChapterChange: (chapter: Chapter) => void;
-  onOpenLookup: () => void;
+  /** Whether the lookup sidebar is shown; null if lookup opens as a dialog. */
+  lookupExpanded: boolean | null;
+  onLookup: () => void;
   onOpenPosition: () => void;
   onFollowReader: () => void;
   onExport: (format: "json" | "markdown") => void;
@@ -157,9 +161,11 @@ export function ReaderHeader({
           onChange={onReadingSettingsChange}
         />
         <IconButton
+          id={LOOKUP_TOGGLE_ID}
           aria-label={copy.openLookup}
-          aria-haspopup="dialog"
-          onClick={onOpenLookup}
+          aria-haspopup={lookupExpanded === null ? "dialog" : undefined}
+          aria-expanded={lookupExpanded ?? undefined}
+          onClick={onLookup}
         >
           <SearchIcon />
         </IconButton>

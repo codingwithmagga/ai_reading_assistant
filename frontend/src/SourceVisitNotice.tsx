@@ -16,17 +16,7 @@ export function SourceVisitNotice({
   onResumeHere: () => void;
 }) {
   return (
-    // Stays at the lower screen edge, because the page scrolls to the passage.
-    <StatusNotice
-      sx={{
-        position: "sticky",
-        // Phones show the view tabs at the bottom edge.
-        bottom: { xs: 56, sm: 8 },
-        zIndex: 1,
-        mt: 1,
-        bgcolor: "background.paper",
-      }}
-    >
+    <StatusNotice sx={{ bgcolor: "background.paper" }}>
       {copy.sourceVisit.replace("{position}", String(readingPosition + 1))}
       <Stack
         component="span"

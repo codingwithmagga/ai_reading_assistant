@@ -7,3 +7,4 @@ configure({ asyncUtilTimeout: 5000 });
 
 // jsdom does not implement page scrolling.
 window.scrollTo = () => {};
+window.scrollBy = () => {};

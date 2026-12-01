@@ -296,12 +296,13 @@ Views:
    line spacing, text width, font, and reading background of the book text are
    adjustable and stored in the browser; changing them keeps the reading
    position.
-3. **Notes panel** (a drawer opened from the reader header; a persistent
-   sidebar and mobile bottom sheet are planned): one search field that suggests
+3. **Notes panel** (opened from the reader header: a sidebar from 1100px width
+   that the browser remembers, a drawer below that, and a bottom sheet on
+   phones): one search field that suggests
    the names and aliases of characters, places, and other entries seen so far,
    and a detail view with facts, relationships, and chapter references.
-   Selected reader text can be looked up directly, at the position of its
-   paragraph; during a source visit never later than the notes position. The
+   Selected reader text can be looked up directly with an action that appears for
+   the selection, at the position of its paragraph; during a source visit never later than the notes position. The
    panel mirrors the current reading position by default and falls back to a
    manual chapter/percentage selection if the user is reading outside the app.
 4. **Discovered-persons view:** an overall reader view of persons introduced

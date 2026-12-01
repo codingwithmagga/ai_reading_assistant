@@ -336,6 +336,50 @@ describe("Reading settings", () => {
   });
 });
 
+describe("Lookup sidebar", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("min-width"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }));
+  });
+
+  // The narrower text reflows while the reader looks at a certain line.
+  it.each(["opening", "closing"])(
+    "keeps the current paragraph in place when %s",
+    async (action) => {
+      if (action === "closing") {
+        window.localStorage.setItem("ui-lookup-sidebar", "open");
+      }
+      await openReader();
+      scrollPage({ 3: [-200, -100], 4: [-90, 90], 5: [108, 200] });
+      expectReadingPosition(5);
+      const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+      scrollIntoView.mockClear();
+      const current = paragraph(5);
+      // The paragraph moves down once the text has the other width.
+      vi.spyOn(current, "getBoundingClientRect").mockImplementation(() => {
+        const open = document.querySelector(".lookup-sidebar") !== null;
+        const moved = open === (action === "opening");
+        return { top: moved ? 150 : 108, bottom: 260 } as DOMRect;
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Nachschlagen" }));
+
+      expect(scrollBy).toHaveBeenCalledWith({ top: 42, behavior: "instant" });
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      // The adjusted page observed without the reader scrolling.
+      screenBounds.set(paragraph(3), [110, 150]);
+      act(() => TestIntersectionObserver.active?.trigger());
+      expectReadingPosition(5);
+    },
+  );
+});
+
 describe("Chapter navigation", () => {
   const previous = () =>
     screen.getByRole("button", { name: "Voriges Kapitel" });
