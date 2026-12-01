@@ -1,7 +1,6 @@
 # UI Rework Plan
 
-Status: steps 1–5 and the page scrolling of step 6 implemented; the Aa menu of
-step 6 and steps 7–8 planned. Findings describe the state
+Status: steps 1–6 implemented; steps 7–8 planned. Findings describe the state
 before the rework.
 
 ## Goal and scope
@@ -136,7 +135,8 @@ being merged. Sizes are relative estimates.
    the Aa menu. Opening or returning to the reader scrolls to the reading
    position (replacing the page-top behavior of #98). Because lookup would sit
    below the text, the first part already moves it into a drawer opened from the
-   header, ahead of step 7.
+   header, ahead of step 7. In the Aa menu, "reading background" offers the app
+   theme (default), light, sepia, and dark for the text area only.
 7. **Lookup (L).** Add the sidebar, drawer, bottom sheet, combined search, and
    selection action.
    *Done when:* lookup uses the same position rules as before in all layouts.

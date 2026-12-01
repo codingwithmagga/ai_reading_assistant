@@ -264,24 +264,40 @@ body {
   background: var(--color-surface);
 }
 
+/* The attribute outranks the colors of MUI's Paper. */
+.reader-text[data-background="light"] {
+  background: var(--reading-light-surface);
+  color: var(--reading-light-text);
+}
+
+.reader-text[data-background="sepia"] {
+  background: var(--reading-sepia-surface);
+  color: var(--reading-sepia-text);
+}
+
+.reader-text[data-background="dark"] {
+  background: var(--reading-dark-surface);
+  color: var(--reading-dark-text);
+}
+
 .reader-text article {
-  /* About 65 characters per line; em resolves against the book font size. */
-  max-width: 31em;
+  /* em resolves against the book font size. */
+  max-width: var(--reader-text-width);
   margin: 0 auto;
-  font-size: 1.12rem;
+  font-size: var(--reader-font-size);
 }
 
 .reader-text article h3 {
   margin-bottom: var(--space-3);
   font-family: system-ui, sans-serif;
-  font-size: 1.35rem;
+  font-size: 1.2em;
 }
 
 .reader-text article p {
   margin: 0 0 1em;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.12rem;
-  line-height: 1.85;
+  font-family: var(--reader-font-family);
+  font-size: var(--reader-font-size);
+  line-height: var(--reader-line-height);
   white-space: pre-wrap;
 }
 
@@ -296,6 +312,19 @@ body {
   justify-content: space-between;
   gap: var(--space-1);
   margin-top: var(--space-2);
+}
+
+.reading-settings-icon {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.reading-settings.MuiPaper-root {
+  display: grid;
+  gap: var(--space-2);
+  width: min(100% - 2rem, 18rem);
+  padding: var(--space-2);
 }
 
 .lookup-drawer.MuiPaper-root {
@@ -462,7 +491,7 @@ body {
   }
 
   .reader-title {
-    flex-basis: calc(100% - 11rem);
+    flex-basis: calc(100% - 14rem);
   }
 
   .reader-header .reader-chapter {

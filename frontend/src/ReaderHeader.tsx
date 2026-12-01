@@ -24,6 +24,8 @@ import {
   ReaderViewId,
   readerTabId,
 } from "./readerViews";
+import { ReadingSettings } from "./readingSettings";
+import { ReadingSettingsMenu } from "./ReadingSettingsMenu";
 
 function ExportMenu({
   copy,
@@ -79,6 +81,8 @@ export function ReaderHeader({
   notesPercent,
   manual,
   exportLoading,
+  readingSettings,
+  onReadingSettingsChange,
   onBack,
   onViewChange,
   onChapterChange,
@@ -96,6 +100,8 @@ export function ReaderHeader({
   notesPercent: number | null;
   manual: boolean;
   exportLoading: boolean;
+  readingSettings: ReadingSettings;
+  onReadingSettingsChange: (settings: ReadingSettings) => void;
   onBack: () => void;
   onViewChange: (view: ReaderViewId) => void;
   onChapterChange: (chapter: Chapter) => void;
@@ -145,6 +151,11 @@ export function ReaderHeader({
             </option>
           ))}
         </TextField>
+        <ReadingSettingsMenu
+          copy={copy}
+          settings={readingSettings}
+          onChange={onReadingSettingsChange}
+        />
         <IconButton
           aria-label={copy.openLookup}
           aria-haspopup="dialog"

@@ -52,16 +52,26 @@ describe("Reader typography", () => {
   it("applies the book typography to each paragraph", () => {
     const paragraph = getComputedStyle(renderChapter());
 
-    expect(paragraph.fontFamily).toContain("Georgia");
-    expect(paragraph.fontSize).toBe("1.12rem");
-    expect(paragraph.lineHeight).toBe("1.85");
+    // jsdom does not resolve var(); the defaults are checked on the root.
+    expect(paragraph.fontFamily).toBe("var(--reader-font-family)");
+    expect(paragraph.fontSize).toBe("var(--reader-font-size)");
+    expect(paragraph.lineHeight).toBe("var(--reader-line-height)");
     expect(paragraph.marginBottom).toBe("1em");
+    const root = getComputedStyle(document.documentElement);
+    expect(root.getPropertyValue("--reader-font-family")).toContain("Georgia");
+    expect(root.getPropertyValue("--reader-font-size")).toBe("1.12rem");
+    expect(root.getPropertyValue("--reader-line-height")).toBe("1.85");
   });
 
   it("limits the line length of the book text", () => {
     const article = renderChapter().closest("article")!;
 
-    expect(getComputedStyle(article).maxWidth).toBe("31em");
+    expect(getComputedStyle(article).maxWidth).toBe("var(--reader-text-width)");
+    expect(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--reader-text-width",
+      ),
+    ).toBe("31em");
   });
 
   it("marks the current paragraph without highlighting it", () => {
