@@ -35,6 +35,16 @@ describe("design tokens", () => {
     ).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(modes)("keeps text on the %s warning color readable", (mode) => {
+    const palette = colors[mode];
+    expect(
+      getContrastRatio(palette.warningText, palette.warning),
+    ).toBeGreaterThanOrEqual(4.5);
+    for (const surface of [palette.background, palette.surface]) {
+      expect(getContrastRatio(palette.warning, surface)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it.each(modes)("publishes the %s tokens as CSS variables", (mode) => {
     render(<AppThemeProvider mode={mode}>Text</AppThemeProvider>);
 

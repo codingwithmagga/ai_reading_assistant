@@ -178,8 +178,8 @@ The recap is a deterministic chronological list of already extracted `event`
 facts. It does not use a model or transmit additional book text.
 The export endpoint returns spoiler-filtered metadata, entities, aliases,
 facts, relationships, and recap events through the inclusive position. It
-never includes chapter or paragraph text. In the reader, JSON and Markdown
-downloads use the active notes position; changing that position does not alter
+never includes chapter or paragraph text. In the reader, the JSON and Markdown
+downloads in the header menu use the active notes position; changing that position does not alter
 saved reader progress. Markdown output escapes book/model-provided text and
 download filenames are sanitized.
 
@@ -229,9 +229,9 @@ curl -X PUT http://localhost:8080/api/books/BOOK_ID/progress \
   -d '{"position":42}'
 ```
 
-The reader also includes an optional notes panel for spoiler-safe lookup and a
-manual position selector when the user is reading the book outside the in-app
-reader. The notes panel uses the current reader position by default; if the user
+The reader also includes an optional notes panel for spoiler-safe lookup. A
+manual position selector, opened from the position chip in the reader header,
+covers reading the book outside the in-app reader. The notes panel uses the current reader position by default; if the user
 chooses a manual chapter or percentage value, that position is used only for
 notes and recap queries, not for the saved in-app progress. Search requests use
 normalized exact names or aliases and send the active position with every call.

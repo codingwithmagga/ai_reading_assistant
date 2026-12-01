@@ -20,7 +20,8 @@ export function SourceVisitNotice({
     <StatusNotice
       sx={{
         position: "sticky",
-        bottom: 8,
+        // Phones show the view tabs at the bottom edge.
+        bottom: { xs: 56, sm: 8 },
         zIndex: 1,
         mt: 1,
         bgcolor: "background.paper",

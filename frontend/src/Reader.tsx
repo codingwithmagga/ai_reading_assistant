@@ -1,22 +1,16 @@
 import { useRef, useState } from "react";
-import {
-  Box,
-  Button,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Box, Button, Paper, Typography } from "@mui/material";
 import { Book } from "./api";
 import {
   ChapterOverview,
   DiscoveredPersons,
-  NotesExportPanel,
   NotesPanel,
-  PositionControls,
   ReaderContent,
 } from "./ReaderComponents";
 import { Copy } from "./i18n";
+import { PositionDialog } from "./PositionDialog";
+import { ReaderHeader } from "./ReaderHeader";
+import { READER_PANEL_ID, ReaderViewId, readerTabId } from "./readerViews";
 import { useReaderNotes } from "./useReaderNotes";
 import { ErrorNotice } from "./ErrorNotice";
 import { EventsView } from "./EventsView";
@@ -36,10 +30,15 @@ export interface ReaderProps {
   onBack: () => void;
 }
 
+function toPercent(position: number, first: number, last: number): number {
+  return last > first
+    ? Math.round(((position - first) / (last - first)) * 100)
+    : 100;
+}
+
 export function Reader({ book, copy, onBack }: ReaderProps) {
-  const [readerView, setReaderView] = useState<
-    "reader" | "overview" | "persons" | "events"
-  >("reader");
+  const [readerView, setReaderView] = useState<ReaderViewId>("reader");
+  const [positionOpen, setPositionOpen] = useState(false);
   const scrollContainer = useRef<HTMLDivElement>(null);
   const manual = useManualPosition(copy);
   const position = useReaderPosition({
@@ -79,13 +78,12 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
   const { exportLoading, exportError, exportNotes, dismissExportError } =
     useNotesExport({ bookId: book.id, position: activeNotesPosition, copy });
 
-  function openReaderView() {
-    if (readerView === "reader") {
-      return;
+  function changeView(view: ReaderViewId) {
+    setReaderView(view);
+    if (view === "reader") {
+      // The other views unmount the text, so scroll offset and tracking are lost.
+      position.restoreShownPosition();
     }
-    setReaderView("reader");
-    // The other views unmount the text, so scroll offset and tracking are lost.
-    position.restoreShownPosition();
   }
 
   function showSource(chapterId: string, passagePosition: number) {
@@ -135,91 +133,63 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     );
   }
 
-  const activeChapter = chapters.find((chapter) => chapter.id === selectedChapterId);
-  const totalPositions = chapters[chapters.length - 1]?.end_position ?? 0;
+  const firstPosition = chapters[0].start_position;
+  const totalPositions = chapters[chapters.length - 1].end_position;
+  const notesPercent =
+    activeNotesPosition === null
+      ? null
+      : toPercent(activeNotesPosition, firstPosition, totalPositions);
 
   return (
     <section className="reader" aria-labelledby="reader-heading">
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        justifyContent="space-between"
-        alignItems={{ xs: "stretch", sm: "center" }}
-        spacing={1.5}
-        className="reader-toolbar"
-      >
-        <Button variant="outlined" onClick={onBack}>
-          {copy.backToLibrary}
-        </Button>
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant={readerView === "reader" ? "contained" : "outlined"}
-            onClick={openReaderView}
-          >
-            {copy.readerView}
-          </Button>
-          <Button
-            variant={readerView === "overview" ? "contained" : "outlined"}
-            onClick={() => setReaderView("overview")}
-          >
-            {copy.chapterOverview}
-          </Button>
-          <Button
-            variant={readerView === "persons" ? "contained" : "outlined"}
-            onClick={() => setReaderView("persons")}
-          >
-            {copy.discoveredPersons}
-          </Button>
-          <Button
-            variant={readerView === "events" ? "contained" : "outlined"}
-            onClick={() => setReaderView("events")}
-          >
-            {"Was ist passiert?"}
-          </Button>
-        </Stack>
-        <TextField
-          select
-          size="small"
-          label={copy.selectChapter}
-          value={selectedChapterId ?? ""}
-          onChange={(event) => {
-            const nextChapter = chapters.find(
-              (chapter) => chapter.id === event.target.value,
-            );
-            if (nextChapter) {
-              position.showPosition(nextChapter.id, nextChapter.start_position);
-            }
-          }}
-          SelectProps={{ native: true }}
-          sx={{ minWidth: { sm: 260 } }}
-        >
-          {chapters.map((chapter) => (
-            <option key={chapter.id} value={chapter.id}>
-              {chapter.title || `${copy.chapter} ${chapter.index + 1}`}
-            </option>
-          ))}
-        </TextField>
-      </Stack>
-      <Box className="reader-heading">
-        <Typography component="h2" variant="h5" id="reader-heading">
-          {book.title}
-        </Typography>
-        <Typography color="text.secondary">
-          {copy.readingPosition}: {currentPosition === null ? "—" : currentPosition + 1}{" "}
-          {copy.positionOf} {totalPositions + 1}
-        </Typography>
-      </Box>
-
-      <PositionControls
+      <ReaderHeader
+        book={book}
+        copy={copy}
+        chapters={chapters}
+        selectedChapterId={selectedChapterId}
+        view={readerView}
+        notesPosition={activeNotesPosition}
+        notesPercent={notesPercent}
+        manual={manualPosition !== null}
+        exportLoading={exportLoading}
+        onBack={onBack}
+        onViewChange={changeView}
+        onChapterChange={(chapter) =>
+          position.showPosition(chapter.id, chapter.start_position)
+        }
+        onOpenPosition={() => setPositionOpen(true)}
+        onFollowReader={manual.followReader}
+        onExport={(format) => void exportNotes(format)}
+      />
+      {exportLoading && (
+        <StatusNotice loading>{copy.exportingNotes}</StatusNotice>
+      )}
+      {exportError && (
+        <ErrorNotice
+          copy={copy}
+          message={`${copy.exportFailed} ${exportError}`}
+          onDismiss={dismissExportError}
+        />
+      )}
+      <PositionDialog
+        open={positionOpen}
+        onClose={() => setPositionOpen(false)}
+        currentPosition={currentPosition}
         activeNotesPosition={activeNotesPosition}
         chapters={chapters}
         copy={copy}
         manualChapterId={manualChapterId}
         manualPosition={manualPosition}
         manualPositionError={manualPositionError}
-        onApplyManualPosition={(event) =>
-          manual.applyManualPosition(event, chapters)
-        }
-        onFollowReader={manual.followReader}
+        onApplyManualPosition={(event) => {
+          if (manual.applyManualPosition(event, chapters)) {
+            setPositionOpen(false);
+          }
+        }}
+        onFollowReader={() => {
+          manual.followReader();
+          setPositionOpen(false);
+        }}
         onManualChapterChange={manual.changeManualChapter}
         onManualPositionMethodChange={manual.changePositionMethod}
         onManualPositionErrorDismiss={manual.dismissManualPositionError}
@@ -229,6 +199,11 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         totalPositions={totalPositions}
       />
 
+      <div
+        role="tabpanel"
+        id={READER_PANEL_ID}
+        aria-labelledby={readerTabId(readerView)}
+      >
       {readerView === "events" ? (
         <Box sx={{ p: 2 }}>
           <EventsView
@@ -276,11 +251,6 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
               </Button>
             </ErrorNotice>
           )}
-          {!progress.progressError && progress.savingProgress && (
-            <StatusNotice loading>
-              {copy.savePending}
-            </StatusNotice>
-          )}
           <Paper
             component="div"
             variant="outlined"
@@ -298,6 +268,10 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
               copy={copy}
             />
           </Paper>
+          {/* Below the text, so that appearing does not move it. */}
+          {!progress.progressError && progress.savingSlowly && (
+            <StatusNotice loading>{copy.savePending}</StatusNotice>
+          )}
           {sourcePosition !== null && currentPosition !== null && (
             <SourceVisitNotice
               copy={copy}
@@ -306,17 +280,6 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
               onResumeHere={resumeReadingHere}
             />
           )}
-          <Typography className="chapter-position" color="text.secondary">
-            {activeChapter?.title || `${copy.chapter} ${(activeChapter?.index ?? 0) + 1}`}
-          </Typography>
-          <NotesExportPanel
-            copy={copy}
-            activeNotesPosition={activeNotesPosition}
-            loading={exportLoading}
-            error={exportError}
-            onExport={(format) => void exportNotes(format)}
-            onErrorDismiss={dismissExportError}
-          />
         </div>
 
         <NotesPanel
@@ -338,6 +301,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         />
       </div>
       )}
+      </div>
     </section>
   );
 }

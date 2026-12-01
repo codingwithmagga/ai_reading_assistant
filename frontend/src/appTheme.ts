@@ -24,6 +24,10 @@ export function createAppTheme(mode: ThemeMode) {
       error: {
         main: palette.error,
       },
+      warning: {
+        main: palette.warning,
+        contrastText: palette.warningText,
+      },
     },
     shape: {
       borderRadius: 8,
@@ -51,6 +55,11 @@ export function createAppTheme(mode: ThemeMode) {
             textTransform: "none",
             minHeight: 44,
           },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: { textTransform: "none" },
         },
       },
       MuiCard: {

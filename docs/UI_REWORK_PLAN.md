@@ -1,8 +1,7 @@
 # UI Rework Plan
 
-Status: steps 1–4 and the source navigation of step 5 implemented; the reader
-frame of step 5 and steps 6–8 planned. Findings describe the
-state before the rework.
+Status: steps 1–5 implemented; steps 6–8 planned. Findings describe the state
+before the rework.
 
 ## Goal and scope
 
@@ -123,7 +122,8 @@ being merged. Sizes are relative estimates.
    the first content below the header.
 5. **Reader frame (L).** Add the header, tabs, chapter selection, and position
    chip. Separate source navigation from the saved position and add the return
-   action.
+   action. The Aa menu and the lookup button of the target design belong to
+   steps 6 and 7.
    *Done when:* a source jump, and scrolling after it, neither save progress
    nor change the notes position until the user returns or explicitly resumes
    reading there; a manual position is always visible.
@@ -137,7 +137,7 @@ being merged. Sizes are relative estimates.
 8. **Content views (M).** Make chapters, persons, and events consistent and
    collapsible; fix the `EventsView` defects listed above. The hard-coded
    text, position display, and empty-state text of `EventsView` are already
-   fixed (#91); the reader's events button label remains.
+   fixed (#91), and the events tab label is translated (step 5).
    *Done when:* all text is available in German and English and displayed
    positions match the other views.
 

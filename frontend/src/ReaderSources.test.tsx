@@ -89,6 +89,8 @@ const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   scrollIntoView.mockReset();
+  // jsdom does not implement page scrolling.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   Element.prototype.scrollIntoView = scrollIntoView;
   TestIntersectionObserver.active = null;
   vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
@@ -171,7 +173,7 @@ function scrollTo(position: number) {
 }
 
 async function jumpFromOverview() {
-  fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
   fireEvent.click(await screen.findByText("Textbeleg"));
   scrollIntoView.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "Zur Stelle im Buch" }));
@@ -212,10 +214,11 @@ function notesPositions() {
   return vi.mocked(api.getChapterOverview).mock.calls.map(([, shown]) => shown);
 }
 
+/** The header chip shows the position 1 to 6 as a percentage. */
 function expectReadingPosition(displayed: number) {
-  expect(screen.getByText(/Leseposition:/)).toHaveTextContent(
-    `${displayed} von 6`,
-  );
+  expect(
+    screen.getByRole("button", { name: `Stand: ${(displayed - 1) * 20} %` }),
+  ).toBeInTheDocument();
 }
 
 const returnButton = () =>
@@ -254,6 +257,34 @@ describe("Source jumps", () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    { occasion: "opening the book", act: async () => {} },
+    { occasion: "jumping to a source", act: jumpFromOverview },
+    {
+      occasion: "returning to the reader",
+      act: async () => {
+        fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
+        vi.mocked(window.scrollTo).mockClear();
+        scrollIntoView.mockClear();
+        fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
+        await expectScrolledTo(4);
+      },
+    },
+  ])("leave the page at the top after $occasion", async ({ act: occasion }) => {
+    await openReader();
+
+    await occasion();
+
+    expect(window.scrollTo).toHaveBeenLastCalledWith({
+      top: 0,
+      behavior: "instant",
+    });
+    // Scrolling to the paragraph also moves the page, so the reset comes last.
+    expect(
+      Math.max(...vi.mocked(window.scrollTo).mock.invocationCallOrder),
+    ).toBeGreaterThan(Math.max(...scrollIntoView.mock.invocationCallOrder));
+  });
+
   it("return to the reading position and track scrolling again", async () => {
     await openReader();
     await jumpFromOverview();
@@ -288,9 +319,9 @@ describe("Source jumps", () => {
     await openReader();
     await jumpFromOverview();
 
-    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
     scrollIntoView.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Leser" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
 
     await expectScrolledTo(1);
     expect(returnButton()).toBeInTheDocument();
@@ -326,7 +357,7 @@ describe("Source jumps", () => {
         ? new Promise<api.ChapterContent>(() => {})
         : Promise.resolve(chapterContent(chapterId)),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Kapitelübersicht" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
     fireEvent.click(await screen.findByText("Textbeleg"));
     fireEvent.click(screen.getByRole("button", { name: "Zur Stelle im Buch" }));
     await screen.findByText("Kapitel wird geladen …", { exact: false });

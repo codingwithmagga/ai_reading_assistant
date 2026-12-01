@@ -288,7 +288,9 @@ Views:
    dialogs. A settings page holds language, theme, and backup.
 2. **Reader:** render stored chapter paragraphs with safe plain-text fallback
    and approved inline formatting, navigate chapters, track the current
-   paragraph, and persist/restore reading progress.
+   paragraph, and persist/restore reading progress. A sticky header offers the
+   way back, chapter selection, the view tabs (at the bottom edge on phones),
+   the notes position, and the notes export.
 3. **Notes panel** (sidebar or mobile bottom sheet): search field, list of
    characters/places seen so far, detail view with facts, relationships, and
    chapter references. Selected reader text can be looked up directly. The
@@ -302,7 +304,9 @@ Views:
    reader offers to return to the reading position or to continue reading at the
    visible passage. Selecting a chapter still moves the reading position there.
 5. **Position-selection fallback:** chapter/percentage selector for reading
-   outside the app.
+   outside the app. It opens from the position chip in the reader header; a
+   manual position stays marked there, with a way back to the reader position,
+   in every view.
 
 Requirements: responsive (mobile-first), PWA manifest, service worker for the
 app shell, and dark mode. The UI defaults to German and offers a language
