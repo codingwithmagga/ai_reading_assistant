@@ -60,6 +60,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: "./src/test-setup.ts",
+    // Some whole-app tests take longer than the default 5s on slower
+    // machines, and a single findBy may wait that long (see the setup file).
+    testTimeout: 30000,
     // Vitest empties CSS by default; style tests need the real stylesheet.
     css: { include: [/style\.css/] },
   },
