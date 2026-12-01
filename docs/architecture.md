@@ -111,6 +111,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
   text; like the chapter selection, it moves the reading position.
 - `src/LookupDrawer.tsx` shows lookup beside the page, opened from the header,
   so reaching it never scrolls past later passages.
+  `src/LookupSearchField.tsx` is its search field, which suggests the names
+  known at the notes position.
 - `src/readingSettings.ts` defines, validates, and stores the reading settings
   in the browser (`useReadingSettings.ts` holds the state). They reach
   `style.css` as CSS variables and a background attribute on the text. A change

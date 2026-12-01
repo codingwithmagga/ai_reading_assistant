@@ -4,19 +4,18 @@ import {
   Card,
   CardContent,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 import {
   ChapterContent,
   EntityListItem,
   EntityLookupResponse,
-  EntityType,
   ChapterOverviewResponse,
   RichTextSegment,
 } from "./api";
 import { Copy, getEntityTypeLabel } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
+import { LookupSearchField } from "./LookupSearchField";
 
 function RichTextSegmentView({ segment }: { segment: RichTextSegment }) {
   let content: ReactNode = segment.text;
@@ -385,7 +384,6 @@ export function DiscoveredPersons({
 interface NotesPanelProps {
   copy: Copy;
   lookupTerm: string;
-  lookupEntityType: EntityType | "all";
   lookupEntityOptions: EntityListItem[];
   selectedTextPosition: number | null;
   lookupResponse: EntityLookupResponse | null;
@@ -395,15 +393,13 @@ interface NotesPanelProps {
   onLookupTermChange: (value: string) => void;
   onLookupClear: () => void;
   onLookupRetry: () => void;
-  onLookupEntityTypeChange: (value: EntityType | "all") => void;
-  onLookupEntityNameChange: (value: string) => void;
+  onLookupSuggestionChosen: (name: string) => void;
   onJumpToSource: (chapterId: string, position: number) => void;
 }
 
 export function NotesPanel({
   copy,
   lookupTerm,
-  lookupEntityType,
   lookupEntityOptions,
   selectedTextPosition,
   lookupResponse,
@@ -413,83 +409,18 @@ export function NotesPanel({
   onLookupTermChange,
   onLookupClear,
   onLookupRetry,
-  onLookupEntityTypeChange,
-  onLookupEntityNameChange,
+  onLookupSuggestionChosen,
   onJumpToSource,
 }: NotesPanelProps) {
-  const filteredEntityOptions =
-    lookupEntityType === "all"
-      ? lookupEntityOptions
-      : lookupEntityOptions.filter(
-          (entity) => entity.type === lookupEntityType,
-        );
-
   return (
     <aside className="notes-panel" aria-label={copy.notesPanel}>
       <form className="lookup-form" onSubmit={onLookupSubmit}>
-        <Typography component="label" htmlFor="entity-lookup" fontWeight={600}>
-          {copy.searchEntity}
-        </Typography>
-        <Typography id="lookup-help" className="help-text">
-          {copy.exactMatchHelp}
-        </Typography>
-        <label htmlFor="entity-type-filter">{copy.entityTypeFilter}</label>
-        <select
-          id="entity-type-filter"
-          value={lookupEntityType}
-          onChange={(event) =>
-            onLookupEntityTypeChange(
-              event.currentTarget.value as EntityType | "all",
-            )
-          }
-        >
-          <option value="all">{copy.allEntityTypes}</option>
-          <option value="person">{getEntityTypeLabel("person", copy)}</option>
-          <option value="place">{getEntityTypeLabel("place", copy)}</option>
-          <option value="group">{getEntityTypeLabel("group", copy)}</option>
-          <option value="object">{getEntityTypeLabel("object", copy)}</option>
-          <option value="concept">{getEntityTypeLabel("concept", copy)}</option>
-        </select>
-        <label htmlFor="known-entity-select">
-          {copy.selectKnownEntity}
-        </label>
-        <select
-          id="known-entity-select"
-          value={lookupTerm && filteredEntityOptions.some(
-            (entity) =>
-              entity.canonical_name === lookupTerm ||
-              entity.aliases.some((alias) => alias.alias === lookupTerm),
-          ) ? lookupTerm : ""}
-          onChange={(event) =>
-            onLookupEntityNameChange(event.currentTarget.value)
-          }
-        >
-          <option value="">{copy.chooseKnownEntity}</option>
-          {filteredEntityOptions.flatMap((entity) => [
-            <option
-              key={`canonical-${entity.id}`}
-              value={entity.canonical_name}
-            >
-              {entity.canonical_name} ({getEntityTypeLabel(entity.type, copy)})
-            </option>,
-            ...entity.aliases.map((alias) => (
-              <option
-                key={`alias-${entity.id}-${alias.alias}`}
-                value={alias.alias}
-              >
-                {alias.alias} ({getEntityTypeLabel(entity.type, copy)})
-              </option>
-            )),
-          ])}
-        </select>
-        <TextField
-          id="entity-lookup"
-          type="search"
-          size="small"
-          fullWidth
-          value={lookupTerm}
-          aria-describedby="lookup-help"
-          onChange={(event) => onLookupTermChange(event.currentTarget.value)}
+        <LookupSearchField
+          copy={copy}
+          term={lookupTerm}
+          entities={lookupEntityOptions}
+          onTermChange={onLookupTermChange}
+          onSuggestionChosen={onLookupSuggestionChosen}
         />
         {selectedTextPosition !== null && (
           <p className="selection-context" role="status">

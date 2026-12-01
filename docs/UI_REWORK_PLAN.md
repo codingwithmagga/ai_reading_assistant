@@ -1,6 +1,7 @@
 # UI Rework Plan
 
-Status: steps 1–6 implemented; steps 7–8 planned. Findings describe the state
+Status: steps 1–6 and the search field of step 7 implemented; the layouts and
+selection action of step 7 and step 8 planned. Findings describe the state
 before the rework.
 
 ## Goal and scope
@@ -140,6 +141,11 @@ being merged. Sizes are relative estimates.
 7. **Lookup (L).** Add the sidebar, drawer, bottom sheet, combined search, and
    selection action.
    *Done when:* lookup uses the same position rules as before in all layouts.
+   Delivered in two parts: the combined search field first, then the layouts and
+   the selection action. The sidebar starts closed, is toggled with the
+   magnifier, and the browser remembers it. The selection action searches at
+   once. One position rule changes: during a source visit, selected text is
+   never searched later than the notes position.
 8. **Content views (M).** Make chapters, persons, and events consistent and
    collapsible; fix the `EventsView` defects listed above. The hard-coded
    text, position display, and empty-state text of `EventsView` are already

@@ -1,6 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import {
-  EntityType,
   EntityListItem,
   EntityLookupResponse,
   ChapterOverviewResponse,
@@ -30,9 +29,6 @@ export function useReaderNotes({
     useState<EntityLookupResponse | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupEntityType, setLookupEntityType] = useState<
-    EntityType | "all"
-  >("all");
   const [lookupEntityOptions, setLookupEntityOptions] = useState<
     EntityListItem[]
   >([]);
@@ -76,7 +72,7 @@ export function useReaderNotes({
     setLookupResponse(null);
     setLookupError(null);
     setLookupLoading(false);
-  }, [position, selectedTextPosition, copy]);
+  }, [position, copy]);
 
   useEffect(() => {
     setSelectedTextPosition(null);
@@ -220,7 +216,20 @@ export function useReaderNotes({
     setLookupLoading(false);
   }
 
-  function captureSelectedText(container: HTMLElement | null) {
+  /** A chosen suggestion is searched at once, at the notes position. */
+  function searchSuggestion(name: string) {
+    changeLookupTerm(name);
+    void performLookup(name, position);
+  }
+
+  /**
+   * @param positionLimit The latest position to search the selection at, or
+   * null to use the position of the selected paragraph.
+   */
+  function captureSelectedText(
+    container: HTMLElement | null,
+    positionLimit: number | null,
+  ) {
     const selection = window.getSelection();
     const paragraph = getSelectionParagraph(selection, container);
     const selectedText = selection?.toString().trim();
@@ -236,7 +245,11 @@ export function useReaderNotes({
     lookupRequestId.current += 1;
     lookupTermRef.current = selectedText;
     setLookupTerm(selectedText);
-    setSelectedTextPosition(selectedPosition);
+    setSelectedTextPosition(
+      positionLimit === null
+        ? selectedPosition
+        : Math.min(selectedPosition, positionLimit),
+    );
     setLookupResponse(null);
     setLookupError(null);
     setLookupLoading(false);
@@ -257,20 +270,8 @@ export function useReaderNotes({
     setLookupEntityError(null);
   }
 
-  function changeLookupEntityType(value: EntityType | "all") {
-    setLookupEntityType(value);
-  }
-
-  function changeLookupEntityName(value: string) {
-    if (!value) {
-      return;
-    }
-    changeLookupTerm(value);
-  }
-
   return {
     lookupTerm,
-    lookupEntityType,
     lookupEntityOptions,
     selectedTextPosition,
     lookupResponse,
@@ -280,8 +281,7 @@ export function useReaderNotes({
     submitLookup,
     changeLookupTerm,
     clearLookup,
-    changeLookupEntityType,
-    changeLookupEntityName,
+    searchSuggestion,
     retryLookup: () => void performLookup(lookupTerm, activeLookupPosition),
     captureSelectedText,
     chapterOverview: visibleChapterOverview,
