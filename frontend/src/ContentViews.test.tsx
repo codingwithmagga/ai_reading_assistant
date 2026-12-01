@@ -1,0 +1,348 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as api from "./api";
+import { Language, translations } from "./i18n";
+import { Reader } from "./Reader";
+
+const book: api.Book = {
+  id: "book-1",
+  title: "Test Book",
+  author: null,
+  language: "de",
+  created_at: "2026-11-10T00:00:00Z",
+  status: "parsed",
+};
+
+const chapters = [0, 1].map((index) => ({
+  id: `chapter-${index}`,
+  book_id: book.id,
+  index,
+  title: `Chapter ${index}`,
+  start_position: index * 3,
+  end_position: index * 3 + 2,
+}));
+
+const liora: api.LookupEntitySummary = {
+  id: "liora",
+  type: "person",
+  canonical_name: "Liora",
+  first_position: 0,
+};
+const mara: api.LookupEntitySummary = {
+  id: "mara",
+  type: "person",
+  canonical_name: "Mara",
+  first_position: 3,
+};
+
+function fact(
+  id: string,
+  text: string,
+  position: number,
+  entity: api.LookupEntitySummary,
+) {
+  return {
+    id,
+    text,
+    kind: "description" as const,
+    position,
+    source_excerpt: `Excerpt ${position}.`,
+    entity,
+  };
+}
+
+const overview: api.ChapterOverviewResponse = {
+  position: 4,
+  chapters: [
+    {
+      ...chapters[0],
+      facts: [fact("fact-1", "Liora finds a key.", 1, liora)],
+      relationships: [],
+    },
+    {
+      ...chapters[1],
+      facts: [fact("fact-2", "Mara keeps watch.", 3, mara)],
+      relationships: [
+        {
+          id: "relationship-1",
+          entity_a: liora,
+          entity_b: mara,
+          label: "trusts",
+          position: 4,
+        },
+      ],
+    },
+  ],
+};
+
+function recapEvent(
+  id: string,
+  text: string,
+  position: number,
+  chapterIndex: number,
+): api.RecapEvent {
+  return {
+    id,
+    text,
+    position,
+    chapter_id: `chapter-${chapterIndex}`,
+    chapter_index: chapterIndex,
+    chapter_title: `Chapter ${chapterIndex}`,
+    source_excerpt: `Excerpt ${position}.`,
+    entity: liora,
+  };
+}
+
+const recap: api.RecapResponse = {
+  position: 4,
+  events: [
+    recapEvent("event-1", "Liora leaves home.", 1, 0),
+    recapEvent("event-2", "Liora meets Mara.", 3, 1),
+    recapEvent("event-3", "Liora opens the door.", 4, 1),
+  ],
+  characters: [],
+};
+
+beforeEach(() => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.spyOn(api, "getChapters").mockResolvedValue(chapters);
+  vi.spyOn(api, "getReadingProgress").mockResolvedValue({
+    book_id: book.id,
+    current_position: 4,
+  });
+  vi.spyOn(api, "getChapterContent").mockImplementation(async (_, chapterId) => {
+    const chapter = chapters.find(({ id }) => id === chapterId)!;
+    return {
+      ...chapter,
+      paragraphs: [0, 1, 2].map((offset) => ({
+        id: `paragraph-${chapter.start_position + offset}`,
+        chapter_id: chapter.id,
+        position: chapter.start_position + offset,
+        text: `Paragraph ${chapter.start_position + offset}.`,
+      })),
+    };
+  });
+  vi.spyOn(api, "saveReadingProgress").mockResolvedValue({
+    book_id: book.id,
+    current_position: 4,
+  });
+  vi.spyOn(api, "getBookEntities").mockResolvedValue([
+    { ...liora, aliases: [{ alias: "the traveler", first_position: 1 }] },
+    { ...mara, aliases: [] },
+  ]);
+  vi.spyOn(api, "getChapterOverview").mockResolvedValue(overview);
+  vi.spyOn(api, "getBookRecap").mockResolvedValue(recap);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+});
+
+async function openView(tab: string, language: Language = "de") {
+  render(
+    <Reader book={book} copy={translations[language]} onBack={() => {}} />,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: tab }));
+}
+
+/** The header button of a collapsible block, named after its content. */
+function section(name: RegExp) {
+  return screen.findByRole("button", { name });
+}
+
+async function expectExpanded(name: RegExp, expanded: boolean) {
+  expect(await section(name)).toHaveAttribute(
+    "aria-expanded",
+    String(expanded),
+  );
+}
+
+describe("Content views", () => {
+  it.each([
+    { tab: "Kapitel", older: "Liora finds a key.", newer: "Mara keeps watch." },
+    { tab: "Ereignisse", older: "Liora leaves home.", newer: "Liora meets Mara." },
+  ])(
+    "$tab: opens only the newest chapter, in reading order",
+    async ({ tab, older, newer }) => {
+      await openView(tab);
+
+      await expectExpanded(/^Chapter 0/, false);
+      await expectExpanded(/^Chapter 1/, true);
+      expect(
+        screen
+          .getAllByRole("heading", { level: 2 })
+          .map((heading) => heading.textContent),
+      ).toEqual(["Chapter 0", "Chapter 1"]);
+      expect(screen.getByText(newer, { exact: false })).toBeVisible();
+      expect(screen.queryByText(older, { exact: false })).not.toBeInTheDocument();
+
+      fireEvent.click(await section(/^Chapter 0/));
+
+      expect(screen.getByText(older, { exact: false })).toBeVisible();
+    },
+  );
+
+  it("starts persons and their relationships collapsed", async () => {
+    await openView("Personen");
+
+    await expectExpanded(/^Liora/, false);
+    await expectExpanded(/^Mara/, false);
+    await expectExpanded(/^Beziehungen zwischen Personen/, false);
+    expect(screen.queryByText("the traveler")).not.toBeInTheDocument();
+
+    fireEvent.click(await section(/^Liora/));
+
+    expect(screen.getByText("the traveler")).toBeVisible();
+    expect(screen.getByText("Liora finds a key.")).toBeVisible();
+    await expectExpanded(/^Mara/, false);
+
+    fireEvent.click(await section(/^Beziehungen zwischen Personen/));
+
+    expect(screen.getByText("Liora trusts Mara")).toBeVisible();
+  });
+
+  it("remembers opened and closed blocks while visiting other views", async () => {
+    await openView("Kapitel");
+    fireEvent.click(await section(/^Chapter 0/));
+    fireEvent.click(await section(/^Chapter 1/));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Ereignisse" }));
+    // Each view keeps its own blocks.
+    await expectExpanded(/^Chapter 0/, false);
+    fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
+
+    await expectExpanded(/^Chapter 0/, true);
+    await expectExpanded(/^Chapter 1/, false);
+  });
+
+  it.each(["Kapitel", "Personen", "Ereignisse"])(
+    "%s: names the position the notes belong to once",
+    async (tab) => {
+      await openView(tab);
+
+      expect(await screen.findByText("Stand bei Position 5")).toBeVisible();
+    },
+  );
+
+  it.each([
+    { language: "de" as const, tab: "Kapitel", kind: "Beschreibung · Position 4" },
+    { language: "en" as const, tab: "Chapters", kind: "Description · Position 4" },
+  ])("translates the fact kind in $language", async ({ language, tab, kind }) => {
+    await openView(tab, language);
+
+    expect(await screen.findByText(kind)).toBeVisible();
+  });
+
+  it("translates the fact kind in lookup results", async () => {
+    vi.spyOn(api, "lookupBookEntity").mockResolvedValue({
+      query: "Mara",
+      position: 4,
+      matches: [
+        {
+          entity: mara,
+          aliases: [],
+          facts: [
+            {
+              ...fact("fact-2", "Mara keeps watch.", 3, mara),
+              chapter_id: "chapter-1",
+              chapter_index: 1,
+              chapter_title: "Chapter 1",
+            },
+          ],
+          relationships: [],
+        },
+      ],
+    });
+    await openView("Lesen");
+
+    fireEvent.click(screen.getByRole("button", { name: "Nachschlagen" }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Figur, Ort oder Begriff" }),
+      { target: { value: "Mara" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Suchen" }));
+
+    expect(await screen.findByText(/^Beschreibung ·/)).toBeVisible();
+  });
+
+  it.each([
+    { tab: "Kapitel", block: /^Chapter 0/ },
+    { tab: "Ereignisse", block: /^Chapter 0/ },
+    { tab: "Personen", block: /^Liora/ },
+  ])(
+    "$tab: jumps to a passage without moving the reading position",
+    async ({ tab, block }) => {
+      await openView(tab);
+      fireEvent.click(await section(block));
+      const evidence = screen.getByText("Excerpt 1.").closest("details")!;
+
+      fireEvent.click(within(evidence).getByText("Textbeleg"));
+      fireEvent.click(
+        within(evidence).getByRole("button", { name: "Zur Stelle im Buch" }),
+      );
+
+      expect(await screen.findByText("Paragraph 1.")).toBeVisible();
+      expect(
+        screen.getByText(/Deine Leseposition bleibt bei 5/),
+      ).toBeVisible();
+    },
+  );
+
+  it.each(["Kapitel", "Personen"])(
+    "%s: offers the passage of a relationship",
+    async (tab) => {
+      await openView(tab);
+      if (tab === "Personen") {
+        fireEvent.click(await section(/^Beziehungen zwischen Personen/));
+      }
+      const relationship = (
+        await screen.findByText("Liora trusts Mara")
+      ).closest("li")!;
+
+      expect(relationship).toHaveTextContent("Position 5");
+      fireEvent.click(
+        within(relationship).getByRole("button", { name: "Zur Stelle im Buch" }),
+      );
+
+      expect(await screen.findByText("Paragraph 4.")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Zurück zur Leseposition" }),
+      ).toBeVisible();
+    },
+  );
+
+  it("retries loading the events after a failure", async () => {
+    vi.mocked(api.getBookRecap).mockRejectedValueOnce(new Error("offline"));
+    await openView("Ereignisse");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      translations.de.notesLoadFailed,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+
+    expect(await screen.findByText("Liora meets Mara.", { exact: false })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("announces that the events are loading", async () => {
+    vi.mocked(api.getBookRecap).mockReturnValue(new Promise(() => {}));
+    await openView("Ereignisse");
+
+    expect(
+      screen.getByText(translations.de.loadingRecap),
+    ).toHaveAttribute("role", "status");
+  });
+});

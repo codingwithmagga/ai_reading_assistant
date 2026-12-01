@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
-import { Box, Button, Paper, Typography } from "@mui/material";
+import { Button, Paper, Typography } from "@mui/material";
 import { Book, Chapter } from "./api";
 import { ChapterNavigation } from "./ChapterNavigation";
+import { ChapterOverview } from "./ChapterOverview";
+import { DiscoveredPersons } from "./DiscoveredPersons";
+import { useExpandedSections } from "./useExpandedSections";
 import { LookupPanel } from "./LookupPanel";
 import {
-  ChapterOverview,
-  DiscoveredPersons,
   NotesPanel,
   ReaderContent,
 } from "./ReaderComponents";
@@ -47,6 +48,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
   const [readerView, setReaderView] = useState<ReaderViewId>("reader");
   const [positionOpen, setPositionOpen] = useState(false);
   const lookup = useLookupPanel();
+  const sections = useExpandedSections();
   const textContainer = useRef<HTMLDivElement>(null);
   const [readingSettings, setReadingSettings] = useReadingSettings();
   const manual = useManualPosition(copy);
@@ -280,13 +282,13 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         aria-labelledby={readerTabId(readerView)}
       >
       {readerView === "events" ? (
-        <Box sx={{ p: 2 }}>
-          <EventsView
-            bookId={book.id}
-            position={activeNotesPosition}
-            copy={copy}
-          />
-        </Box>
+        <EventsView
+          bookId={book.id}
+          position={activeNotesPosition}
+          copy={copy}
+          sections={sections}
+          onJumpToSource={showSource}
+        />
       ) : readerView === "persons" ? (
         <DiscoveredPersons
           copy={copy}
@@ -294,6 +296,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           overview={notes.chapterOverview}
           loading={notes.chapterOverviewLoading}
           error={notes.lookupEntityError ?? notes.chapterOverviewError}
+          sections={sections}
           onRetry={notes.retryChapterOverview}
           onErrorDismiss={notes.clearChapterOverviewError}
           onJumpToSource={showSource}
@@ -304,6 +307,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           overview={notes.chapterOverview}
           loading={notes.chapterOverviewLoading}
           error={notes.chapterOverviewError}
+          sections={sections}
           onRetry={notes.retryChapterOverview}
           onErrorDismiss={notes.clearChapterOverviewError}
           onJumpToSource={showSource}

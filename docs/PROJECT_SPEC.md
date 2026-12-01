@@ -307,7 +307,12 @@ Views:
    manual chapter/percentage selection if the user is reading outside the app.
 4. **Discovered-persons view:** an overall reader view of persons introduced
    up to the active notes position, with known names, position-bounded facts,
-   and relationships between persons. Source jumps switch back to the reader.
+   and relationships between persons. Like the chapter overview and the events
+   view, it names the notes position and consists of collapsible blocks: the
+   other two group by chapter in reading order and open the newest chapter,
+   persons and relationships start closed. Facts and events offer their source
+   excerpt and a jump to the passage; relationships offer the jump. Source
+   jumps switch back to the reader.
    A source jump from any view, including lookup results, changes neither the
    saved reading position nor the notes position, even while scrolling. The
    reader offers to return to the reading position or to continue reading at the

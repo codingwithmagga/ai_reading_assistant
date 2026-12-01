@@ -31,8 +31,16 @@ function stubRecap(chapterTitle: string | null) {
 }
 
 async function renderEvent() {
-  render(<EventsView bookId="book-1" position={0} copy={translations.en} />);
-  await screen.findByText("Marta finds the map.");
+  render(
+    <EventsView
+      bookId="book-1"
+      position={0}
+      copy={translations.en}
+      sections={{ isExpanded: (_, initially) => initially, setExpanded: () => {} }}
+      onJumpToSource={() => {}}
+    />,
+  );
+  await screen.findByText("Marta finds the map.", { exact: false });
 }
 
 describe("EventsView", () => {
@@ -59,7 +67,7 @@ describe("EventsView", () => {
 
     await renderEvent();
 
-    expect(screen.getByText("Position: 1")).toBeInTheDocument();
+    expect(screen.getByText("Position 1")).toBeInTheDocument();
   });
 
   it("names the chapter by number when it has no title", async () => {

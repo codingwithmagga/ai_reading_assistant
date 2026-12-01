@@ -445,47 +445,53 @@ body {
   margin-top: var(--space-1-5);
 }
 
-.chapter-overview {
+.content-view {
   display: grid;
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
 
-.chapter-overview-facts {
-  padding-left: var(--space-3);
+.note-section .MuiAccordionSummary-content {
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-half) var(--space-2);
+  margin-right: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
-.chapter-overview-facts li + li {
+.note-section .MuiAccordionDetails-root {
+  overflow-wrap: anywhere;
+}
+
+.note-section .MuiAccordionSummary-root.Mui-focusVisible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.note-section h3 {
   margin-top: var(--space-1-5);
+  font-weight: 600;
 }
 
-.chapter-overview-status {
-  margin-bottom: var(--space-1-5);
+.note-section h3:first-child {
+  margin-top: 0;
 }
 
-.discovered-persons {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+/* A chevron drawn with borders; the project has no icon package. */
+.note-section-icon {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
 }
 
-.discovered-persons-status {
-  margin-bottom: calc(-1 * var(--space-half));
-}
-
-.discovered-person-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--space-2);
-}
-
-.person-facts,
-.discovered-person-relationships ul {
+.note-list {
   padding-left: var(--space-3);
 }
 
-.person-facts li + li,
-.discovered-person-relationships li + li {
+.note-list li + li {
   margin-top: var(--space-1-5);
 }
 

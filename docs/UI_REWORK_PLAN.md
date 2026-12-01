@@ -1,7 +1,6 @@
 # UI Rework Plan
 
-Status: steps 1–7 implemented; step 8 planned. Findings describe the state
-before the rework.
+Status: steps 1–8 implemented. Findings describe the state before the rework.
 
 ## Goal and scope
 
@@ -151,6 +150,9 @@ being merged. Sizes are relative estimates.
    fixed (#91), and the events tab label is translated (step 5).
    *Done when:* all text is available in German and English and displayed
    positions match the other views.
+   Chapters and events group by chapter in reading order with the newest one
+   open; persons and relationships start closed. Events and relationships gained
+   the source jump, and fact kinds are translated.
 
 ## Risks
 

@@ -133,6 +133,11 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - The reader offers a discovered-persons view. It combines the position-filtered
   person list with chapter facts and person-to-person relationships, and jumps
   back to the filtered source position where evidence or a relationship occurs.
+- `src/ChapterOverview.tsx`, `src/DiscoveredPersons.tsx`, and
+  `src/EventsView.tsx` (which loads the position-filtered recap and groups it by
+  chapter) share their blocks in `src/noteBlocks.tsx`.
+  `src/useExpandedSections.ts` keeps opened and closed blocks while the reader
+  switches views.
 - `src/apiTypes.ts` holds frontend API data types.
 - `src/api/apiRequest.ts`, `src/api/apiValidation.ts`, and the domain modules
   under `src/api/` own HTTP transport, runtime validation, and grouped backend

@@ -179,6 +179,9 @@ curl "http://localhost:8080/api/books/BOOK_ID/lookup?q=Marta&position=42"
 curl "http://localhost:8080/api/books/BOOK_ID/export?position=42"
 ```
 
+The reader shows chapters, persons, and events as collapsible blocks with
+jumps to the source passage, which leave the reading position unchanged.
+
 The recap is a deterministic chronological list of already extracted `event`
 facts. It does not use a model or transmit additional book text.
 The export endpoint returns spoiler-filtered metadata, entities, aliases,

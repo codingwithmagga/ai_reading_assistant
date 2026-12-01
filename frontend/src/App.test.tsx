@@ -1940,8 +1940,11 @@ describe("App", () => {
       await screen.findByRole("tab", { name: "Personen" }),
     );
 
-    expect(await screen.findByRole("heading", { name: "Liora" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Mara" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /^Liora/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Beziehungen zwischen Personen" }),
+    );
+    expect(screen.getByRole("heading", { name: /^Mara/ })).toBeInTheDocument();
     expect(screen.getByText("the traveler")).toBeInTheDocument();
     expect(screen.getByText("Liora keeps a secret.", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Liora trusts Mara")).toBeInTheDocument();
