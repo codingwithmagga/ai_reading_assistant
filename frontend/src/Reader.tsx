@@ -24,6 +24,8 @@ import {
   findFirstVisiblePosition,
   useReadingProgress,
 } from "./useReadingProgress";
+import { ReadingSettings, readingVariables } from "./readingSettings";
+import { useReadingSettings } from "./useReadingSettings";
 import { SourceVisitNotice } from "./SourceVisitNotice";
 
 export interface ReaderProps {
@@ -43,6 +45,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
   const [positionOpen, setPositionOpen] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
   const textContainer = useRef<HTMLDivElement>(null);
+  const [readingSettings, setReadingSettings] = useReadingSettings();
   const manual = useManualPosition(copy);
   const position = useReaderPosition({
     bookId: book.id,
@@ -101,6 +104,15 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
   /** Selecting a chapter moves the reading position to its start. */
   function showChapter(chapter: Chapter) {
     position.showPosition(chapter.id, chapter.start_position);
+  }
+
+  function changeReadingSettings(settings: ReadingSettings) {
+    setReadingSettings(settings);
+    const reflows = settings.background === readingSettings.background;
+    if (reflows && readerView === "reader") {
+      // The reflow would leave another paragraph below the header.
+      position.restoreShownPosition();
+    }
   }
 
   function resumeReadingHere() {
@@ -167,6 +179,8 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         notesPercent={notesPercent}
         manual={manualPosition !== null}
         exportLoading={exportLoading}
+        readingSettings={readingSettings}
+        onReadingSettingsChange={changeReadingSettings}
         onBack={onBack}
         onViewChange={changeView}
         onChapterChange={showChapter}
@@ -268,6 +282,8 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           component="div"
           variant="outlined"
           className="reader-text"
+          data-background={readingSettings.background}
+          style={readingVariables(readingSettings)}
           ref={textContainer}
           tabIndex={0}
           aria-label={copy.readerContent}

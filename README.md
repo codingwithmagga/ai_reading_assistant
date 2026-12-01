@@ -34,7 +34,11 @@ the library). Its
 translation map is designed to accommodate additional languages.
 The appearance follows the operating-system light/dark setting by default.
 Choose System, Light, or Dark on the settings page; an explicit choice is
-saved in the browser.
+saved in the browser. The "Aa" button in the reader header changes font size,
+line spacing, text width, font, and reading background (app theme, light, sepia,
+or dark) of the book text; these choices are also saved in the browser only and
+keep the reading position. On narrow screens the text already uses the full
+width, so a wider text width has no visible effect there.
 
 The web app provides a library, EPUB upload, and an in-app reader. Reading
 progress is stored per book and restored when the book is reopened. Jumping to

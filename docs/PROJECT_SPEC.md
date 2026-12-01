@@ -292,7 +292,10 @@ Views:
    and persist/restore reading progress. The current paragraph is the topmost
    one visible below the sticky header. A sticky header offers the
    way back, chapter selection, the view tabs (at the bottom edge on phones),
-   the notes position, and the notes export.
+   the notes position, the reading settings, and the notes export. Font size,
+   line spacing, text width, font, and reading background of the book text are
+   adjustable and stored in the browser; changing them keeps the reading
+   position.
 3. **Notes panel** (a drawer opened from the reader header; a persistent
    sidebar and mobile bottom sheet are planned): search field, list of
    characters/places seen so far, detail view with facts, relationships, and

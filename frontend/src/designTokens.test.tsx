@@ -3,7 +3,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import indexHtml from "../index.html?raw";
 import { AppThemeProvider } from "./AppThemeProvider";
-import { colors, cssVariables } from "./designTokens";
+import { colors, cssVariables, readingBackgrounds } from "./designTokens";
 import stylesheet from "./style.css?raw";
 
 const modes = ["light", "dark"] as const;
@@ -44,6 +44,21 @@ describe("design tokens", () => {
       expect(getContrastRatio(palette.warning, surface)).toBeGreaterThanOrEqual(3);
     }
   });
+
+  it("offers the sepia reading background from the rework plan", () => {
+    expect(readingBackgrounds.sepia).toEqual({
+      surface: "#f4ead7",
+      text: "#3b3226",
+    });
+  });
+
+  it.each(["light", "sepia", "dark"] as const)(
+    "keeps text on the %s reading background readable",
+    (name) => {
+      const { surface, text } = readingBackgrounds[name];
+      expect(getContrastRatio(text, surface)).toBeGreaterThanOrEqual(7);
+    },
+  );
 
   it.each(modes)("publishes the %s tokens as CSS variables", (mode) => {
     render(<AppThemeProvider mode={mode}>Text</AppThemeProvider>);

@@ -67,6 +67,7 @@ function setPageScroll(value: number) {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   scrollIntoView.mockReset();
   Element.prototype.scrollIntoView = scrollIntoView;
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -262,6 +263,76 @@ describe("Page scrolling", () => {
     });
     expect(TestIntersectionObserver.active).toBeNull();
     expectReadingPosition(4);
+  });
+});
+
+describe("Reading settings", () => {
+  /** The open menu hides the page from queries, so it is closed again. */
+  async function changeFontSize() {
+    fireEvent.click(screen.getByRole("button", { name: "Darstellung" }));
+    fireEvent.change(screen.getByLabelText("Schriftgröße"), {
+      target: { value: "small" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Schließen" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  }
+
+  // The text reflows, so another paragraph would end up below the header.
+  it("scrolls back to the reading position after the text reflows", async () => {
+    await openReader();
+    scrollPage({ 3: [-200, -100], 4: [-90, 90], 5: [108, 200] });
+    expectReadingPosition(5);
+    scrollIntoView.mockClear();
+
+    await changeFontSize();
+
+    await expectScrolledTo(5);
+    await expectTracking();
+    // Reflowed text observed without the reader scrolling.
+    screenBounds.set(paragraph(3), [110, 150]);
+    act(() => TestIntersectionObserver.active?.trigger());
+    expectReadingPosition(5);
+  });
+
+  it("scrolls back after every change, not only the first", async () => {
+    await openReader();
+    fireEvent.click(screen.getByRole("button", { name: "Darstellung" }));
+
+    for (const [label, value] of [
+      ["Schriftgröße", "small"],
+      ["Zeilenabstand", "wide"],
+      ["Textbreite", "narrow"],
+    ]) {
+      scrollIntoView.mockClear();
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      await expectScrolledTo(4);
+    }
+  });
+
+  it("keeps the page still when only the background changes", async () => {
+    await openReader();
+    fireEvent.click(screen.getByRole("button", { name: "Darstellung" }));
+    scrollIntoView.mockClear();
+
+    fireEvent.change(screen.getByLabelText("Lesehintergrund"), {
+      target: { value: "sepia" },
+    });
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("does not scroll another view", async () => {
+    await openReader();
+    fireEvent.click(screen.getByRole("tab", { name: "Personen" }));
+    vi.mocked(window.scrollTo).mockClear();
+    scrollIntoView.mockClear();
+
+    await changeFontSize();
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(window.scrollTo).not.toHaveBeenCalled();
   });
 });
 

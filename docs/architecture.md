@@ -65,7 +65,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
   notices, and view selection between library, settings, and reader.
   `src/AppHeader.tsx` renders the app header; in the library it holds the "add
   book" and settings actions.
-- `src/designTokens.ts` is the single source of colors and spacing.
+- `src/designTokens.ts` is the single source of colors, spacing, and the book
+  text choices.
   `appTheme.ts` builds the MUI theme from it, `AppThemeProvider.tsx` publishes
   the CSS variables used by `style.css`, and `vite.config.ts` takes the PWA
   manifest colors from it. The initial `theme-color` in `index.html` is a
@@ -87,7 +88,7 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/Reader.tsx` composes the reader hooks and views: chapter display,
   saved/manual reading positions, lookup, characters, and recap.
 - `src/ReaderHeader.tsx` renders the sticky reader header with chapter
-  selection, view tabs (at the bottom edge on phones), the position chip, and
+  selection, the "Aa" menu (`src/ReadingSettingsMenu.tsx`), view tabs (at the bottom edge on phones), the position chip, and
   the notes-export menu; it replaces the app header while a book is open.
   `src/readerViews.ts` lists the views. `src/PositionDialog.tsx` holds the
   manual chapter/percentage form.
@@ -110,6 +111,11 @@ navigation boundaries is rejected instead of silently remapping saved data.
   text; like the chapter selection, it moves the reading position.
 - `src/LookupDrawer.tsx` shows lookup beside the page, opened from the header,
   so reaching it never scrolls past later passages.
+- `src/readingSettings.ts` defines, validates, and stores the reading settings
+  in the browser (`useReadingSettings.ts` holds the state). They reach
+  `style.css` as CSS variables and a background attribute on the text. A change
+  that reflows the text restores the shown position, so reflow never moves the
+  reading position.
 - `src/useManualPosition.ts` owns chapter/percentage position selection.
 - `src/useNotesExport.ts` owns the position-bounded notes export.
 - `src/useReaderNotes.ts` owns lookup, entity-list, and recap requests for the

@@ -51,6 +51,25 @@ export const colors: Record<ThemeMode, Colors> = {
   },
 };
 
+/** Book text backgrounds that stay the same in both app themes. */
+export const readingBackgrounds = {
+  light: { surface: colors.light.surface, text: colors.light.text },
+  sepia: { surface: "#f4ead7", text: "#3b3226" },
+  dark: { surface: colors.dark.surface, text: colors.dark.text },
+};
+
+/** Book text choices; style.css reads the selected values as CSS variables. */
+export const readingTypography = {
+  fontSize: { small: "1rem", medium: "1.12rem", large: "1.3rem", xlarge: "1.5rem" },
+  lineSpacing: { compact: "1.6", normal: "1.85", wide: "2.1" },
+  // In em of the font size; "medium" is about 65 characters per line.
+  textWidth: { narrow: "26em", medium: "31em", wide: "40em" },
+  font: {
+    serif: 'Georgia, "Times New Roman", serif',
+    sans: "system-ui, sans-serif",
+  },
+};
+
 export const spacingUnit = 8;
 
 /** Spacing steps available to style.css, as multiples of the spacing unit. */
@@ -75,6 +94,17 @@ export function cssVariables(mode: ThemeMode): Record<string, string> {
     "--color-border": palette.border,
     "--color-control-border": palette.controlBorder,
     "--color-focus": palette.focus,
+    ...Object.fromEntries(
+      Object.entries(readingBackgrounds).flatMap(([name, background]) => [
+        [`--reading-${name}-surface`, background.surface],
+        [`--reading-${name}-text`, background.text],
+      ]),
+    ),
+    // Defaults; the reader overrides them with the stored reading settings.
+    "--reader-font-size": readingTypography.fontSize.medium,
+    "--reader-line-height": readingTypography.lineSpacing.normal,
+    "--reader-text-width": readingTypography.textWidth.medium,
+    "--reader-font-family": readingTypography.font.serif,
     ...Object.fromEntries(
       Object.entries(spaceSteps).map(([name, factor]) => [
         `--space-${name}`,
