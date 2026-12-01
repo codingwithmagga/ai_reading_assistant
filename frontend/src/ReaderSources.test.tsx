@@ -148,10 +148,16 @@ function expectScrolledTo(position: number) {
   );
 }
 
+/** Tracking attaches only after the restore, one render after the scroll. */
+function expectTracking() {
+  return waitFor(() => expect(TestIntersectionObserver.active).not.toBeNull());
+}
+
 async function openReader() {
   render(<Reader book={book} copy={translations.de} onBack={() => {}} />);
   await screen.findByText("Paragraph 4.");
   await expectScrolledTo(4);
+  await expectTracking();
 }
 
 /** Lays out the paragraphs so that only the given one is visible. */
@@ -264,6 +270,7 @@ describe("Source jumps", () => {
 
     await screen.findByText("Paragraph 4.");
     await expectScrolledTo(4);
+    await expectTracking();
     expect(returnButton()).not.toBeInTheDocument();
     scrollTo(5);
     expectReadingPosition(6);
