@@ -115,6 +115,14 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     }
   }
 
+  function captureSelectedText() {
+    notes.captureSelectedText(
+      textContainer.current,
+      // A source visit shows other text, which must not reveal later notes.
+      sourcePosition === null ? null : activeNotesPosition,
+    );
+  }
+
   function resumeReadingHere() {
     const container = textContainer.current;
     const visiblePosition =
@@ -287,8 +295,8 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           ref={textContainer}
           tabIndex={0}
           aria-label={copy.readerContent}
-          onMouseUp={() => notes.captureSelectedText(textContainer.current)}
-          onKeyUp={() => notes.captureSelectedText(textContainer.current)}
+          onMouseUp={captureSelectedText}
+          onKeyUp={captureSelectedText}
         >
           <ReaderContent
             chapterContent={chapterContent}
@@ -322,7 +330,6 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         <NotesPanel
           copy={copy}
           lookupTerm={notes.lookupTerm}
-          lookupEntityType={notes.lookupEntityType}
           lookupEntityOptions={notes.lookupEntityOptions}
           selectedTextPosition={notes.selectedTextPosition}
           lookupResponse={notes.lookupResponse}
@@ -332,8 +339,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onLookupTermChange={notes.changeLookupTerm}
           onLookupClear={notes.clearLookup}
           onLookupRetry={notes.retryLookup}
-          onLookupEntityTypeChange={notes.changeLookupEntityType}
-          onLookupEntityNameChange={notes.changeLookupEntityName}
+          onLookupSuggestionChosen={notes.searchSuggestion}
           onJumpToSource={showSource}
         />
       </LookupDrawer>

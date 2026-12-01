@@ -375,12 +375,12 @@ describe("Lookup panel", () => {
   // Below the text it could only be reached by scrolling past later passages.
   it("stays out of the page until opened from the header", async () => {
     await openReader();
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Figur, Ort oder Begriff" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Personen" }));
     const panel = await openLookup();
 
-    expect(within(panel).getByRole("searchbox")).toBeInTheDocument();
+    expect(within(panel).getByRole("combobox", { name: "Figur, Ort oder Begriff" })).toBeInTheDocument();
     fireEvent.click(within(panel).getByRole("button", { name: "Schließen" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
@@ -390,7 +390,7 @@ describe("Lookup panel", () => {
   it("closes to show a source passage and keeps the reading position", async () => {
     await openReader();
     await openLookup();
-    fireEvent.change(screen.getByRole("searchbox"), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Figur, Ort oder Begriff" }), {
       target: { value: "Liora" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Suchen" }));

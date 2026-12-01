@@ -1795,19 +1795,13 @@ describe("App", () => {
     expect(screen.getByText("Liora:", { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
     await openLookup();
-    expect(screen.getByLabelText("Eintragstyp")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Eintragstyp"), {
-      target: { value: "person" },
+    const search = screen.getByRole("combobox", {
+      name: "Figur, Ort oder Begriff",
     });
-    await waitFor(() => {
-      expect(
-        screen.getByRole("option", { name: "Liora (Person)" }),
-      ).toBeInTheDocument();
-    });
-    fireEvent.change(screen.getByLabelText("Bekannten Eintrag auswählen"), {
-      target: { value: "Liora" },
-    });
-    expect(screen.getByLabelText("Bekannten Eintrag auswählen")).toHaveValue("Liora");
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(
+      await screen.findByRole("option", { name: /Liora/ }),
+    ).toBeInTheDocument();
     expect(api.getBookEntities).toHaveBeenCalledWith(book.id, 0);
     await closeLookup();
 

@@ -239,10 +239,12 @@ search button in the reader header. A
 manual position selector, opened from the position chip in the reader header,
 covers reading the book outside the in-app reader. The notes panel uses the current reader position by default; if the user
 chooses a manual chapter or percentage value, that position is used only for
-notes and recap queries, not for the saved in-app progress. Search requests use
-normalized exact names or aliases and send the active position with every call.
-Selected text from the reader is prefilled into the lookup field and the lookup
-uses the selection's paragraph position, never the selected passage text itself.
+notes and recap queries, not for the saved in-app progress. One search field
+suggests the names and aliases known at that position; choosing a suggestion
+searches at once. Search requests use normalized exact names or aliases and send
+the active position with every call. Selected text from the reader is prefilled
+into the lookup field and searched at the position of the selected paragraph;
+while a source passage is visited, never later than the notes position.
 
 ```bash
 curl "http://localhost:8080/api/books/BOOK_ID/entities?position=42&type=person"

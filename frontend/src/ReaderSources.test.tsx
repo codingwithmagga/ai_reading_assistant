@@ -186,7 +186,7 @@ async function jumpFromOverview() {
 
 async function jumpFromLookup() {
   fireEvent.click(screen.getByRole("button", { name: "Nachschlagen" }));
-  fireEvent.change(screen.getByRole("searchbox"), {
+  fireEvent.change(screen.getByRole("combobox", { name: "Figur, Ort oder Begriff" }), {
     target: { value: "Liora" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Suchen" }));

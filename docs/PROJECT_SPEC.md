@@ -297,9 +297,11 @@ Views:
    adjustable and stored in the browser; changing them keeps the reading
    position.
 3. **Notes panel** (a drawer opened from the reader header; a persistent
-   sidebar and mobile bottom sheet are planned): search field, list of
-   characters/places seen so far, detail view with facts, relationships, and
-   chapter references. Selected reader text can be looked up directly. The
+   sidebar and mobile bottom sheet are planned): one search field that suggests
+   the names and aliases of characters, places, and other entries seen so far,
+   and a detail view with facts, relationships, and chapter references.
+   Selected reader text can be looked up directly, at the position of its
+   paragraph; during a source visit never later than the notes position. The
    panel mirrors the current reading position by default and falls back to a
    manual chapter/percentage selection if the user is reading outside the app.
 4. **Discovered-persons view:** an overall reader view of persons introduced
