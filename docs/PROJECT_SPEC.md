@@ -287,11 +287,14 @@ Views:
 1. **Library:** books and processing status, with upload and note extraction in
    dialogs. A settings page holds language, theme, and backup.
 2. **Reader:** render stored chapter paragraphs with safe plain-text fallback
-   and approved inline formatting, navigate chapters, track the current
-   paragraph, and persist/restore reading progress. A sticky header offers the
+   and approved inline formatting, navigate chapters (including previous and
+   next below the text), track the current paragraph while the page scrolls,
+   and persist/restore reading progress. The current paragraph is the topmost
+   one visible below the sticky header. A sticky header offers the
    way back, chapter selection, the view tabs (at the bottom edge on phones),
    the notes position, and the notes export.
-3. **Notes panel** (sidebar or mobile bottom sheet): search field, list of
+3. **Notes panel** (a drawer opened from the reader header; a persistent
+   sidebar and mobile bottom sheet are planned): search field, list of
    characters/places seen so far, detail view with facts, relationships, and
    chapter references. Selected reader text can be looked up directly. The
    panel mirrors the current reading position by default and falls back to a

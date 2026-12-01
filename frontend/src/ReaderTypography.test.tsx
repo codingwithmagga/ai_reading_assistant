@@ -20,7 +20,7 @@ describe("Reader typography", () => {
   function renderChapter() {
     render(
       <AppThemeProvider mode="light">
-        <div className="reader-scroll">
+        <div className="reader-text">
           <ReaderContent
             chapterContent={{
               id: "chapter-1",

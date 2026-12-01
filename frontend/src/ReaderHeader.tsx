@@ -2,6 +2,7 @@ import { MouseEvent, useState } from "react";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
+import SearchIcon from "@mui/icons-material/Search";
 import {
   Box,
   Button,
@@ -81,6 +82,7 @@ export function ReaderHeader({
   onBack,
   onViewChange,
   onChapterChange,
+  onOpenLookup,
   onOpenPosition,
   onFollowReader,
   onExport,
@@ -97,6 +99,7 @@ export function ReaderHeader({
   onBack: () => void;
   onViewChange: (view: ReaderViewId) => void;
   onChapterChange: (chapter: Chapter) => void;
+  onOpenLookup: () => void;
   onOpenPosition: () => void;
   onFollowReader: () => void;
   onExport: (format: "json" | "markdown") => void;
@@ -142,6 +145,13 @@ export function ReaderHeader({
             </option>
           ))}
         </TextField>
+        <IconButton
+          aria-label={copy.openLookup}
+          aria-haspopup="dialog"
+          onClick={onOpenLookup}
+        >
+          <SearchIcon />
+        </IconButton>
         <ExportMenu
           copy={copy}
           position={notesPosition}

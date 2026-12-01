@@ -137,6 +137,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   // jsdom has no scrollIntoView.
   delete (Element.prototype as Partial<Element>).scrollIntoView;
+  Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
 
 function expectScrolledTo(position: number) {
@@ -147,25 +148,27 @@ function expectScrolledTo(position: number) {
   );
 }
 
+/** Tracking attaches only after the restore, one render after the scroll. */
+function expectTracking() {
+  return waitFor(() => expect(TestIntersectionObserver.active).not.toBeNull());
+}
+
 async function openReader() {
   render(<Reader book={book} copy={translations.de} onBack={() => {}} />);
   await screen.findByText("Paragraph 4.");
   await expectScrolledTo(4);
+  await expectTracking();
 }
 
 /** Lays out the paragraphs so that only the given one is visible. */
 function scrollTo(position: number) {
-  const container = document.querySelector(".reader-scroll") as HTMLDivElement;
-  vi.spyOn(container, "getBoundingClientRect").mockReturnValue(
-    { top: 0, bottom: 100 } as DOMRect,
-  );
-  container.querySelectorAll("p").forEach((paragraph) => {
+  document.querySelectorAll<HTMLElement>(".reader-text p").forEach((paragraph) => {
     const visible = paragraph.dataset.readingPosition === String(position);
     vi.spyOn(paragraph, "getBoundingClientRect").mockReturnValue(
       (visible ? { top: 10, bottom: 40 } : { top: -80, bottom: -20 }) as DOMRect,
     );
   });
-  Object.defineProperty(container, "scrollTop", {
+  Object.defineProperty(window, "scrollY", {
     configurable: true,
     value: 90 + position,
   });
@@ -182,6 +185,7 @@ async function jumpFromOverview() {
 }
 
 async function jumpFromLookup() {
+  fireEvent.click(screen.getByRole("button", { name: "Nachschlagen" }));
   fireEvent.change(screen.getByRole("searchbox"), {
     target: { value: "Liora" },
   });
@@ -250,39 +254,11 @@ describe("Source jumps", () => {
 
     await jumpFromOverview();
 
-    const text = document.querySelector(".reader-scroll")!;
+    const text = document.querySelector(".reader-text")!;
     expect(
       text.compareDocumentPosition(returnButton()!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-  });
-
-  it.each([
-    { occasion: "opening the book", act: async () => {} },
-    { occasion: "jumping to a source", act: jumpFromOverview },
-    {
-      occasion: "returning to the reader",
-      act: async () => {
-        fireEvent.click(screen.getByRole("tab", { name: "Kapitel" }));
-        vi.mocked(window.scrollTo).mockClear();
-        scrollIntoView.mockClear();
-        fireEvent.click(screen.getByRole("tab", { name: "Lesen" }));
-        await expectScrolledTo(4);
-      },
-    },
-  ])("leave the page at the top after $occasion", async ({ act: occasion }) => {
-    await openReader();
-
-    await occasion();
-
-    expect(window.scrollTo).toHaveBeenLastCalledWith({
-      top: 0,
-      behavior: "instant",
-    });
-    // Scrolling to the paragraph also moves the page, so the reset comes last.
-    expect(
-      Math.max(...vi.mocked(window.scrollTo).mock.invocationCallOrder),
-    ).toBeGreaterThan(Math.max(...scrollIntoView.mock.invocationCallOrder));
   });
 
   it("return to the reading position and track scrolling again", async () => {
@@ -294,6 +270,7 @@ describe("Source jumps", () => {
 
     await screen.findByText("Paragraph 4.");
     await expectScrolledTo(4);
+    await expectTracking();
     expect(returnButton()).not.toBeInTheDocument();
     scrollTo(5);
     expectReadingPosition(6);

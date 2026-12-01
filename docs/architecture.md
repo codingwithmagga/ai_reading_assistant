@@ -98,12 +98,18 @@ navigation boundaries is rejected instead of silently remapping saved data.
   Selecting a chapter moves the reading position.
 - `src/useReadingProgress.ts` owns restore scrolling, intersection tracking,
   save debouncing, and queued progress persistence. Only a slow save shows a
-  notice, below the text, so reading does not flicker. Restore scrolling is
-  instant, and tracking ignores observations until the reader has scrolled
-  away from the restored offset, so a restore never changes the position. After
-  a restore the page is at the top and only the text box stays scrolled. Other
-  reader views unmount the text, so returning to the reader restores the shown
-  position again, which also reattaches tracking.
+  notice, below the text, so reading does not flicker. The page itself scrolls:
+  the reading position is the topmost paragraph visible below the sticky
+  header, and a restore places that paragraph there (a chapter's first
+  paragraph leaves the page at the top). Restore scrolling is instant, and
+  tracking ignores observations until the page has moved from the restored
+  offset, so a restore never changes the position. Other reader views start at
+  the top and unmount the text; tracking pauses there, and returning to the
+  reader restores the shown position again.
+- `src/ChapterNavigation.tsx` offers the previous and next chapter below the
+  text; like the chapter selection, it moves the reading position.
+- `src/LookupDrawer.tsx` shows lookup beside the page, opened from the header,
+  so reaching it never scrolls past later passages.
 - `src/useManualPosition.ts` owns chapter/percentage position selection.
 - `src/useNotesExport.ts` owns the position-bounded notes export.
 - `src/useReaderNotes.ts` owns lookup, entity-list, and recap requests for the
