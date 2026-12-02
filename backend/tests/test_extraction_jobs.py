@@ -4,7 +4,7 @@ from typing import cast
 from uuid import NAMESPACE_URL, uuid5
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -25,7 +25,6 @@ from app.extraction_schemas import (
     RelationshipExtraction,
 )
 from app.models import (
-    Base,
     Book,
     Chapter,
     Entity,
@@ -149,15 +148,6 @@ def test_extraction_rejects_invalid_range(session: Session, start: int, end: int
     book = _create_parsed_book(session)
     with pytest.raises(ValueError):
         create_extraction_job(session, book.id, min_chapter_index=start, max_chapter_index=end)
-
-
-@pytest.fixture
-def session() -> Session:
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine, expire_on_commit=False) as db_session:
-        yield db_session
-    engine.dispose()
 
 
 def _create_parsed_book(session: Session) -> Book:

@@ -831,6 +831,60 @@ describe("App", () => {
     );
   });
 
+  it("re-extracts a book only after confirmation", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue([
+      { id: "c0", book_id: book.id, index: 0, title: "Kapitel", start_position: 0, end_position: 0 },
+    ]);
+    vi.mocked(api.getBookJobs).mockResolvedValue([
+      { ...extractionJob, status: "completed", progress: 100 },
+    ]);
+    vi.spyOn(api, "reExtractBook").mockResolvedValue(extractionJob);
+    const confirm = vi
+      .spyOn(window, "confirm")
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    render(<App />);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await openBookMenu();
+      const item = screen.getByRole("menuitem", { name: "Neu extrahieren" });
+      await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"));
+      fireEvent.click(item);
+      if (attempt === 0) {
+        expect(api.reExtractBook).not.toHaveBeenCalled();
+      }
+    }
+
+    await waitFor(() => expect(api.reExtractBook).toHaveBeenCalledWith(book.id));
+    expect(confirm).toHaveBeenLastCalledWith(
+      expect.stringContaining("Kosten für KI-Aufrufe"),
+    );
+    expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+  });
+
+  it("shows an error when re-extraction fails", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue([
+      { id: "c0", book_id: book.id, index: 0, title: "Kapitel", start_position: 0, end_position: 0 },
+    ]);
+    vi.mocked(api.getBookJobs).mockResolvedValue([
+      { ...extractionJob, status: "completed", progress: 100 },
+    ]);
+    vi.spyOn(api, "reExtractBook").mockRejectedValue(new Error("offline"));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<App />);
+
+    await openBookMenu();
+    const item = screen.getByRole("menuitem", { name: "Neu extrahieren" });
+    await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"));
+    fireEvent.click(item);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Die Notizen konnten nicht neu extrahiert werden.",
+    );
+  });
+
   it("uses a saved dark theme on startup", () => {
     window.localStorage.setItem("ui-theme", "dark");
 

@@ -29,6 +29,7 @@ from app.extraction_jobs import (
     next_pending_extraction_job_id,
     process_extraction_job,
 )
+from app.extraction_reset import discard_extraction_range
 from app.models import Book, Chapter, Job, Paragraph
 from app.schemas import (
     BookResponse,
@@ -360,6 +361,49 @@ def start_extraction_job(
 
     if job.status == "pending":
         background_tasks.add_task(run_extraction_queue_background, session.get_bind())
+    return job
+
+
+@router.post(
+    "/{book_id}/re-extraction",
+    response_model=JobResponse,
+    status_code=202,
+)
+def re_extract_book(
+    book_id: str,
+    background_tasks: BackgroundTasks,
+    request: ExtractionJobStartRequest | None = None,
+    session: Session = Depends(get_session),
+) -> Job:
+    """Discard the notes of a chapter range and start a new extraction for it."""
+    if session.get_bind().dialect.name == "sqlite":
+        _lock_library(session)
+    _require_book(session, book_id)
+    try:
+        discarded = discard_extraction_range(
+            session,
+            book_id,
+            min_chapter_index=request.min_chapter_index if request else 0,
+            max_chapter_index=request.max_chapter_index if request else None,
+        )
+        job = create_extraction_job(
+            session,
+            book_id,
+            min_chapter_index=discarded.min_chapter_index,
+            max_chapter_index=discarded.max_chapter_index,
+        )
+    except ExtractionJobAlreadyActiveError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "extraction_job_active", "message": str(error)},
+        ) from error
+    except ValueError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "book_not_ready_for_extraction", "message": str(error)},
+        ) from error
+
+    background_tasks.add_task(run_extraction_queue_background, session.get_bind())
     return job
 
 
