@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Typography } from "@mui/material";
-import { RecapEvent, getBookRecap } from "./api";
+import { RecapEvent, VolumeLabel, getBookRecap } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
 import {
   CollapsibleSection,
@@ -9,6 +9,7 @@ import {
   NotesLoadError,
 } from "./noteBlocks";
 import { ExpandedSections } from "./useExpandedSections";
+import { volumeText } from "./volumeLabels";
 
 interface EventsViewProps {
   bookId: string;
@@ -22,13 +23,20 @@ interface EventsViewProps {
 function groupByChapter(events: RecapEvent[]) {
   const chapters = new Map<
     string,
-    { id: string; index: number; title: string | null; events: RecapEvent[] }
+    {
+      id: string;
+      index: number;
+      title: string | null;
+      volume: VolumeLabel;
+      events: RecapEvent[];
+    }
   >();
   for (const event of events) {
     const chapter = chapters.get(event.chapter_id) ?? {
       id: event.chapter_id,
       index: event.chapter_index,
       title: event.chapter_title,
+      volume: event,
       events: [],
     };
     chapter.events.push(event);
@@ -113,11 +121,12 @@ export function EventsView({
   const chapters = groupByChapter(shown.events);
   return (
     <ContentView copy={copy} position={shown.position}>
-      {chapters.map(({ id, index, title, events }, order) => (
+      {chapters.map(({ id, index, title, volume, events }, order) => (
         <CollapsibleSection
           key={id}
           id={`events-${id}`}
           title={title || `${copy.chapter} ${index + 1}`}
+          meta={volumeText(copy, volume) ?? undefined}
           initiallyExpanded={order === chapters.length - 1}
           sections={sections}
         >
@@ -129,6 +138,7 @@ export function EventsView({
                 text={event.text}
                 entityName={event.entity.canonical_name}
                 position={event.position}
+                volume={event}
                 sourceExcerpt={event.source_excerpt}
                 onJumpToSource={() => onJumpToSource(id, event.position)}
               />

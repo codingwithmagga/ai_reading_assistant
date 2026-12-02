@@ -1,7 +1,8 @@
 # Issue 106: Book series
 
 Status: in progress. Steps 1 (series data and API), 2 (series in the library), and
-3 (cross-volume lookup and persons) are implemented; steps 4 to 6 are still planned.
+3 (cross-volume lookup and persons), and 4 (overview, events, recap, export) are
+implemented; steps 5 and 6 are still planned.
 
 ## Goal
 
@@ -158,7 +159,7 @@ tests on both sides.
    current book, linked entries appear once, ambiguous names stay separate, and
    a book without series is unchanged.
 4. **Cross-volume overview, events, recap, and export (backend and frontend,
-   M).** The same scope for the remaining reads.
+   M) — done.** The same scope for the remaining reads.
    *Done when:* the spoiler tests of step 3 also cover these responses, the
    export names the volume, and the content views label earlier volumes.
 5. **Extraction context (backend, L).** Context from earlier volumes, resolution,
@@ -173,13 +174,9 @@ Every step updates the documentation it affects. Real model calls are not
 needed for any automated test; step 5 uses the fake extractor. A manual check
 with a real series is done after step 5.
 
-## Known gaps after step 3
+## Known gaps
 
-- The person view takes its facts from the chapter overview, which covers the
-  current book only until step 4. A person from an earlier volume therefore
-  shows its aliases but no facts there, and facts of the current book are not
-  attached to a linked person whose entry belongs to an earlier volume. The
-  lookup shows all of them.
+- `GET /books/{id}/events` (the separate events table) is not series-aware.
 - Linking is transitive, so two entities of one book can end up in one entry
   through a chain of unambiguous names in other volumes.
 

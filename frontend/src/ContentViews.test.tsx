@@ -330,6 +330,78 @@ describe("Content views", () => {
     expect(screen.getByText(/the traveler \(Band 1 \(Band Eins\)\)/)).toBeVisible();
   });
 
+  it("labels the chapters of earlier volumes and offers no source jump for them", async () => {
+    const earlier = { book_id: "book-0", book_title: "Band Eins", series_volume: 1 };
+    vi.mocked(api.getChapterOverview).mockResolvedValue({
+      position: 4,
+      chapters: [
+        {
+          id: "old-chapter",
+          index: 0,
+          title: "Old chapter",
+          start_position: 0,
+          end_position: 9,
+          ...earlier,
+          facts: [{ ...fact("fact-old", "Liora grew up.", 6, liora), ...earlier }],
+          relationships: [
+            {
+              id: "relationship-old",
+              entity_a: liora,
+              entity_b: mara,
+              label: "knew",
+              position: 4,
+              ...earlier,
+            },
+          ],
+        },
+        overview.chapters[1],
+      ],
+    });
+    await openView("Kapitel");
+
+    fireEvent.click(await section(/^Old chapter/));
+
+    expect(screen.getByRole("button", { name: /^Old chapter/ })).toHaveTextContent(
+      "Band 1 (Band Eins)",
+    );
+    const oldFact = screen.getByText("Liora grew up.").closest("li")!;
+    expect(oldFact).toHaveTextContent("Band 1 (Band Eins) · Position 7");
+    expect(
+      within(oldFact).queryByRole("button", { name: "Zur Stelle im Buch" }),
+    ).not.toBeInTheDocument();
+    const relationship = screen.getByText("Liora knew Mara").closest("li")!;
+    expect(relationship).toHaveTextContent("Band 1 (Band Eins) · Position 5");
+    expect(
+      within(relationship).queryByRole("button", { name: "Zur Stelle im Buch" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("labels the events of earlier volumes", async () => {
+    vi.mocked(api.getBookRecap).mockResolvedValue({
+      ...recap,
+      events: [
+        {
+          ...recapEvent("event-old", "Liora flees.", 2, 0),
+          chapter_id: "old-chapter",
+          chapter_title: "Old chapter",
+          book_id: "book-0",
+          book_title: "Band Eins",
+          series_volume: 1,
+        },
+        recapEvent("event-new", "Liora meets Mara.", 3, 1),
+      ],
+    });
+    await openView("Ereignisse");
+
+    fireEvent.click(await section(/^Old chapter/));
+
+    const oldEvent = screen.getByText("Liora flees.", { exact: false }).closest("li")!;
+    expect(oldEvent).toHaveTextContent("Band 1 (Band Eins) · Position 3");
+    expect(
+      within(oldEvent).queryByRole("button", { name: "Zur Stelle im Buch" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("lists persons of earlier volumes first, labelled with their volume", async () => {
     vi.mocked(api.getBookEntities).mockResolvedValue([
       { ...mara, aliases: [] },

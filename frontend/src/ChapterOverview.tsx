@@ -9,6 +9,7 @@ import {
   RelationshipList,
 } from "./noteBlocks";
 import { ExpandedSections } from "./useExpandedSections";
+import { volumeText } from "./volumeLabels";
 
 export function ChapterOverview({
   copy,
@@ -53,6 +54,7 @@ export function ChapterOverview({
           key={chapter.id}
           id={`overview-${chapter.id}`}
           title={chapter.title || `${copy.chapter} ${chapter.index + 1}`}
+          meta={volumeText(copy, chapter) ?? undefined}
           initiallyExpanded={index === overview.chapters.length - 1}
           sections={sections}
         >
@@ -65,6 +67,7 @@ export function ChapterOverview({
                 entityName={fact.entity.canonical_name}
                 kind={fact.kind}
                 position={fact.position}
+                volume={fact}
                 sourceExcerpt={fact.source_excerpt}
                 onJumpToSource={() => onJumpToSource(chapter.id, fact.position)}
               />

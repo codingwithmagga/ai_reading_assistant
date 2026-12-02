@@ -6,10 +6,11 @@ import {
   Button,
   Typography,
 } from "@mui/material";
-import { FactKind, LookupRelationship } from "./api";
+import { FactKind, LookupRelationship, VolumeLabel } from "./api";
 import { ErrorNotice } from "./ErrorNotice";
 import { Copy } from "./i18n";
 import { ExpandedSections } from "./useExpandedSections";
+import { isFromEarlierVolume, positionText } from "./volumeLabels";
 
 /** Building blocks shared by the chapter, persons, and events views. */
 
@@ -111,6 +112,7 @@ export function NoteFact({
   entityName,
   kind,
   position,
+  volume = {},
   sourceExcerpt,
   onJumpToSource,
 }: {
@@ -121,6 +123,8 @@ export function NoteFact({
   /** Omitted where all facts are of the same kind. */
   kind?: FactKind;
   position: number;
+  /** Set for notes of an earlier volume, which cannot be opened from this book. */
+  volume?: VolumeLabel;
   sourceExcerpt: string;
   onJumpToSource: () => void;
 }) {
@@ -132,14 +136,16 @@ export function NoteFact({
       </p>
       <Typography component="p" variant="body2" color="text.secondary">
         {kind && `${copy.factKinds[kind]} · `}
-        {copy.positionLabel} {position + 1}
+        {positionText(copy, volume, position)}
       </Typography>
       <details className="source-excerpt">
         <summary>{copy.source}</summary>
         <blockquote>{sourceExcerpt}</blockquote>
-        <Button size="small" variant="outlined" onClick={onJumpToSource}>
-          {copy.jumpToSource}
-        </Button>
+        {!isFromEarlierVolume(volume) && (
+          <Button size="small" variant="outlined" onClick={onJumpToSource}>
+            {copy.jumpToSource}
+          </Button>
+        )}
       </details>
     </li>
   );
@@ -154,14 +160,20 @@ export function RelationshipList({
   copy: Copy;
   relationships: LookupRelationship[];
   /** Used to find the chapter of a relationship's passage. */
-  chapters: { id: string; start_position: number; end_position: number }[];
+  chapters: (VolumeLabel & {
+    id: string;
+    start_position: number;
+    end_position: number;
+  })[];
   onJumpToSource: (chapterId: string, position: number) => void;
 }) {
   return (
     <ul className="note-list">
       {relationships.map((relationship) => {
+        // Positions only compare within one volume.
         const chapter = chapters.find(
           (item) =>
+            (item.series_volume ?? null) === (relationship.series_volume ?? null) &&
             item.start_position <= relationship.position &&
             relationship.position <= item.end_position,
         );
@@ -172,9 +184,9 @@ export function RelationshipList({
               {relationship.entity_b.canonical_name}
             </span>{" "}
             <Typography component="span" variant="body2" color="text.secondary">
-              · {copy.positionLabel} {relationship.position + 1}
+              · {positionText(copy, relationship, relationship.position)}
             </Typography>
-            {chapter && (
+            {chapter && !isFromEarlierVolume(relationship) && (
               <Button
                 size="small"
                 variant="text"

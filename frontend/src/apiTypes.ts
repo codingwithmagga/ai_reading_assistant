@@ -141,7 +141,7 @@ export interface EntityLookupResponse {
   matches: EntityLookupMatch[];
 }
 
-export interface RecapEvent {
+export interface RecapEvent extends VolumeLabel {
   id: string;
   text: string;
   position: number;
@@ -158,7 +158,7 @@ export interface RecapResponse {
   characters: EntityListItem[];
 }
 
-export interface ChapterOverviewFact {
+export interface ChapterOverviewFact extends VolumeLabel {
   id: string;
   text: string;
   kind: FactKind;
@@ -167,7 +167,7 @@ export interface ChapterOverviewFact {
   entity: LookupEntitySummary;
 }
 
-export interface ChapterOverviewChapter {
+export interface ChapterOverviewChapter extends VolumeLabel {
   id: string;
   index: number;
   title: string | null;

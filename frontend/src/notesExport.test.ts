@@ -1,0 +1,94 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { NotesExportResponse } from "./api";
+import { translations } from "./i18n";
+import { downloadNotesExport } from "./notesExport";
+
+const earlier = { book_id: "b0", book_title: "Eins", series_volume: 1 };
+
+const data: NotesExportResponse = {
+  book_id: "b1",
+  title: "Zwei",
+  author: null,
+  language: "de",
+  position: 2,
+  entities: [
+    {
+      id: "e1",
+      type: "person",
+      canonical_name: "Liora",
+      first_position: 0,
+      ...earlier,
+      aliases: [{ alias: "Lia", first_position: 1, ...earlier }],
+      facts: [
+        {
+          id: "f1",
+          text: "Wächst im Norden auf",
+          kind: "description",
+          position: 0,
+          chapter_id: "c0",
+          chapter_index: 0,
+          chapter_title: null,
+          source_excerpt: "Im Norden.",
+          ...earlier,
+        },
+        {
+          id: "f2",
+          text: "Reist ab",
+          kind: "event",
+          position: 1,
+          chapter_id: "c1",
+          chapter_index: 0,
+          chapter_title: null,
+          source_excerpt: "Sie ging.",
+        },
+      ],
+    },
+  ],
+  relationships: [],
+  events: [],
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+async function exportedText(
+  format: "json" | "markdown",
+): Promise<string> {
+  let blob: Blob | undefined;
+  URL.createObjectURL = vi.fn((value: Blob | MediaSource) => {
+    blob = value as Blob;
+    return "blob:test";
+  });
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+  downloadNotesExport(data, format, translations.de);
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob!);
+  });
+}
+
+describe("notes export", () => {
+  it("names the volume of entries from earlier volumes in Markdown", async () => {
+    const markdown = await exportedText("markdown");
+
+    expect(markdown).toContain("Liora");
+    expect(markdown).toContain("[Band 1 \\(Eins\\)]");
+    expect(markdown).toContain("Lia [Band 1 \\(Eins\\)]");
+    const currentFact = markdown.split("\n").find((line) => line.includes("Reist ab"))!;
+    expect(currentFact).not.toContain("Band 1");
+  });
+
+  it("keeps the volume fields in the JSON export", async () => {
+    const json = JSON.parse(await exportedText("json"));
+
+    expect(json.entities[0].facts[0].series_volume).toBe(1);
+    expect(json.entities[0].facts[1].series_volume).toBeUndefined();
+  });
+});

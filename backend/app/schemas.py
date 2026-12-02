@@ -204,7 +204,7 @@ class EntityLookupResponse(BaseModel):
     matches: list[EntityLookupMatchResponse]
 
 
-class RecapEventResponse(BaseModel):
+class RecapEventResponse(VolumeLabel):
     id: str
     text: str
     position: int
@@ -221,7 +221,7 @@ class RecapResponse(BaseModel):
     characters: list[EntityListItemResponse]
 
 
-class ChapterOverviewFactResponse(BaseModel):
+class ChapterOverviewFactResponse(VolumeLabel):
     id: str
     text: str
     kind: FactKind
@@ -230,7 +230,7 @@ class ChapterOverviewFactResponse(BaseModel):
     entity: LookupEntitySummaryResponse
 
 
-class ChapterOverviewChapterResponse(BaseModel):
+class ChapterOverviewChapterResponse(VolumeLabel):
     id: str
     index: int
     title: str | None
