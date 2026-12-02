@@ -1,8 +1,8 @@
 # Issue 106: Book series
 
 Status: in progress. Steps 1 (series data and API), 2 (series in the library), and
-3 (cross-volume lookup and persons), and 4 (overview, events, recap, export) are
-implemented; steps 5 and 6 are still planned.
+3 (cross-volume lookup and persons), and 4 (overview, events, recap, export), and 5 (extraction context) are
+implemented; step 6 is still planned.
 
 ## Goal
 
@@ -162,7 +162,7 @@ tests on both sides.
    M) — done.** The same scope for the remaining reads.
    *Done when:* the spoiler tests of step 3 also cover these responses, the
    export names the volume, and the content views label earlier volumes.
-5. **Extraction context (backend, L).** Context from earlier volumes, resolution,
+5. **Extraction context (backend, L) — done.** Context from earlier volumes, resolution,
    limits, prompt text.
    *Done when:* tests with a fake model show that earlier entities are offered
    only from volumes with a lower number, can be referenced and are stored in the

@@ -142,7 +142,13 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    or DRM-protected files with a clear message.
 2. **Chapter-by-chapter extraction (sequential):**
    - Model input: chapter text (split into ordered blocks if needed) plus a
-     compact list of previously known entities and aliases.
+     compact list of previously known entities and aliases. For a book in a series
+     this list also contains the entities and aliases of every earlier volume
+     (lower volume number; never later ones), linked across volumes like the
+     lookup; the shared limits apply to the combined list. The model still
+     references them by canonical name, and persistence creates such an
+     entity in the current book at its first use there. Earlier volumes are
+     names only, never text.
    - Validated JSON output (Pydantic schema): new entities, aliases, facts
      (with paragraph reference and short source excerpt), and relationships.
    - Entity resolution: match new names against existing entities and aliases

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.entity_resolution import normalize_entity_name
+from app.extraction_schemas import normalize_entity_name
 from app.lookup import list_entities_at_position
 from app.models import Book, Entity, EntityAlias, SeriesVolume
 

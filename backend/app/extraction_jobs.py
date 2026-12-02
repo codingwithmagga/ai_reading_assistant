@@ -494,17 +494,18 @@ def _process_chapters(
                         "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
                     )
                 session.commit()
+                known_entities = known_entities_at_position(
+                    session,
+                    book.id,
+                    block[0].position - 1,
+                    block_text=" ".join(paragraph.text for paragraph in block),
+                    entity_limit=settings.extraction_context_entity_limit,
+                    main_entity_limit=settings.extraction_context_main_entity_limit,
+                )
                 response = extractor.extract_with_usage(
                     chapter_title=chapter.title,
                     paragraphs=request_paragraphs,
-                    known_entities=known_entities_at_position(
-                        session,
-                        book.id,
-                        block[0].position - 1,
-                        block_text=" ".join(paragraph.text for paragraph in block),
-                        entity_limit=settings.extraction_context_entity_limit,
-                        main_entity_limit=settings.extraction_context_main_entity_limit,
-                    ),
+                    known_entities=known_entities,
                 )
                 persist_block_extraction(
                     session,
@@ -512,6 +513,7 @@ def _process_chapters(
                     chapter=chapter,
                     paragraphs=block,
                     extraction=response.extraction,
+                    known_entities=known_entities,
                 )
                 checkpoint = ExtractionCheckpoint(
                     job_id=job.id,
