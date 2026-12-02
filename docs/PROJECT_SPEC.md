@@ -194,6 +194,19 @@ block-setting compatibility checks.
   entities are also known by that position. Facts and relationships are sorted
   deterministically by position and then type/label and ID; fuzzy search is
   not supported.
+- Series: for a book in a series, `lookup` and `entities` also cover every
+  earlier volume (lower volume number) completely, whatever the saved reading
+  position of that volume; volumes with a higher number are never read.
+  `position` and its validation concern the current book only. Entities of
+  the same type that share an unambiguous normalized name or alias are shown
+  as one entry (a key is ambiguous if more than one entity of the same book
+  carries it; links combine transitively). The entry belongs to its earliest
+  volume; its aliases, facts, and relationships are listed volume by volume.
+  Aliases, entity summaries, facts, and relationships gain optional
+  `book_id`, `book_title`, and `series_volume`, set only for earlier volumes
+  (`null` for the current book and for books without a series); positions of
+  such entries are positions within that volume. The recap, chapter overview,
+  export, and events still cover the current book only (issue #106, step 4).
 - `GET /books/{id}/entities?position=1234&type=person`: returns entities with
   `first_position <= position`; optional types are `person`, `place`, `group`,
   `object`, and `concept`. Aliases are also included only up to their

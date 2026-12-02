@@ -11,6 +11,7 @@ import type {
   EntityType,
   FactKind,
   EntityAlias,
+  VolumeLabel,
   EntityListItem,
   LookupEntitySummary,
   LookupFact,
@@ -132,30 +133,42 @@ function isFactKind(value: unknown): value is FactKind {
   return value === "description" || value === "relationship" ||
     value === "event" || value === "motivation";
 }
+function hasValidVolumeLabel(value: Record<string, unknown>): value is VolumeLabel & Record<string, unknown> {
+  const optional = <T>(field: unknown, check: (item: unknown) => item is T) =>
+    field === undefined || field === null || check(field);
+  const isVolumeNumber = (item: unknown): item is number =>
+    typeof item === "number" && Number.isSafeInteger(item) && item >= 1;
+  return optional(value.book_id, isString) &&
+    optional(value.book_title, isString) &&
+    optional(value.series_volume, isVolumeNumber);
+}
 function isEntityAlias(value: unknown): value is EntityAlias {
   return isRecord(value) && isString(value.alias) &&
-    isNonNegativeInteger(value.first_position);
+    isNonNegativeInteger(value.first_position) && hasValidVolumeLabel(value);
 }
 export function isEntityListItem(value: unknown): value is EntityListItem {
   return isRecord(value) && isString(value.id) && isEntityType(value.type) &&
     isString(value.canonical_name) &&
-    isNonNegativeInteger(value.first_position) &&
+    isNonNegativeInteger(value.first_position) && hasValidVolumeLabel(value) &&
     isArrayOf(value.aliases, isEntityAlias);
 }
 function isLookupEntitySummary(value: unknown): value is LookupEntitySummary {
   return isRecord(value) && isString(value.id) && isEntityType(value.type) &&
-    isString(value.canonical_name) && isNonNegativeInteger(value.first_position);
+    isString(value.canonical_name) && isNonNegativeInteger(value.first_position) &&
+    hasValidVolumeLabel(value);
 }
 function isLookupFact(value: unknown): value is LookupFact {
   return isRecord(value) && isString(value.id) && isString(value.text) &&
     isFactKind(value.kind) && isNonNegativeInteger(value.position) &&
     isString(value.chapter_id) && isNonNegativeInteger(value.chapter_index) &&
-    isNullableString(value.chapter_title) && isString(value.source_excerpt);
+    isNullableString(value.chapter_title) && isString(value.source_excerpt) &&
+    hasValidVolumeLabel(value);
 }
 function isLookupRelationship(value: unknown): value is LookupRelationship {
   return isRecord(value) && isString(value.id) &&
     isLookupEntitySummary(value.entity_a) && isLookupEntitySummary(value.entity_b) &&
-    isString(value.label) && isNonNegativeInteger(value.position);
+    isString(value.label) && isNonNegativeInteger(value.position) &&
+    hasValidVolumeLabel(value);
 }
 function isEntityLookupMatch(value: unknown): value is EntityLookupMatch {
   return isRecord(value) && isLookupEntitySummary(value.entity) &&

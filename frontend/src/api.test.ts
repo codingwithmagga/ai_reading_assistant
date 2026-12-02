@@ -330,6 +330,43 @@ describe("notes API client", () => {
     expect(response).toEqual({ query: "Marta & Co", position: 15, matches: [] });
   });
 
+  it("validates the volume labels of entries from earlier volumes", async () => {
+    const entry = (label: Record<string, unknown>) => ({
+      query: "Liora",
+      position: 2,
+      matches: [
+        {
+          entity: {
+            id: "e1",
+            type: "person",
+            canonical_name: "Liora",
+            first_position: 0,
+            ...label,
+          },
+          aliases: [],
+          facts: [],
+          relationships: [],
+        },
+      ],
+    });
+    const respond = (body: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify(body))),
+      );
+
+    respond(entry({ book_id: "b1", book_title: "Band 1", series_volume: 1 }));
+    await expect(lookupBookEntity("book-id", "Liora", 2)).resolves.toMatchObject({
+      matches: [{ entity: { series_volume: 1, book_title: "Band 1" } }],
+    });
+    respond(entry({ book_id: null, book_title: null, series_volume: null }));
+    await expect(lookupBookEntity("book-id", "Liora", 2)).resolves.toBeDefined();
+    respond(entry({ series_volume: 0 }));
+    await expect(lookupBookEntity("book-id", "Liora", 2)).rejects.toThrow();
+    respond(entry({ book_title: 7 }));
+    await expect(lookupBookEntity("book-id", "Liora", 2)).rejects.toThrow();
+  });
+
   it("requests recap with an explicit position", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

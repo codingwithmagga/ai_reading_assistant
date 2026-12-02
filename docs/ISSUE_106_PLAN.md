@@ -1,7 +1,7 @@
 # Issue 106: Book series
 
-Status: in progress. Steps 1 (series data and API) and 2 (series in the library) are
-implemented; steps 3 to 6 are still planned.
+Status: in progress. Steps 1 (series data and API), 2 (series in the library), and
+3 (cross-volume lookup and persons) are implemented; steps 4 to 6 are still planned.
 
 ## Goal
 
@@ -151,7 +151,7 @@ tests on both sides.
 2. **Series in the library (frontend, M) — done.** Dialog, card label, grouped list.
    *Done when:* all existing library actions remain and a series can be
    created, assigned, changed, and left by a user.
-3. **Cross-volume lookup and persons (backend and frontend, L).** The visible
+3. **Cross-volume lookup and persons (backend and frontend, L) — done.** The visible
    scope, linking, lookup, entity list and suggestions, with volume labels.
    *Done when:* tests at every position of a three-volume series find no fact,
    alias, relationship, or name of a later volume or later position of the
@@ -172,6 +172,16 @@ tests on both sides.
 Every step updates the documentation it affects. Real model calls are not
 needed for any automated test; step 5 uses the fake extractor. A manual check
 with a real series is done after step 5.
+
+## Known gaps after step 3
+
+- The person view takes its facts from the chapter overview, which covers the
+  current book only until step 4. A person from an earlier volume therefore
+  shows its aliases but no facts there, and facts of the current book are not
+  attached to a linked person whose entry belongs to an earlier volume. The
+  lookup shows all of them.
+- Linking is transitive, so two entities of one book can end up in one entry
+  through a chain of unambiguous names in other volumes.
 
 ## Risks
 

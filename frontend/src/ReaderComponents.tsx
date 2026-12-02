@@ -9,6 +9,7 @@ import {
 import { Copy, getEntityTypeLabel } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
 import { LookupSearchField } from "./LookupSearchField";
+import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
 
 function RichTextSegmentView({ segment }: { segment: RichTextSegment }) {
   let content: ReactNode = segment.text;
@@ -176,11 +177,18 @@ export function NotesPanel({
               <h3>{match.entity.canonical_name}</h3>
               <p className="entity-type">
                 {getEntityTypeLabel(match.entity.type, copy)}
+                {volumeText(copy, match.entity) &&
+                  ` · ${volumeText(copy, match.entity)}`}
               </p>
               {match.aliases.length > 0 && (
                 <p>
                   <strong>{copy.aliases}:</strong>{" "}
-                  {match.aliases.map((alias) => alias.alias).join(", ")}
+                  {match.aliases
+                    .map((alias) => {
+                      const volume = volumeText(copy, alias);
+                      return volume ? `${alias.alias} (${volume})` : alias.alias;
+                    })
+                    .join(", ")}
                 </p>
               )}
               <h4>{copy.facts}</h4>
@@ -192,20 +200,22 @@ export function NotesPanel({
                       <p className="fact-metadata">
                         {copy.factKinds[fact.kind]} · {copy.chapterLabel}{" "}
                         {fact.chapter_title || fact.chapter_index + 1} ·{" "}
-                        {copy.positionLabel} {fact.position + 1}
+                        {positionText(copy, fact, fact.position)}
                       </p>
                       <details className="source-excerpt">
                         <summary>{copy.source}</summary>
                         <blockquote>{fact.source_excerpt}</blockquote>
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          onClick={() =>
-                            onJumpToSource(fact.chapter_id, fact.position)
-                          }
-                        >
-                          {copy.jumpToSource}
-                        </Button>
+                        {!isFromEarlierVolume(fact) && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() =>
+                              onJumpToSource(fact.chapter_id, fact.position)
+                            }
+                          >
+                            {copy.jumpToSource}
+                          </Button>
+                        )}
                       </details>
                     </li>
                   ))}
@@ -222,7 +232,7 @@ export function NotesPanel({
                         {relationship.entity_a.canonical_name}{" "}
                         {relationship.label}{" "}
                         {relationship.entity_b.canonical_name} (
-                        {copy.positionLabel} {relationship.position + 1})
+                        {positionText(copy, relationship, relationship.position)})
                       </li>
                     ))}
                   </ul>

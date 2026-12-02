@@ -7,7 +7,6 @@ from app.extraction_schemas import EntityType
 from app.lookup import (
     LookupPositionError,
     find_entities_by_name,
-    get_entity_aliases,
     get_entity_facts,
     get_entity_relationships,
     get_facts_for_entities,
@@ -34,6 +33,13 @@ from app.schemas import (
     RecapEventResponse,
     RecapResponse,
 )
+from app.series_scope import (
+    ScopedEntity,
+    VolumeScope,
+    link_entities,
+    list_scoped_entities,
+    visible_scopes,
+)
 
 router = APIRouter(prefix="/books", tags=["books"])
 
@@ -48,15 +54,14 @@ def list_book_entities(
     entity_type: EntityType | None = Query(default=None, alias="type"),
     session: Session = Depends(get_session),
 ) -> list[EntityListItemResponse]:
-    _require_book(session, book_id)
+    book = _require_book(session, book_id)
     _validate_reading_position(session, book_id, position)
-    entities = list_entities_at_position(
+    items = list_scoped_entities(
         session,
-        book_id=book_id,
-        position=position,
+        visible_scopes(session, book, position),
         entity_type=entity_type.value if entity_type is not None else None,
     )
-    return [_entity_list_item(entity, aliases) for entity, aliases in entities]
+    return [_linked_list_item(group) for group in link_entities(items)]
 
 
 @router.get(
@@ -69,7 +74,7 @@ def lookup_book_entity(
     position: int = Query(),
     session: Session = Depends(get_session),
 ) -> EntityLookupResponse:
-    _require_book(session, book_id)
+    book = _require_book(session, book_id)
     if not normalize_entity_name(q):
         raise HTTPException(
             status_code=422,
@@ -80,65 +85,23 @@ def lookup_book_entity(
         )
     _validate_reading_position(session, book_id, position)
 
-    entities = find_entities_by_name(
-        session,
-        book_id=book_id,
-        query=q,
-        position=position,
-    )
-    matches = []
-    for entity in entities:
-        facts = get_entity_facts(
+    scopes = visible_scopes(session, book, position)
+    matched_ids = {
+        entity.id
+        for scope in scopes
+        for entity in find_entities_by_name(
             session,
-            book_id=book_id,
-            entity_id=entity.id,
-            position=position,
+            book_id=scope.book_id,
+            query=q,
+            position=scope.max_position,
         )
-        relationships = get_entity_relationships(
-            session,
-            book_id=book_id,
-            entity_id=entity.id,
-            position=position,
-        )
-        matches.append(
-            EntityLookupMatchResponse(
-                entity=_entity_summary(entity),
-                aliases=[
-                    EntityAliasResponse(
-                        alias=alias.alias,
-                        first_position=alias.first_position,
-                    )
-                    for alias in get_entity_aliases(
-                        session,
-                        entity_id=entity.id,
-                        position=position,
-                    )
-                ],
-                facts=[
-                    LookupFactResponse(
-                        id=fact.id,
-                        text=fact.text,
-                        kind=fact.kind,
-                        position=fact.position,
-                        chapter_id=chapter.id,
-                        chapter_index=chapter.index,
-                        chapter_title=chapter.title,
-                        source_excerpt=fact.source_excerpt,
-                    )
-                    for fact, chapter in facts
-                ],
-                relationships=[
-                    LookupRelationshipResponse(
-                        id=relationship.id,
-                        entity_a=_entity_summary(entity_a),
-                        entity_b=_entity_summary(entity_b),
-                        label=relationship.label,
-                        position=relationship.position,
-                    )
-                    for relationship, entity_a, entity_b in relationships
-                ],
-            )
-        )
+    }
+    groups = [
+        group
+        for group in link_entities(list_scoped_entities(session, scopes))
+        if any(member.entity.id in matched_ids for member in group)
+    ]
+    matches = [_lookup_match(session, group) for group in groups]
     return EntityLookupResponse(query=q, position=position, matches=matches)
 
 
@@ -410,4 +373,104 @@ def _entity_list_item(
             EntityAliasResponse(alias=alias.alias, first_position=alias.first_position)
             for alias in aliases
         ],
+    )
+
+
+def _label(scope: VolumeScope) -> dict[str, object]:
+    return {
+        "book_id": scope.label_book_id,
+        "book_title": scope.label_book_title,
+        "series_volume": scope.label_volume,
+    }
+
+
+def _linked_aliases(group: list[ScopedEntity]) -> list[EntityAliasResponse]:
+    """Aliases of all linked entries; other entries' canonical names count as aliases."""
+    primary_name = normalize_entity_name(group[0].entity.canonical_name)
+    seen = {primary_name}
+    aliases = []
+    for member in group:
+        candidates = [
+            (alias.alias, alias.first_position) for alias in member.aliases
+        ]
+        if member is not group[0]:
+            candidates.insert(0, (member.entity.canonical_name, member.entity.first_position))
+        for name, first_position in candidates:
+            key = normalize_entity_name(name)
+            if key in seen:
+                continue
+            seen.add(key)
+            aliases.append(
+                EntityAliasResponse(
+                    alias=name,
+                    first_position=first_position,
+                    **_label(member.scope),
+                )
+            )
+    return aliases
+
+
+def _linked_summary(member: ScopedEntity) -> LookupEntitySummaryResponse:
+    return LookupEntitySummaryResponse(
+        id=member.entity.id,
+        type=EntityType(member.entity.type),
+        canonical_name=member.entity.canonical_name,
+        first_position=member.entity.first_position,
+        **_label(member.scope),
+    )
+
+
+def _linked_list_item(group: list[ScopedEntity]) -> EntityListItemResponse:
+    summary = _linked_summary(group[0])
+    return EntityListItemResponse(
+        **summary.model_dump(),
+        aliases=_linked_aliases(group),
+    )
+
+
+def _lookup_match(session: Session, group: list[ScopedEntity]) -> EntityLookupMatchResponse:
+    facts = []
+    relationships = []
+    for member in group:
+        label = _label(member.scope)
+        for fact, chapter in get_entity_facts(
+            session,
+            book_id=member.scope.book_id,
+            entity_id=member.entity.id,
+            position=member.scope.max_position,
+        ):
+            facts.append(
+                LookupFactResponse(
+                    id=fact.id,
+                    text=fact.text,
+                    kind=fact.kind,
+                    position=fact.position,
+                    chapter_id=chapter.id,
+                    chapter_index=chapter.index,
+                    chapter_title=chapter.title,
+                    source_excerpt=fact.source_excerpt,
+                    **label,
+                )
+            )
+        for relationship, entity_a, entity_b in get_entity_relationships(
+            session,
+            book_id=member.scope.book_id,
+            entity_id=member.entity.id,
+            position=member.scope.max_position,
+        ):
+            relationships.append(
+                LookupRelationshipResponse(
+                    id=relationship.id,
+                    entity_a=_entity_summary(entity_a),
+                    entity_b=_entity_summary(entity_b),
+                    label=relationship.label,
+                    position=relationship.position,
+                    **label,
+                )
+            )
+    return EntityLookupMatchResponse(
+        entity=_linked_summary(group[0]),
+        aliases=_linked_aliases(group),
+        facts=facts,
+        relationships=relationships,
     )

@@ -9,6 +9,7 @@ import {
   RelationshipList,
 } from "./noteBlocks";
 import { ExpandedSections } from "./useExpandedSections";
+import { positionText, volumeText } from "./volumeLabels";
 
 export function DiscoveredPersons({
   copy,
@@ -68,6 +69,8 @@ export function DiscoveredPersons({
   }
   const people = Array.from(peopleById.values()).sort(
     (left, right) =>
+      // Entries of earlier volumes come first; positions only compare within a book.
+      (left.series_volume ?? Infinity) - (right.series_volume ?? Infinity) ||
       left.first_position - right.first_position ||
       left.canonical_name.localeCompare(right.canonical_name) ||
       left.id.localeCompare(right.id),
@@ -104,7 +107,7 @@ export function DiscoveredPersons({
             key={person.id}
             id={`person-${person.id}`}
             title={person.canonical_name}
-            meta={`${copy.positionLabel} ${person.first_position + 1}`}
+            meta={positionText(copy, person, person.first_position)}
             initiallyExpanded={false}
             sections={sections}
           >
@@ -117,6 +120,7 @@ export function DiscoveredPersons({
                   {person.aliases.map((alias) => (
                     <li key={`${alias.alias}-${alias.first_position}`}>
                       {alias.alias}
+                      {volumeText(copy, alias) && ` (${volumeText(copy, alias)})`}
                     </li>
                   ))}
                 </ul>

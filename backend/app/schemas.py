@@ -137,14 +137,25 @@ class JobResponse(BaseModel):
         return value.astimezone(UTC)
 
 
-class EntityAliasResponse(BaseModel):
+class VolumeLabel(BaseModel):
+    """Names the earlier volume an entry comes from; empty for the current book.
+
+    Positions of such entries are positions within that volume.
+    """
+
+    book_id: str | None = None
+    book_title: str | None = None
+    series_volume: int | None = None
+
+
+class EntityAliasResponse(VolumeLabel):
     model_config = ConfigDict(from_attributes=True)
 
     alias: str
     first_position: int
 
 
-class EntityListItemResponse(BaseModel):
+class EntityListItemResponse(VolumeLabel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
@@ -154,14 +165,14 @@ class EntityListItemResponse(BaseModel):
     aliases: list[EntityAliasResponse]
 
 
-class LookupEntitySummaryResponse(BaseModel):
+class LookupEntitySummaryResponse(VolumeLabel):
     id: str
     type: EntityType
     canonical_name: str
     first_position: int
 
 
-class LookupFactResponse(BaseModel):
+class LookupFactResponse(VolumeLabel):
     id: str
     text: str
     kind: FactKind
@@ -172,7 +183,7 @@ class LookupFactResponse(BaseModel):
     source_excerpt: str
 
 
-class LookupRelationshipResponse(BaseModel):
+class LookupRelationshipResponse(VolumeLabel):
     id: str
     entity_a: LookupEntitySummaryResponse
     entity_b: LookupEntitySummaryResponse
