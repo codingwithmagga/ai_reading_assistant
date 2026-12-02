@@ -35,8 +35,7 @@ the earlier volumes as context. Books without a series behave as before.
 7. **No jump into another volume.** A fact from an earlier volume shows its
    source excerpt and volume, but "Zur Stelle im Buch" is not offered for it.
    The reader shows one book, and jumping would have to open another one
-   without changing its saved reading position. Revisit after the first
-   version.
+   without changing its saved reading position. Tracked in #108.
 
 ## Spoiler rule
 
