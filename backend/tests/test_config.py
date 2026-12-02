@@ -44,6 +44,9 @@ def test_settings_parse_openai_configuration_from_environment(
     monkeypatch.setenv("OPENAI_MODEL", "gpt-test")
     monkeypatch.setenv("OPENAI_MAX_ATTEMPTS", "4")
     monkeypatch.setenv("OPENAI_TIMEOUT_SECONDS", "45")
+    monkeypatch.setenv("OPENAI_RATE_LIMIT_ATTEMPTS", "4")
+    monkeypatch.setenv("OPENAI_RATE_LIMIT_INITIAL_WAIT_SECONDS", "3")
+    monkeypatch.setenv("OPENAI_RATE_LIMIT_MAX_WAIT_SECONDS", "10")
     monkeypatch.setenv("EXTRACTION_MAX_PARAGRAPHS_PER_BLOCK", "10")
     monkeypatch.setenv("EXTRACTION_MAX_BLOCK_CHARACTERS", "10000")
     monkeypatch.setenv("APP_OUTPUT_LANGUAGE", "en")
@@ -55,6 +58,7 @@ def test_settings_parse_openai_configuration_from_environment(
     assert settings.openai_model == "gpt-test"
     assert settings.openai_max_attempts == 4
     assert settings.openai_timeout_seconds == 45
+    assert settings.rate_limit_waits() == [3, 6, 10]
     assert settings.extraction_max_paragraphs_per_block == 10
     assert settings.extraction_max_block_characters == 10000
     assert settings.app_output_language == "en"
@@ -68,6 +72,7 @@ def test_settings_parse_openai_configuration_from_environment(
         ("EPUB_MAX_UNCOMPRESSED_MB", "-1"),
         ("EPUB_MAX_ARCHIVE_ENTRIES", "0"),
         ("OPENAI_MAX_ATTEMPTS", "0"),
+        ("OPENAI_RATE_LIMIT_ATTEMPTS", "0"),
         ("OPENAI_MAX_ATTEMPTS", "6"),
         ("OPENAI_TIMEOUT_SECONDS", "0"),
         ("EXTRACTION_MAX_PARAGRAPHS_PER_BLOCK", "0"),

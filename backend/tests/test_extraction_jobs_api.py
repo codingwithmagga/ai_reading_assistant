@@ -3,10 +3,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.extraction_jobs import process_extraction_job, recover_interrupted_extraction_jobs
 from app.models import Book, Chapter, Job, Paragraph
 from tests.api_helpers import build_test_epub
+from tests.test_extraction_jobs import FakeExtractor as QueueFakeExtractor
 
 
 def test_background_error_logs_safe_diagnostic_location(
@@ -253,3 +256,166 @@ def test_extraction_job_api_recovers_expired_worker_lease(
         assert book is not None
         assert job.lease_expires_at is None
         assert book.status == "parsed"
+
+
+def _upload_book(client: TestClient, identifier: str) -> str:
+    response = client.post(
+        "/books",
+        files={
+            "file": (
+                f"{identifier}.epub",
+                build_test_epub(identifier),
+                "application/epub+zip",
+            )
+        },
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def _set_job_start_times(client: TestClient, job_ids: list[str]) -> None:
+    """Give the jobs a strictly increasing creation time independent of the clock."""
+    with Session(client.app.state.test_engine) as session:
+        base = datetime(2026, 1, 1, tzinfo=UTC)
+        for offset, job_id in enumerate(job_ids):
+            job = session.get(Job, job_id)
+            assert job is not None
+            job.created_at = base + timedelta(minutes=offset)
+        session.commit()
+
+
+def test_queue_runs_pending_jobs_one_at_a_time_in_creation_order(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.books import run_extraction_queue_background
+
+    started: list[str] = []
+    running_at_start: list[int] = []
+
+    def run_job(job_id: str) -> None:
+        with Session(client.app.state.test_engine) as session:
+            running_at_start.append(
+                len(
+                    session.scalars(
+                        select(Job).where(Job.type == "extraction", Job.status == "running")
+                    ).all()
+                )
+            )
+            started.append(job_id)
+            process_extraction_job(session, job_id, extractor=QueueFakeExtractor())
+
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    job_ids = [
+        client.post(f"/books/{_upload_book(client, name)}/extraction-jobs").json()["id"]
+        for name in ("first", "second", "third")
+    ]
+    _set_job_start_times(client, job_ids)
+    monkeypatch.setattr("app.books.run_extraction_job_background", run_job)
+
+    run_extraction_queue_background(client.app.state.test_engine)
+
+    assert started == job_ids
+    assert running_at_start == [0, 0, 0]
+    with Session(client.app.state.test_engine) as session:
+        statuses = [session.get(Job, job_id).status for job_id in job_ids]  # type: ignore[union-attr]
+    assert statuses == ["completed"] * 3
+
+
+def test_starting_two_books_together_queues_the_second_job(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    first_book = _upload_book(client, "first")
+    second_book = _upload_book(client, "second")
+    with Session(client.app.state.test_engine) as session:
+        first_job = Job(book_id=first_book, type="extraction", status="running", progress=10)
+        first_job.worker_id = "worker"
+        first_job.lease_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+        session.add(first_job)
+        session.commit()
+
+    started = client.post(f"/books/{second_book}/extraction-jobs")
+
+    assert started.status_code == 202
+    assert started.json()["status"] == "pending"
+
+
+def test_queue_waits_while_another_job_holds_a_live_lease(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.books import run_extraction_queue_background
+
+    started: list[str] = []
+    monkeypatch.setattr("app.books.run_extraction_job_background", started.append)
+    running_book = _upload_book(client, "running")
+    waiting_book = _upload_book(client, "waiting")
+    with Session(client.app.state.test_engine) as session:
+        session.add(
+            Job(
+                book_id=running_book,
+                type="extraction",
+                status="running",
+                worker_id="worker",
+                lease_expires_at=datetime.now(UTC) + timedelta(minutes=5),
+            )
+        )
+        session.add(Job(book_id=waiting_book, type="extraction", status="pending"))
+        session.commit()
+
+    run_extraction_queue_background(client.app.state.test_engine)
+
+    assert started == []
+
+
+def test_queue_picks_up_a_job_added_while_a_runner_is_active(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.books import run_extraction_queue_background
+
+    first_book = _upload_book(client, "first")
+    second_book = _upload_book(client, "second")
+    started: list[str] = []
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    first_job_id = client.post(f"/books/{first_book}/extraction-jobs").json()["id"]
+    second_job_id: list[str] = []
+
+    def run_job(job_id: str) -> None:
+        started.append(job_id)
+        with Session(client.app.state.test_engine) as session:
+            session.get(Job, job_id).status = "completed"  # type: ignore[union-attr]
+            session.commit()
+        if job_id == first_job_id:
+            # A start request arrives while the runner is busy: its own trigger returns at once.
+            second_job_id.append(client.post(f"/books/{second_book}/extraction-jobs").json()["id"])
+
+    monkeypatch.setattr("app.books.run_extraction_job_background", run_job)
+
+    run_extraction_queue_background(client.app.state.test_engine)
+
+    assert started == [first_job_id, second_job_id[0]]
+
+
+def test_restart_requeues_interrupted_job_and_runs_pending_jobs_in_order(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.books import run_extraction_queue_background
+
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    books = [_upload_book(client, name) for name in ("first", "second", "third")]
+    job_ids = [client.post(f"/books/{book}/extraction-jobs").json()["id"] for book in books]
+    _set_job_start_times(client, job_ids)
+    with Session(client.app.state.test_engine) as session:
+        interrupted = session.get(Job, job_ids[1])
+        assert interrupted is not None
+        interrupted.status = "running"
+        interrupted.worker_id = "crashed"
+        interrupted.lease_expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+        recovered = recover_interrupted_extraction_jobs(session)
+    assert [job.id for job in recovered] == job_ids
+
+    started: list[str] = []
+    monkeypatch.setattr("app.books.run_extraction_job_background", started.append)
+    run_extraction_queue_background(client.app.state.test_engine)
+
+    assert started == job_ids

@@ -197,6 +197,22 @@ available from the running backend at `/api/docs`.
 The PWA and other roadmap items are governed by the project specification;
 do not assume a planned feature is already implemented.
 
+## Extraction queue and rate limits
+
+Extraction jobs of different books share the provider's token-per-minute limit,
+so at most one extraction job runs at a time. Starting a further book leaves its
+job `pending`; a single in-process queue runner starts pending jobs oldest
+first (`created_at`, then `id`) and does not start one while another job holds a
+live lease. A trigger that finds the runner busy returns, and the active runner
+re-checks for new jobs after releasing its lock, so no pending job is stranded.
+After a restart, startup requeues stale jobs and starts the same runner.
+
+A rate limit response (HTTP 429) is retried inside the extractor with waits that
+double from `OPENAI_RATE_LIMIT_INITIAL_WAIT_SECONDS` up to
+`OPENAI_RATE_LIMIT_MAX_WAIT_SECONDS`, for at most `OPENAI_RATE_LIMIT_ATTEMPTS`
+calls. These waits count toward the lease length. A job that still fails keeps
+its checkpoints and can be resumed.
+
 ## Extraction crash recovery
 
 Extraction jobs use a lease for exclusive worker ownership and one atomic

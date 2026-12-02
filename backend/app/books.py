@@ -1,4 +1,5 @@
 import logging
+import threading
 import traceback
 from hashlib import sha256
 from pathlib import Path, PurePath
@@ -14,8 +15,9 @@ from fastapi import (
     UploadFile,
 )
 from sqlalchemy import select, update
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.backup import _lock_library
 from app.config import get_settings
@@ -24,6 +26,7 @@ from app.epub_parser import EpubParsingError, parse_epub
 from app.extraction_jobs import (
     ExtractionJobAlreadyActiveError,
     create_extraction_job,
+    next_pending_extraction_job_id,
     process_extraction_job,
 )
 from app.models import Book, Chapter, Job, Paragraph
@@ -39,6 +42,7 @@ from app.schemas import (
 )
 
 logger = logging.getLogger(__name__)
+_extraction_queue_lock = threading.Lock()
 router = APIRouter(prefix="/books", tags=["books"])
 
 
@@ -355,7 +359,7 @@ def start_extraction_job(
         ) from error
 
     if job.status == "pending":
-        background_tasks.add_task(run_extraction_job_background, job.id)
+        background_tasks.add_task(run_extraction_queue_background, session.get_bind())
     return job
 
 
@@ -367,6 +371,31 @@ def list_book_jobs(book_id: str, session: Session = Depends(get_session)) -> lis
             select(Job).where(Job.book_id == book_id).order_by(Job.created_at.desc(), Job.id.desc())
         )
     )
+
+
+def run_extraction_queue_background(bind: Engine | None = None) -> None:
+    """Run pending extraction jobs one at a time, oldest first.
+
+    Jobs share the provider's rate limit, so only one queue runner may be active.
+    A trigger that finds the runner busy returns; the active runner re-checks for
+    new jobs after releasing the lock, so no pending job is left behind.
+    """
+    session_factory = sessionmaker(bind=bind) if bind is not None else SessionLocal
+    while _extraction_queue_lock.acquire(blocking=False):
+        try:
+            attempted: set[str] = set()
+            while True:
+                with session_factory() as session:
+                    job_id = next_pending_extraction_job_id(session, exclude=attempted)
+                if job_id is None:
+                    break
+                attempted.add(job_id)
+                run_extraction_job_background(job_id)
+        finally:
+            _extraction_queue_lock.release()
+        with session_factory() as session:
+            if next_pending_extraction_job_id(session, exclude=attempted) is None:
+                return
 
 
 def run_extraction_job_background(job_id: str) -> None:

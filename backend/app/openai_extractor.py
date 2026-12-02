@@ -1,8 +1,10 @@
-from collections.abc import Mapping
+import logging
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from openai import OpenAI
+from openai import OpenAI, RateLimitError
 from openai.types.responses import ResponseFormatTextJSONSchemaConfigParam, ResponseInputParam
 from pydantic import ValidationError
 
@@ -18,6 +20,8 @@ from app.extraction_schemas import (
     normalize_extraction,
     validate_chapter_references,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class ExtractionConfigurationError(RuntimeError):
@@ -91,9 +95,11 @@ class OpenAIChapterExtractor:
         settings: Settings | None = None,
         *,
         client: ResponsesAPI | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._settings = settings or get_settings()
         self._client = client
+        self._sleep = sleep
 
     def extract(
         self,
@@ -151,11 +157,10 @@ class OpenAIChapterExtractor:
                     }
                 )
 
-            response = self._get_client().create(
+            response = self._create_with_rate_limit_retry(
                 model=self._settings.openai_model,
                 input=response_input,
                 text=text_format,
-                store=False,
             )
             usage = response.usage
             if usage is not None:
@@ -182,6 +187,21 @@ class OpenAIChapterExtractor:
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         ) from last_error
+
+    def _create_with_rate_limit_retry(
+        self,
+        *,
+        model: str,
+        input: ResponseInputParam,
+        text: ResponseFormatTextJSONSchemaConfigParam,
+    ) -> ResponseWithText:
+        for wait_seconds in self._settings.rate_limit_waits():
+            try:
+                return self._get_client().create(model=model, input=input, text=text, store=False)
+            except RateLimitError:
+                logger.warning("OpenAI rate limit reached; retrying in %s seconds.", wait_seconds)
+                self._sleep(wait_seconds)
+        return self._get_client().create(model=model, input=input, text=text, store=False)
 
     def _get_client(self) -> ResponsesAPI:
         if self._client is not None:

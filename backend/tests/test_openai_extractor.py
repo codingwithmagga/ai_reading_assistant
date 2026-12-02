@@ -1,7 +1,9 @@
 import json
 from typing import cast
 
+import httpx
 import pytest
+from openai import RateLimitError
 
 from app.config import Settings
 from app.extraction_schemas import ChapterParagraph, EntityType, KnownEntity
@@ -334,3 +336,66 @@ def test_unknown_entity_reference_is_dropped() -> None:
     result = _extract(_extractor(responses, max_attempts=2))
     assert result.facts == []
     assert len(responses.requests) == 1
+
+
+def _rate_limit_error() -> RateLimitError:
+    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    return RateLimitError(
+        "rate limited", response=httpx.Response(429, request=request), body=None
+    )
+
+
+class RateLimitedResponses:
+    def __init__(self, failures: int) -> None:
+        self.failures = failures
+        self.calls = 0
+
+    def create(self, **kwargs: object) -> FakeResponse:
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise _rate_limit_error()
+        return FakeResponse(VALID_OUTPUT, input_tokens=12, output_tokens=5)
+
+
+def _rate_limited_extractor(
+    responses: RateLimitedResponses, sleeps: list[float], *, attempts: int = 4
+) -> OpenAIChapterExtractor:
+    settings = Settings(
+        _env_file=None,
+        openai_rate_limit_attempts=attempts,
+        openai_rate_limit_initial_wait_seconds=2,
+        openai_rate_limit_max_wait_seconds=5,
+    )
+    return OpenAIChapterExtractor(
+        settings, client=cast(ResponsesAPI, responses), sleep=sleeps.append
+    )
+
+
+def test_rate_limit_is_retried_with_growing_capped_waits() -> None:
+    responses = RateLimitedResponses(failures=3)
+    sleeps: list[float] = []
+
+    result = _extract(_rate_limited_extractor(responses, sleeps))
+
+    assert result.entities == []
+    assert responses.calls == 4
+    assert sleeps == [2, 4, 5]
+
+
+def test_rate_limit_error_is_raised_after_the_configured_attempts() -> None:
+    responses = RateLimitedResponses(failures=10)
+    sleeps: list[float] = []
+
+    with pytest.raises(RateLimitError):
+        _extract(_rate_limited_extractor(responses, sleeps, attempts=3))
+
+    assert responses.calls == 3
+    assert sleeps == [2, 4]
+
+
+def test_rate_limit_attempts_do_not_consume_validation_attempts() -> None:
+    responses = RateLimitedResponses(failures=2)
+
+    _extract(_rate_limited_extractor(responses, [], attempts=3))
+
+    assert responses.calls == 3

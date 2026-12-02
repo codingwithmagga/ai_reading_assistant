@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     ] = "gpt-4o-mini"
     openai_max_attempts: int = Field(default=3, ge=1, le=5)
     openai_timeout_seconds: float = Field(default=60, gt=0, le=300)
+    openai_rate_limit_attempts: int = Field(default=5, ge=1, le=10)
+    openai_rate_limit_initial_wait_seconds: float = Field(default=5, ge=0, le=60)
+    openai_rate_limit_max_wait_seconds: float = Field(default=60, ge=0, le=300)
     extraction_max_paragraphs_per_block: int = Field(default=10, ge=1, le=200)
     extraction_max_block_characters: int = Field(default=20_000, ge=500, le=100_000)
     extraction_context_entity_limit: int = Field(default=30, ge=1, le=500)
@@ -29,6 +32,16 @@ class Settings(BaseSettings):
     epub_max_upload_mb: int = Field(default=50, ge=1, le=500)
     epub_max_uncompressed_mb: int = Field(default=250, ge=1, le=2_000)
     epub_max_archive_entries: int = Field(default=5_000, ge=1, le=50_000)
+
+    def rate_limit_waits(self) -> list[float]:
+        """Waits between rate-limited attempts: doubling, capped at the maximum."""
+        return [
+            min(
+                self.openai_rate_limit_initial_wait_seconds * 2**retry,
+                self.openai_rate_limit_max_wait_seconds,
+            )
+            for retry in range(self.openai_rate_limit_attempts - 1)
+        ]
 
     @field_validator("database_url")
     @classmethod
