@@ -14,6 +14,7 @@ import {
   lookupBookEntity,
   restoreBackup,
   getBackup,
+  reExtractBook,
   startExtractionJob,
   uploadBook,
 } from "./api";
@@ -104,6 +105,37 @@ describe("notes API client", () => {
         body: JSON.stringify({ min_chapter_index: 1, max_chapter_index: 2 }),
       },
     );
+  });
+
+  it("posts a re-extraction and validates the returned job", async () => {
+    const job = {
+      id: "job-id",
+      book_id: "book/one",
+      type: "extraction",
+      status: "pending",
+      progress: 0,
+      min_chapter_index: 0,
+      max_chapter_index: null,
+      last_completed_chapter_index: null,
+      last_completed_block_index: null,
+      error_code: null,
+      error: null,
+      input_tokens: 0,
+      output_tokens: 0,
+      lease_expires_at: null,
+      created_at: "2026-11-11T00:00:00Z",
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(job), { status: 202 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 1 }), { status: 202 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(reExtractBook("book/one")).resolves.toEqual(job);
+    expect(fetchMock).toHaveBeenCalledWith("/api/books/book%2Fone/re-extraction", {
+      method: "POST",
+    });
+    await expect(reExtractBook("book/one")).rejects.toThrow();
   });
 
   it("validates job-list responses and rejects invalid chapter limits", async () => {

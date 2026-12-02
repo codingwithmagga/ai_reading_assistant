@@ -146,7 +146,12 @@ the start defaults to 0 and a null or omitted end includes the remaining
 sections. Partial jobs can be extended later without reprocessing completed
 chapter blocks. Changing the start or narrowing the end creates a new job:
 existing notes and checkpoints are retained, and earlier existing entities
-may still be used as context. OpenAPI schemas and interactive
+may still be used as context. To redo an extraction, the book card menu
+offers "Neu extrahieren" / "Extract again" (after a confirmation that warns
+about the model cost); it calls `POST /api/books/{id}/re-extraction`, which
+discards the notes, jobs, and checkpoints of the range (the whole book from
+the menu) and starts a new job. The reading position and book text are kept,
+and the call is refused with HTTP 409 while a job is active. OpenAPI schemas and interactive
 documentation are available at <http://localhost:8080/api/docs>.
 
 On extraction failure, the library displays a safe error category and job

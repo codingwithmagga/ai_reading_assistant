@@ -249,6 +249,11 @@ block-setting compatibility checks.
 - `POST /books/{id}/extraction-jobs` (start or resume AI extraction; optional
   `min_chapter_index` defaults to 0, and `max_chapter_index` bounds work
   through that chapter, inclusive; omit or pass `null` for no end limit)
+- `POST /books/{id}/re-extraction` (discard the notes, extraction jobs, and
+  checkpoints of a chapter range, then start a new extraction for it; same
+  optional range fields; the range grows to cover every overlapping job, and the
+  returned job shows the actual range; book text and reading position are kept;
+  HTTP 409 while a job is pending or running)
 - `GET /books/{id}/chapters`
 - `GET /books/{id}/content/{chapter_id}` (chapter metadata and ordered
   paragraphs; paragraphs include plain text plus bounded safe rich-text

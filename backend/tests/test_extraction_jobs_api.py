@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.extraction_jobs import process_extraction_job, recover_interrupted_extraction_jobs
-from app.models import Book, Chapter, Job, Paragraph
+from app.models import Book, Chapter, ExtractionCheckpoint, Job, Paragraph
 from tests.api_helpers import build_test_epub
 from tests.test_extraction_jobs import FakeExtractor as QueueFakeExtractor
 
@@ -419,3 +419,82 @@ def test_restart_requeues_interrupted_job_and_runs_pending_jobs_in_order(
     run_extraction_queue_background(client.app.state.test_engine)
 
     assert started == job_ids
+
+
+def _extraction_job_ids(client: TestClient, book_id: str) -> list[str]:
+    jobs = client.get(f"/books/{book_id}/jobs").json()
+    return [job["id"] for job in jobs if job["type"] == "extraction"]
+
+
+def _complete_job(client: TestClient, book_id: str) -> str:
+    with Session(client.app.state.test_engine) as session:
+        chapters = list(
+            session.scalars(
+                select(Chapter).where(Chapter.book_id == book_id).order_by(Chapter.index)
+            )
+        )
+        job = Job(
+            book_id=book_id,
+            type="extraction",
+            status="completed",
+            progress=100,
+            min_chapter_index=0,
+            max_chapter_index=None,
+        )
+        session.add(job)
+        session.add(
+            ExtractionCheckpoint(
+                job=job,
+                chapter_index=chapters[0].index,
+                block_index=0,
+                first_paragraph_position=0,
+                paragraph_count=1,
+                result_json="{}",
+            )
+        )
+        session.commit()
+        return job.id
+
+
+def test_re_extraction_discards_old_job_and_queues_a_new_one(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    queued: list[str] = []
+    monkeypatch.setattr("app.books.run_extraction_job_background", queued.append)
+    book_id = _upload_book(client, "again")
+    old_job_id = _complete_job(client, book_id)
+    assert client.put(f"/books/{book_id}/progress", json={"position": 1}).status_code == 200
+
+    response = client.post(f"/books/{book_id}/re-extraction")
+
+    assert response.status_code == 202
+    new_job = response.json()
+    assert new_job["id"] != old_job_id
+    assert new_job["status"] == "pending"
+    assert queued == [new_job["id"]]
+    assert _extraction_job_ids(client, book_id) == [new_job["id"]]
+    assert client.get(f"/books/{book_id}/progress").json()["current_position"] == 1
+
+
+def test_re_extraction_is_refused_while_a_job_is_active(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    book_id = _upload_book(client, "busy")
+    client.post(f"/books/{book_id}/extraction-jobs")
+
+    response = client.post(f"/books/{book_id}/re-extraction")
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "extraction_job_active"
+    assert len(_extraction_job_ids(client, book_id)) == 1
+
+
+def test_re_extraction_rejects_unknown_chapter_and_book(client: TestClient) -> None:
+    book_id = _upload_book(client, "range")
+
+    invalid = client.post(f"/books/{book_id}/re-extraction", json={"min_chapter_index": 9})
+
+    assert invalid.status_code == 409
+    assert invalid.json()["detail"]["code"] == "book_not_ready_for_extraction"
+    assert client.post("/books/missing/re-extraction").status_code == 404

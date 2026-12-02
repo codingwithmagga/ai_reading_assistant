@@ -4,12 +4,14 @@ from pathlib import Path
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
 from app.config import get_settings
 from app.database import create_database_engine, get_session
 from app.main import app
+from app.models import Base
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -39,3 +41,12 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestCli
     del app.state.test_engine
     engine.dispose()
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def session() -> Generator[Session, None, None]:
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine, expire_on_commit=False) as db_session:
+        yield db_session
+    engine.dispose()

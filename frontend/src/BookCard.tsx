@@ -70,6 +70,17 @@ export function BookCard({
               {copy.extractNotes}
             </MenuItem>
           )}
+          {extraction.supported && (
+            <MenuItem
+              disabled={!extraction.canReExtract}
+              onClick={() => {
+                setMenuAnchor(null);
+                void extraction.reExtract();
+              }}
+            >
+              {copy.reExtractNotes}
+            </MenuItem>
+          )}
           <MenuItem
             disabled={deleteDisabled}
             sx={{ color: "error.main" }}

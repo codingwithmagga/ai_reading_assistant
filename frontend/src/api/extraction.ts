@@ -38,3 +38,12 @@ export function getChapters(bookId: string): Promise<Chapter[]> {
     (value): value is Chapter[] => isArrayOf(value, isChapter),
   );
 }
+
+/** Discards the notes of a book and starts a new extraction of the whole book. */
+export function reExtractBook(bookId: string): Promise<ExtractionJob> {
+  return requestJson(
+    `/books/${encodeURIComponent(bookId)}/re-extraction`,
+    isExtractionJob,
+    { method: "POST" },
+  );
+}

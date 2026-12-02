@@ -5,6 +5,7 @@ import {
   ExtractionJob,
   getBookJobs,
   getChapters,
+  reExtractBook,
   startExtractionJob,
 } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
@@ -126,6 +127,28 @@ export function useExtraction(book: Book, copy: Copy) {
     }
   }
 
+  async function reExtract() {
+    if (startingRef.current || !window.confirm(copy.reExtractConfirm)) {
+      return;
+    }
+
+    startingRef.current = true;
+    setStarting(true);
+    setError(null);
+    try {
+      setJob(await reExtractBook(book.id));
+      setChapterStart("0");
+      setChapterLimit("all");
+    } catch (requestError) {
+      setError(
+        `${copy.reExtractFailed} ${getErrorMessage(requestError, copy)}`,
+      );
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  }
+
   function changeChapterStart(start: string) {
     setChapterStart(start);
     if (chapterLimit !== "all" && Number(chapterLimit) < Number(start)) {
@@ -141,6 +164,8 @@ export function useExtraction(book: Book, copy: Copy) {
       interrupted ||
       job?.status === "error" ||
       job?.status === "completed");
+  const canReExtract =
+    canStart && !starting && (job?.status === "completed" || job?.status === "error" || interrupted);
   const submitLabel = starting
     ? copy.extractionCheck
     : interrupted
@@ -167,6 +192,8 @@ export function useExtraction(book: Book, copy: Copy) {
     changeChapterStart,
     setChapterLimit,
     submitExtraction,
+    reExtract,
+    canReExtract,
     dialogOpen,
     openDialog: () => setDialogOpen(true),
     closeDialog: () => setDialogOpen(false),
