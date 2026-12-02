@@ -50,7 +50,7 @@ export const translations = {
     backupSuccess: "Backup wurde wiederhergestellt.",
     backupDownloadFailed: "Backup konnte nicht erstellt werden.",
     backupRestoreFailed: "Backup konnte nicht wiederhergestellt werden.",
-    backupJobsActive: "Warte, bis alle laufenden Verarbeitungen abgeschlossen sind.",
+    backupJobsActive: "Warte, bis alle laufenden Verarbeitungen abgeschlossen sind. Pausierte Extraktionen müssen zuerst fortgesetzt oder abgebrochen werden.",
     backupBookMissing: "Lade zuerst für alle Bücher im Backup dieselben EPUB-Dateien hoch.",
     backupLayoutMismatch: "Die Absatzstruktur des hochgeladenen EPUBs von {book} stimmt nicht mit dem Backup überein. Lade die EPUB-Ausgabe hoch, aus der das Backup stammt.",
     backupInvalid: "Die Backup-Datei ist ungültig oder wird nicht unterstützt.",
@@ -144,6 +144,24 @@ export const translations = {
     extractionErrorProvider: "Der KI-Anbieter hat die Anfrage nicht erfolgreich verarbeitet. Prüfe das Backend-Log.",
     extractionRequestFailed: "Die KI-Extraktion konnte nicht gestartet werden.",
     extractionStatusFailed: "Der Extraktionsstatus konnte nicht geladen werden.",
+    pauseExtraction: "Extraktion pausieren",
+    resumeExtraction: "Extraktion fortsetzen",
+    cancelExtraction: "Extraktion abbrechen…",
+    cancelExtractionTitle: "Extraktion abbrechen?",
+    cancelExtractionText: "Eine laufende Extraktion endet nach dem aktuellen Textblock. Behaltene Notizen bleiben nutzbar, und die Extraktion lässt sich später fortsetzen. Verworfene Notizen werden gelöscht; Lesetext und Leseposition bleiben erhalten.",
+    cancelKeepNotes: "Notizen behalten",
+    cancelDiscardNotes: "Notizen verwerfen",
+    cancelBack: "Zurück",
+    extractionPaused: "Pausiert",
+    extractionPausing: "Wird pausiert …",
+    extractionCancelling: "Wird abgebrochen …",
+    extractionCancelled: "Abgebrochen, bisherige Notizen bleiben erhalten",
+    extractionControlFailed: "Die Extraktion konnte nicht geändert werden.",
+    extractionJobNotPausable: "Nur wartende oder laufende Extraktionen lassen sich pausieren.",
+    extractionJobNotPaused: "Die Extraktion ist nicht pausiert.",
+    extractionJobNotCancellable: "Diese Extraktion lässt sich nicht mehr abbrechen.",
+    extractionJobCancelling: "Die Extraktion wird gerade abgebrochen.",
+    extractionJobChanged: "Die Extraktion hat sich inzwischen geändert. Lade die Seite neu.",
     extractionStatuses: {
       pending: "Wartet",
       running: "Läuft",
@@ -282,7 +300,7 @@ export const translations = {
     backupSuccess: "Backup restored.",
     backupDownloadFailed: "Could not create backup.",
     backupRestoreFailed: "Could not restore backup.",
-    backupJobsActive: "Wait until all active processing jobs have finished.",
+    backupJobsActive: "Wait until all active processing jobs have finished. Paused extractions must be resumed or cancelled first.",
     backupBookMissing: "First upload the same EPUB files for all books in the backup.",
     backupLayoutMismatch: "The paragraph structure of the uploaded EPUB for {book} does not match the backup. Upload the EPUB edition the backup was made from.",
     backupInvalid: "The backup file is invalid or unsupported.",
@@ -376,6 +394,24 @@ export const translations = {
     extractionErrorProvider: "The AI provider could not process the request. Check the backend log.",
     extractionRequestFailed: "AI extraction could not be started.",
     extractionStatusFailed: "Extraction status could not be loaded.",
+    pauseExtraction: "Pause extraction",
+    resumeExtraction: "Resume extraction",
+    cancelExtraction: "Cancel extraction…",
+    cancelExtractionTitle: "Cancel extraction?",
+    cancelExtractionText: "A running extraction ends after the current text block. Kept notes stay usable and the extraction can be resumed later. Discarded notes are deleted; the book text and reading position are kept.",
+    cancelKeepNotes: "Keep notes",
+    cancelDiscardNotes: "Discard notes",
+    cancelBack: "Back",
+    extractionPaused: "Paused",
+    extractionPausing: "Pausing …",
+    extractionCancelling: "Cancelling …",
+    extractionCancelled: "Cancelled, notes so far are kept",
+    extractionControlFailed: "The extraction could not be changed.",
+    extractionJobNotPausable: "Only waiting or running extractions can be paused.",
+    extractionJobNotPaused: "The extraction is not paused.",
+    extractionJobNotCancellable: "This extraction can no longer be cancelled.",
+    extractionJobCancelling: "The extraction is being cancelled.",
+    extractionJobChanged: "The extraction has changed in the meantime. Reload the page.",
     extractionStatuses: {
       pending: "Waiting",
       running: "Running",
@@ -527,6 +563,17 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
         return copy.invalidEpub;
       case "book_not_found":
         return copy.serverBookNotFound;
+      case "extraction_job_not_pausable":
+        return copy.extractionJobNotPausable;
+      case "extraction_job_not_paused":
+        return copy.extractionJobNotPaused;
+      case "extraction_job_not_cancellable":
+        return copy.extractionJobNotCancellable;
+      case "extraction_job_cancelling":
+        return copy.extractionJobCancelling;
+      case "extraction_job_busy":
+      case "job_not_found":
+        return copy.extractionJobChanged;
       case "series_name_taken":
         return copy.seriesNameTaken;
       case "series_volume_taken":

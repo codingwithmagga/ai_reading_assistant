@@ -23,8 +23,17 @@ from app.backup import _lock_library
 from app.config import get_settings
 from app.database import SessionLocal, get_session
 from app.epub_parser import EpubParsingError, parse_epub
+from app.extraction_control import (
+    ExtractionJobStateError,
+    cancel_job,
+    get_extraction_job,
+    pause_job,
+    resume_job,
+)
 from app.extraction_jobs import (
     ExtractionJobAlreadyActiveError,
+    ExtractionJobBusyError,
+    ExtractionJobNotFoundError,
     create_extraction_job,
     next_pending_extraction_job_id,
     process_extraction_job,
@@ -35,6 +44,7 @@ from app.schemas import (
     BookResponse,
     ChapterContentResponse,
     ChapterResponse,
+    ExtractionJobCancelRequest,
     ExtractionJobStartRequest,
     JobResponse,
     ReadingProgressResponse,
@@ -405,6 +415,70 @@ def re_extract_book(
 
     background_tasks.add_task(run_extraction_queue_background, session.get_bind())
     return job
+
+
+def _job_action_error(error: Exception) -> HTTPException:
+    if isinstance(error, ExtractionJobNotFoundError):
+        return HTTPException(
+            status_code=404,
+            detail={"code": "job_not_found", "message": "Extraktionsjob nicht gefunden."},
+        )
+    code = error.code if isinstance(error, ExtractionJobStateError) else "extraction_job_busy"
+    return HTTPException(status_code=409, detail={"code": code, "message": str(error)})
+
+
+@router.post("/{book_id}/extraction-jobs/{job_id}/pause", response_model=JobResponse)
+def pause_extraction_job(
+    book_id: str, job_id: str, session: Session = Depends(get_session)
+) -> Job:
+    """Pause a queued job at once, or a running one after its current block."""
+    if session.get_bind().dialect.name == "sqlite":
+        _lock_library(session)
+    _require_book(session, book_id)
+    try:
+        return pause_job(session, get_extraction_job(session, book_id, job_id))
+    except (ExtractionJobNotFoundError, ExtractionJobStateError, ExtractionJobBusyError) as error:
+        raise _job_action_error(error) from error
+
+
+@router.post("/{book_id}/extraction-jobs/{job_id}/resume", response_model=JobResponse)
+def resume_extraction_job(
+    book_id: str,
+    job_id: str,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+) -> Job:
+    if session.get_bind().dialect.name == "sqlite":
+        _lock_library(session)
+    _require_book(session, book_id)
+    try:
+        job = resume_job(session, get_extraction_job(session, book_id, job_id))
+    except (ExtractionJobNotFoundError, ExtractionJobStateError, ExtractionJobBusyError) as error:
+        raise _job_action_error(error) from error
+    background_tasks.add_task(run_extraction_queue_background, session.get_bind())
+    return job
+
+
+@router.post("/{book_id}/extraction-jobs/{job_id}/cancel", status_code=204)
+def cancel_extraction_job(
+    book_id: str,
+    job_id: str,
+    request: ExtractionJobCancelRequest,
+    session: Session = Depends(get_session),
+) -> Response:
+    """Cancel a queued, paused, or running job; a running one ends after its current block."""
+    if session.get_bind().dialect.name == "sqlite":
+        _lock_library(session)
+    _require_book(session, book_id)
+    try:
+        cancel_job(
+            session,
+            get_extraction_job(session, book_id, job_id),
+            keep_notes=request.keep_notes,
+        )
+    except (ExtractionJobNotFoundError, ExtractionJobStateError, ExtractionJobBusyError) as error:
+        raise _job_action_error(error) from error
+    return Response(status_code=204)
 
 
 @router.get("/{book_id}/jobs", response_model=list[JobResponse])

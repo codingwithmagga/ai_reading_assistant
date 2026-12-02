@@ -3,6 +3,7 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Button, Card, IconButton, Menu, MenuItem, Typography } from "@mui/material";
 import { Book } from "./api";
 import { Copy, getStatusLabel } from "./i18n";
+import { CancelExtractionDialog } from "./CancelExtractionDialog";
 import { ExtractionDialog } from "./ExtractionDialog";
 import { ExtractionStatus } from "./ExtractionStatus";
 import { SeriesDialog } from "./SeriesDialog";
@@ -91,6 +92,28 @@ export function BookCard({
               {copy.reExtractNotes}
             </MenuItem>
           )}
+          {extraction.supported && (
+            <MenuItem
+              disabled={!extraction.canPause && !extraction.canResume}
+              onClick={() => {
+                setMenuAnchor(null);
+                void (extraction.canResume ? extraction.resume() : extraction.pause());
+              }}
+            >
+              {extraction.canResume ? copy.resumeExtraction : copy.pauseExtraction}
+            </MenuItem>
+          )}
+          {extraction.supported && (
+            <MenuItem
+              disabled={!extraction.canCancel}
+              onClick={() => {
+                setMenuAnchor(null);
+                extraction.openCancelDialog();
+              }}
+            >
+              {copy.cancelExtraction}
+            </MenuItem>
+          )}
           <MenuItem
             onClick={() => {
               setMenuAnchor(null);
@@ -114,6 +137,7 @@ export function BookCard({
       {deleting && <StatusNotice loading>{copy.deletingBook}</StatusNotice>}
       <ExtractionStatus copy={copy} extraction={extraction} />
       <ExtractionDialog book={book} copy={copy} extraction={extraction} />
+      <CancelExtractionDialog copy={copy} extraction={extraction} />
       <SeriesDialog book={book} copy={copy} series={series} />
     </Card>
   );

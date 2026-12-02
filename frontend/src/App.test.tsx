@@ -40,6 +40,8 @@ const extractionJob: api.ExtractionJob = {
   output_tokens: 0,
   created_at: "2026-11-11T00:00:00Z",
   lease_expires_at: null,
+  paused: false,
+  stop_request: null,
 };
 
 let systemThemeListener: ((event: MediaQueryListEvent) => void) | undefined;
@@ -510,6 +512,8 @@ describe("App", () => {
         status: "running",
         progress: 35,
         lease_expires_at: "2000-01-01T00:00:00Z",
+        paused: false,
+        stop_request: null,
       },
     ]);
 
@@ -914,6 +918,164 @@ describe("App", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Die Notizen konnten nicht neu extrahiert werden.",
     );
+  });
+
+  describe("pausing and cancelling an extraction", () => {
+    const chapter = {
+      id: "c0",
+      book_id: book.id,
+      index: 0,
+      title: "Kapitel",
+      start_position: 0,
+      end_position: 0,
+    };
+    const running = { ...extractionJob, status: "running" as const, progress: 40 };
+
+    beforeEach(() => {
+      vi.mocked(api.getBooks).mockResolvedValue([book]);
+      vi.mocked(api.getChapters).mockResolvedValue([chapter]);
+    });
+
+    async function clickMenuItem(name: string) {
+      await openBookMenu();
+      const item = screen.getByRole("menuitem", { name });
+      await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"));
+      fireEvent.click(item);
+    }
+
+    it("pauses a running extraction and shows it as paused", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...running, lease_expires_at: "2999-01-01T00:00:00Z" },
+      ]);
+      vi.spyOn(api, "pauseExtractionJob").mockResolvedValue({
+        ...running,
+        stop_request: "pause",
+        lease_expires_at: "2999-01-01T00:00:00Z",
+      });
+      render(<App />);
+
+      await clickMenuItem("Extraktion pausieren");
+
+      await waitFor(() =>
+        expect(api.pauseExtractionJob).toHaveBeenCalledWith(book.id, "job-1"),
+      );
+      expect(await screen.findByText(/Wird pausiert/)).toBeInTheDocument();
+      await openBookMenu();
+      expect(
+        screen.getByRole("menuitem", { name: "Extraktion fortsetzen" }),
+      ).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("resumes a paused extraction, which is not startable meanwhile", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...extractionJob, paused: true, progress: 40 },
+      ]);
+      vi.spyOn(api, "resumeExtractionJob").mockResolvedValue({
+        ...extractionJob,
+        progress: 40,
+      });
+      render(<App />);
+
+      expect(await screen.findByText(/Pausiert/)).toBeInTheDocument();
+      await openBookMenu();
+      expect(
+        screen.getByRole("menuitem", { name: "Notizen extrahieren" }),
+      ).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(screen.getByRole("menuitem", { name: "Extraktion fortsetzen" }));
+
+      await waitFor(() =>
+        expect(api.resumeExtractionJob).toHaveBeenCalledWith(book.id, "job-1"),
+      );
+      expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+    });
+
+    it.each([
+      { choice: "Notizen behalten", keep: true },
+      { choice: "Notizen verwerfen", keep: false },
+    ])("cancels after asking what happens to the notes: $choice", async ({ choice, keep }) => {
+      vi.mocked(api.getBookJobs)
+        .mockResolvedValueOnce([{ ...running, lease_expires_at: "2999-01-01T00:00:00Z" }])
+        .mockResolvedValue([]);
+      vi.spyOn(api, "cancelExtractionJob").mockResolvedValue();
+      render(<App />);
+
+      expect(await screen.findByText(/Läuft/)).toBeInTheDocument();
+      await clickMenuItem("Extraktion abbrechen…");
+      const dialog = await screen.findByRole("dialog", { name: "Extraktion abbrechen?" });
+      expect(dialog).toHaveTextContent("Verworfene Notizen werden gelöscht");
+      expect(api.cancelExtractionJob).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole("button", { name: choice }));
+
+      await waitFor(() =>
+        expect(api.cancelExtractionJob).toHaveBeenCalledWith(book.id, "job-1", keep),
+      );
+      await waitFor(() => expect(screen.queryByText(/Läuft/)).not.toBeInTheDocument());
+    });
+
+    it("does not cancel when the dialog is dismissed", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...running, lease_expires_at: "2999-01-01T00:00:00Z" },
+      ]);
+      vi.spyOn(api, "cancelExtractionJob").mockResolvedValue();
+      render(<App />);
+
+      await clickMenuItem("Extraktion abbrechen…");
+      const dialog = await screen.findByRole("dialog", { name: "Extraktion abbrechen?" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Zurück" }));
+
+      expect(api.cancelExtractionJob).not.toHaveBeenCalled();
+    });
+
+    it("shows a cancelled extraction as cancelled, not as a failure, and offers to continue", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        {
+          ...extractionJob,
+          status: "error",
+          progress: 40,
+          error_code: "ExtractionCancelled",
+          error: "Extraktion abgebrochen.",
+        },
+      ]);
+      render(<App />);
+
+      expect(await screen.findByText(/Abgebrochen, bisherige Notizen/)).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      await openExtraction();
+      expect(screen.getByRole("button", { name: "Extraktion fortsetzen" })).toBeInTheDocument();
+    });
+
+    it("offers nothing to pause or cancel without a running extraction", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...extractionJob, status: "completed", progress: 100 },
+      ]);
+      render(<App />);
+
+      await openBookMenu();
+      await waitFor(() =>
+        expect(screen.getByRole("menuitem", { name: "Neu extrahieren" })).not.toHaveAttribute(
+          "aria-disabled",
+        ),
+      );
+      for (const name of ["Extraktion pausieren", "Extraktion abbrechen…"]) {
+        expect(screen.getByRole("menuitem", { name })).toHaveAttribute("aria-disabled", "true");
+      }
+    });
+
+    it("explains why a pause failed", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...running, lease_expires_at: "2999-01-01T00:00:00Z" },
+      ]);
+      vi.spyOn(api, "pauseExtractionJob").mockRejectedValue(
+        new api.ApiError("x", "extraction_job_cancelling"),
+      );
+      render(<App />);
+
+      await clickMenuItem("Extraktion pausieren");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Die Extraktion wird gerade abgebrochen.",
+      );
+    });
   });
 
   describe("series in the library", () => {

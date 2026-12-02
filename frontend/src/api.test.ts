@@ -17,7 +17,10 @@ import {
   getSeries,
   removeBookFromSeries,
   setBookSeries,
+  cancelExtractionJob,
   getBackup,
+  pauseExtractionJob,
+  resumeExtractionJob,
   reExtractBook,
   startExtractionJob,
   uploadBook,
@@ -108,6 +111,63 @@ describe("notes API client", () => {
       code: "book_not_found",
     });
   });
+  it("pauses, resumes, and cancels an extraction job", async () => {
+    const job = {
+      id: "j/1",
+      book_id: "b/1",
+      type: "extraction",
+      status: "pending",
+      progress: 0,
+      min_chapter_index: 0,
+      max_chapter_index: null,
+      last_completed_chapter_index: null,
+      last_completed_block_index: null,
+      error_code: null,
+      error: null,
+      input_tokens: 0,
+      output_tokens: 0,
+      lease_expires_at: null,
+      paused: true,
+      stop_request: null,
+      created_at: "2026-11-10T00:00:00Z",
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(job)))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...job, paused: false })))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: { code: "extraction_job_not_cancellable", message: "x" } }), {
+          status: 409,
+        }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...job, stop_request: "stop" })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(pauseExtractionJob("b/1", "j/1")).resolves.toMatchObject({ paused: true });
+    await expect(resumeExtractionJob("b/1", "j/1")).resolves.toMatchObject({ paused: false });
+    await expect(cancelExtractionJob("b/1", "j/1", false)).resolves.toBeUndefined();
+    await expect(cancelExtractionJob("b/1", "j/1", true)).rejects.toMatchObject({
+      code: "extraction_job_not_cancellable",
+    });
+    await expect(pauseExtractionJob("b/1", "j/1")).rejects.toThrow("invalid response");
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "/api/books/b%2F1/extraction-jobs/j%2F1/pause",
+      { method: "POST" },
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "/api/books/b%2F1/extraction-jobs/j%2F1/cancel",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keep_notes: false }),
+      },
+    );
+  });
+
   it("downloads a backup without interpreting its contents", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{"version":1}'));
     vi.stubGlobal("fetch", fetchMock);
@@ -204,6 +264,8 @@ describe("notes API client", () => {
       input_tokens: 0,
       output_tokens: 0,
       lease_expires_at: null,
+      paused: false,
+      stop_request: null,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi.fn().mockResolvedValue(
@@ -242,6 +304,8 @@ describe("notes API client", () => {
       input_tokens: 0,
       output_tokens: 0,
       lease_expires_at: null,
+      paused: false,
+      stop_request: null,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi
@@ -273,6 +337,8 @@ describe("notes API client", () => {
       input_tokens: 10,
       output_tokens: 3,
       lease_expires_at: null,
+      paused: false,
+      stop_request: null,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi.fn().mockResolvedValue(

@@ -498,3 +498,121 @@ def test_re_extraction_rejects_unknown_chapter_and_book(client: TestClient) -> N
     assert invalid.status_code == 409
     assert invalid.json()["detail"]["code"] == "book_not_ready_for_extraction"
     assert client.post("/books/missing/re-extraction").status_code == 404
+
+
+def _start_job(client: TestClient, book_id: str) -> str:
+    response = client.post(f"/books/{book_id}/extraction-jobs")
+    assert response.status_code == 202
+    return response.json()["id"]
+
+
+def test_pause_resume_and_cancel_a_queued_job_through_the_api(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    queued: list[str] = []
+    monkeypatch.setattr("app.books.run_extraction_job_background", queued.append)
+    book_id = _upload_book(client, "controls")
+    job_id = _start_job(client, book_id)
+    base = f"/books/{book_id}/extraction-jobs/{job_id}"
+
+    paused = client.post(f"{base}/pause")
+
+    assert paused.status_code == 200
+    assert (paused.json()["status"], paused.json()["paused"]) == ("pending", True)
+
+    queued.clear()
+    resumed = client.post(f"{base}/resume")
+
+    assert resumed.status_code == 200
+    assert resumed.json()["paused"] is False
+    assert queued == [job_id]
+    assert client.post(f"{base}/resume").json()["detail"]["code"] == "extraction_job_not_paused"
+
+    assert client.post(f"{base}/cancel", json={"keep_notes": True}).status_code == 204
+    assert _extraction_job_ids(client, book_id) == []
+
+
+def test_paused_jobs_are_not_started_by_the_queue(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.books import run_extraction_queue_background
+
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    books = [_upload_book(client, name) for name in ("one", "two")]
+    job_ids = [_start_job(client, book) for book in books]
+    _set_job_start_times(client, job_ids)
+    assert client.post(f"/books/{books[0]}/extraction-jobs/{job_ids[0]}/pause").status_code == 200
+
+    started: list[str] = []
+    monkeypatch.setattr("app.books.run_extraction_job_background", started.append)
+    run_extraction_queue_background(client.app.state.test_engine)
+
+    assert started == [job_ids[1]]
+
+
+def test_job_actions_report_unknown_and_unsuitable_jobs(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    book_id = _upload_book(client, "errors")
+    other_book = _upload_book(client, "other")
+    job_id = _start_job(client, book_id)
+
+    for action, body in (("pause", None), ("resume", None), ("cancel", {"keep_notes": True})):
+        response = client.post(f"/books/{other_book}/extraction-jobs/{job_id}/{action}", json=body)
+        assert response.status_code == 404
+        assert response.json()["detail"]["code"] == "job_not_found"
+        missing = client.post(f"/books/{book_id}/extraction-jobs/missing/{action}", json=body)
+        assert missing.status_code == 404
+
+    assert client.post(f"/books/{book_id}/extraction-jobs/{job_id}/cancel").status_code == 422
+    assert (
+        client.post(
+            f"/books/{book_id}/extraction-jobs/{job_id}/cancel", json={"keep_notes": "yes"}
+        ).status_code
+        == 422
+    )
+    with Session(client.app.state.test_engine) as session:
+        session.get(Job, job_id).status = "completed"  # type: ignore[union-attr]
+        session.commit()
+    for action, body in (("pause", None), ("cancel", {"keep_notes": False})):
+        response = client.post(f"/books/{book_id}/extraction-jobs/{job_id}/{action}", json=body)
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"].startswith("extraction_job_not_")
+
+
+def test_running_job_stops_when_the_cancel_request_is_stored(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    book_id = _upload_book(client, "running")
+    job_id = _start_job(client, book_id)
+    with Session(client.app.state.test_engine) as session:
+        job = session.get(Job, job_id)
+        job.status = "running"
+        job.worker_id = "worker"
+        job.lease_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+        session.commit()
+    base = f"/books/{book_id}/extraction-jobs/{job_id}"
+
+    assert client.post(f"{base}/pause").json()["stop_request"] == "pause"
+    assert client.post(f"{base}/resume").json()["stop_request"] is None
+    assert client.post(f"{base}/pause").status_code == 200
+    assert client.post(f"{base}/cancel", json={"keep_notes": False}).status_code == 204
+    job = client.get(f"/books/{book_id}/jobs").json()[0]
+    assert (job["status"], job["stop_request"]) == ("running", "cancel_discard")
+    assert client.post(f"{base}/pause").json()["detail"]["code"] == "extraction_job_cancelling"
+
+
+def test_backup_is_refused_while_a_job_is_paused(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    book_id = _upload_book(client, "backup")
+    job_id = _start_job(client, book_id)
+    assert client.post(f"/books/{book_id}/extraction-jobs/{job_id}/pause").status_code == 200
+
+    response = client.get("/backup")
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "backup_jobs_active"

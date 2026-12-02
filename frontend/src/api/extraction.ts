@@ -1,6 +1,6 @@
 import type { Chapter, ExtractionJob } from "../apiTypes";
 import { isArrayOf, isChapter, isExtractionJob } from "./apiValidation";
-import { requestJson } from "./apiRequest";
+import { requestJson, responseError } from "./apiRequest";
 
 export function getBookJobs(bookId: string): Promise<ExtractionJob[]> {
   return requestJson(
@@ -46,4 +46,35 @@ export function reExtractBook(bookId: string): Promise<ExtractionJob> {
     isExtractionJob,
     { method: "POST" },
   );
+}
+
+function jobActionPath(bookId: string, jobId: string, action: string): string {
+  return `/books/${encodeURIComponent(bookId)}/extraction-jobs/${encodeURIComponent(jobId)}/${action}`;
+}
+
+/** A queued job is paused at once, a running one after its current block. */
+export function pauseExtractionJob(bookId: string, jobId: string): Promise<ExtractionJob> {
+  return requestJson(jobActionPath(bookId, jobId, "pause"), isExtractionJob, { method: "POST" });
+}
+
+export function resumeExtractionJob(bookId: string, jobId: string): Promise<ExtractionJob> {
+  return requestJson(jobActionPath(bookId, jobId, "resume"), isExtractionJob, { method: "POST" });
+}
+
+/** Cancels a job; a running one ends after its current block. */
+export async function cancelExtractionJob(
+  bookId: string,
+  jobId: string,
+  keepNotes: boolean,
+): Promise<void> {
+  const response = await fetch(`/api${jobActionPath(bookId, jobId, "cancel")}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ keep_notes: keepNotes }),
+  });
+  if (!response.ok) {
+    let payload: unknown;
+    try { payload = await response.json(); } catch { throw responseError(undefined, response.status); }
+    throw responseError(payload, response.status);
+  }
 }

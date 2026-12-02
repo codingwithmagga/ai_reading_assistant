@@ -216,6 +216,14 @@ live lease. A trigger that finds the runner busy returns, and the active runner
 re-checks for new jobs after releasing its lock, so no pending job is stranded.
 After a restart, startup requeues stale jobs and starts the same runner.
 
+A running job can be paused or cancelled cooperatively: the request is stored in
+`jobs.stop_request` and the worker checks it before each block, never inside
+one, so every checkpoint stays complete. A paused job is `pending` with
+`jobs.paused` set; the queue skips it and startup leaves it paused. A cancelled
+job without extracted blocks is deleted; otherwise it ends in `error` with the
+code `ExtractionCancelled` (notes kept) or is discarded like a re-extraction of
+the processed chapters. The logic lives in `app/extraction_control.py`.
+
 A rate limit response (HTTP 429) is retried inside the extractor with waits that
 double from `OPENAI_RATE_LIMIT_INITIAL_WAIT_SECONDS` up to
 `OPENAI_RATE_LIMIT_MAX_WAIT_SECONDS`, for at most `OPENAI_RATE_LIMIT_ATTEMPTS`

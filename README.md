@@ -151,7 +151,21 @@ offers "Neu extrahieren" / "Extract again" (after a confirmation that warns
 about the model cost); it calls `POST /api/books/{id}/re-extraction`, which
 discards the notes, jobs, and checkpoints of the range (the whole book from
 the menu) and starts a new job. The reading position and book text are kept,
-and the call is refused with HTTP 409 while a job is active. OpenAPI schemas and interactive
+and the call is refused with HTTP 409 while a job is active.
+
+A queued or running extraction can be paused, resumed, or cancelled from the
+book card menu. A running job stops after its current block, so checkpoints and
+notes stay consistent; a paused job keeps its checkpoints and its place for the
+book but is skipped by the queue, survives a restart as paused, and continues
+from its checkpoints when resumed (or when the same range is started again).
+Cancelling asks whether to keep the notes extracted so far (the job ends as
+"cancelled" and continues from its checkpoints if started again) or to discard
+them like a re-extraction of the processed chapters; a job that has not
+extracted anything is simply removed. The API is `POST
+/api/books/{id}/extraction-jobs/{job_id}/pause`, `/resume` (both return the
+job) and `/cancel` with `{"keep_notes": true|false}` (HTTP 204). A paused job
+counts as active, so backup, restore, and re-extraction are refused until it is
+resumed or cancelled. OpenAPI schemas and interactive
 documentation are available at <http://localhost:8080/api/docs>.
 
 On extraction failure, the library displays a safe error category and job
