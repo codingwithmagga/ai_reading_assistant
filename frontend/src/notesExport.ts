@@ -1,5 +1,6 @@
-import { NotesExportResponse } from "./api";
+import { NotesExportResponse, VolumeLabel } from "./api";
 import { Copy, getEntityTypeLabel } from "./i18n";
+import { volumeText } from "./volumeLabels";
 
 function escapeMarkdown(value: string): string {
   return value
@@ -21,6 +22,12 @@ function safeFileName(title: string): string {
   return slug || "book";
 }
 
+/** " [Band 1 (Titel)]" for entries of an earlier volume, otherwise empty. */
+function volumeSuffix(label: VolumeLabel, copy: Copy): string {
+  const volume = volumeText(copy, label);
+  return volume ? ` [${escapeMarkdown(volume)}]` : "";
+}
+
 function toMarkdown(data: NotesExportResponse, copy: Copy): string {
   const lines = [
     `# ${escapeMarkdown(data.title)}`,
@@ -40,13 +47,13 @@ function toMarkdown(data: NotesExportResponse, copy: Copy): string {
       "",
       `### ${escapeMarkdown(entity.canonical_name)} (${escapeMarkdown(
         getEntityTypeLabel(entity.type, copy),
-      )})`,
+      )})${volumeSuffix(entity, copy)}`,
     );
     if (entity.aliases.length > 0) {
       lines.push(
         "",
         `- **${escapeMarkdown(copy.aliases)}:** ${entity.aliases
-          .map((alias) => escapeMarkdown(alias.alias))
+          .map((alias) => escapeMarkdown(alias.alias) + volumeSuffix(alias, copy))
           .join(", ")}`,
       );
     }
@@ -58,7 +65,7 @@ function toMarkdown(data: NotesExportResponse, copy: Copy): string {
           "",
           `- ${escapeMarkdown(fact.text)} (${escapeMarkdown(chapter)}, ${
             fact.position + 1
-          })`,
+          })${volumeSuffix(fact, copy)}`,
           `  - **${escapeMarkdown(copy.source)}:** ${escapeMarkdown(
             fact.source_excerpt,
           )}`,
@@ -78,7 +85,7 @@ function toMarkdown(data: NotesExportResponse, copy: Copy): string {
           relationship.label,
         )} ${escapeMarkdown(relationship.entity_b.canonical_name)} (${
           relationship.position + 1
-        })`,
+        })${volumeSuffix(relationship, copy)}`,
       );
     }
   }
@@ -93,7 +100,7 @@ function toMarkdown(data: NotesExportResponse, copy: Copy): string {
         "",
         `- ${escapeMarkdown(event.text)} (${escapeMarkdown(chapter)}, ${
           event.position + 1
-        })`,
+        })${volumeSuffix(event, copy)}`,
       );
     }
   }

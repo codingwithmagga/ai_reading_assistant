@@ -12,11 +12,10 @@ from app.lookup import (
     get_facts_for_entities,
     get_relationships_for_entities,
     list_chapter_overview_facts,
-    list_entities_at_position,
     list_recap_events,
     validate_reading_position,
 )
-from app.models import Book, Entity, EntityAlias
+from app.models import Book, Chapter, Entity, EntityAlias, Fact, Relationship
 from app.schemas import (
     ChapterOverviewChapterResponse,
     ChapterOverviewFactResponse,
@@ -114,71 +113,68 @@ def get_chapter_overview(
     position: int = Query(),
     session: Session = Depends(get_session),
 ) -> ChapterOverviewResponse:
-    _require_book(session, book_id)
+    book = _require_book(session, book_id)
     _validate_reading_position(session, book_id, position)
 
-    chapters_by_id: dict[str, ChapterOverviewChapterResponse] = {}
-    for fact, chapter, entity in list_chapter_overview_facts(
-        session,
-        book_id=book_id,
-        position=position,
-    ):
-        overview_chapter = chapters_by_id.get(chapter.id)
-        if overview_chapter is None:
-            overview_chapter = ChapterOverviewChapterResponse(
-                id=chapter.id,
-                index=chapter.index,
-                title=chapter.title,
-                start_position=chapter.start_position,
-                end_position=chapter.end_position,
-                facts=[],
-                relationships=[],
-            )
-            chapters_by_id[chapter.id] = overview_chapter
-        overview_chapter.facts.append(
-            ChapterOverviewFactResponse(
-                id=fact.id,
-                text=fact.text,
-                kind=fact.kind,
-                position=fact.position,
-                source_excerpt=fact.source_excerpt,
-                entity=_entity_summary(entity),
-            )
-        )
+    scopes = visible_scopes(session, book, position)
+    entities = list_scoped_entities(session, scopes)
+    primaries = _primary_summaries(link_entities(entities))
 
-    entities = list_entities_at_position(
-        session,
-        book_id=book_id,
-        position=position,
-    )
-    relationships = get_relationships_for_entities(
-        session,
-        book_id=book_id,
-        entity_ids=[entity.id for entity, _ in entities],
-        position=position,
-    )
-    for relationship, entity_a, entity_b in relationships:
-        chapter = next(
-            (
-                item
-                for item in chapters_by_id.values()
-                if item.start_position <= relationship.position <= item.end_position
-            ),
-            None,
-        )
-        if chapter is None:
-            continue
-        chapter.relationships.append(
-            LookupRelationshipResponse(
-                id=relationship.id,
-                entity_a=_entity_summary(entity_a),
-                entity_b=_entity_summary(entity_b),
-                label=relationship.label,
-                position=relationship.position,
+    chapters: list[ChapterOverviewChapterResponse] = []
+    for scope in scopes:
+        label = _label(scope)
+        chapters_by_id: dict[str, ChapterOverviewChapterResponse] = {}
+        for fact, chapter, entity in list_chapter_overview_facts(
+            session,
+            book_id=scope.book_id,
+            position=scope.max_position,
+        ):
+            overview_chapter = chapters_by_id.get(chapter.id)
+            if overview_chapter is None:
+                overview_chapter = ChapterOverviewChapterResponse(
+                    id=chapter.id,
+                    index=chapter.index,
+                    title=chapter.title,
+                    start_position=chapter.start_position,
+                    end_position=chapter.end_position,
+                    facts=[],
+                    relationships=[],
+                    **label,
+                )
+                chapters_by_id[chapter.id] = overview_chapter
+            overview_chapter.facts.append(
+                ChapterOverviewFactResponse(
+                    id=fact.id,
+                    text=fact.text,
+                    kind=fact.kind,
+                    position=fact.position,
+                    source_excerpt=fact.source_excerpt,
+                    entity=primaries[entity.id],
+                    **label,
+                )
             )
-        )
 
-    chapters = sorted(chapters_by_id.values(), key=lambda item: item.index)
+        scope_entity_ids = [item.entity.id for item in entities if item.scope == scope]
+        for relationship, entity_a, entity_b in get_relationships_for_entities(
+            session,
+            book_id=scope.book_id,
+            entity_ids=scope_entity_ids,
+            position=scope.max_position,
+        ):
+            chapter = next(
+                (
+                    item
+                    for item in chapters_by_id.values()
+                    if item.start_position <= relationship.position <= item.end_position
+                ),
+                None,
+            )
+            if chapter is None:
+                continue
+            chapter.relationships.append(
+                _relationship_response(relationship, entity_a, entity_b, primaries, label)
+            )
+        chapters.extend(sorted(chapters_by_id.values(), key=lambda item: item.index))
     return ChapterOverviewResponse(position=position, chapters=chapters)
 
 
@@ -191,36 +187,17 @@ def get_book_recap(
     position: int = Query(),
     session: Session = Depends(get_session),
 ) -> RecapResponse:
-    _require_book(session, book_id)
+    book = _require_book(session, book_id)
     _validate_reading_position(session, book_id, position)
 
-    events = [
-        RecapEventResponse(
-            id=fact.id,
-            text=fact.text,
-            position=fact.position,
-            chapter_id=chapter.id,
-            chapter_index=chapter.index,
-            chapter_title=chapter.title,
-            source_excerpt=fact.source_excerpt,
-            entity=_entity_summary(entity),
-        )
-        for fact, chapter, entity in list_recap_events(
-            session,
-            book_id=book_id,
-            position=position,
-        )
-    ]
-    characters = [
-        _entity_list_item(entity, aliases)
-        for entity, aliases in list_entities_at_position(
-            session,
-            book_id=book_id,
-            position=position,
-            entity_type=EntityType.PERSON.value,
-        )
-    ]
-    return RecapResponse(position=position, events=events, characters=characters)
+    scopes = visible_scopes(session, book, position)
+    persons = list_scoped_entities(session, scopes, entity_type=EntityType.PERSON.value)
+    primaries = _primary_summaries(link_entities(list_scoped_entities(session, scopes)))
+    return RecapResponse(
+        position=position,
+        events=_recap_events(session, scopes, primaries),
+        characters=[_linked_list_item(group) for group in link_entities(persons)],
+    )
 
 
 @router.get(
@@ -235,79 +212,32 @@ def export_book_notes(
     book = _require_book(session, book_id)
     _validate_reading_position(session, book_id, position)
 
-    entities = list_entities_at_position(
-        session,
-        book_id=book_id,
-        position=position,
-    )
-    entity_ids = [entity.id for entity, _ in entities]
-    facts_by_entity = get_facts_for_entities(
-        session,
-        book_id=book_id,
-        entity_ids=entity_ids,
-        position=position,
-    )
-    relationships = [
-        LookupRelationshipResponse(
-            id=relationship.id,
-            entity_a=_entity_summary(entity_a),
-            entity_b=_entity_summary(entity_b),
-            label=relationship.label,
-            position=relationship.position,
-        )
-        for relationship, entity_a, entity_b in get_relationships_for_entities(
-            session,
-            book_id=book_id,
-            entity_ids=entity_ids,
-            position=position,
-        )
-    ]
+    scopes = visible_scopes(session, book, position)
+    entities = list_scoped_entities(session, scopes)
+    groups = link_entities(entities)
+    primaries = _primary_summaries(groups)
 
-    export_entities: list[NotesExportEntityResponse] = []
-    for entity, aliases in entities:
-        export_entities.append(
-            NotesExportEntityResponse(
-                **_entity_summary(entity).model_dump(),
-                aliases=[
-                    EntityAliasResponse(
-                        alias=alias.alias,
-                        first_position=alias.first_position,
-                    )
-                    for alias in aliases
-                ],
-                facts=[
-                    LookupFactResponse(
-                        id=fact.id,
-                        text=fact.text,
-                        kind=fact.kind,
-                        position=fact.position,
-                        chapter_id=chapter.id,
-                        chapter_index=chapter.index,
-                        chapter_title=chapter.title,
-                        source_excerpt=fact.source_excerpt,
-                    )
-                    for fact, chapter in facts_by_entity[entity.id]
-                ],
+    facts_by_entity: dict[str, list[LookupFactResponse]] = {}
+    relationships: list[LookupRelationshipResponse] = []
+    for scope in scopes:
+        label = _label(scope)
+        scope_entity_ids = [item.entity.id for item in entities if item.scope == scope]
+        for entity_id, facts in get_facts_for_entities(
+            session,
+            book_id=scope.book_id,
+            entity_ids=scope_entity_ids,
+            position=scope.max_position,
+        ).items():
+            facts_by_entity[entity_id] = [_fact_response(f, c, label) for f, c in facts]
+        relationships.extend(
+            _relationship_response(relationship, entity_a, entity_b, primaries, label)
+            for relationship, entity_a, entity_b in get_relationships_for_entities(
+                session,
+                book_id=scope.book_id,
+                entity_ids=scope_entity_ids,
+                position=scope.max_position,
             )
         )
-
-    events = [
-        RecapEventResponse(
-            id=fact.id,
-            text=fact.text,
-            position=fact.position,
-            chapter_id=chapter.id,
-            chapter_index=chapter.index,
-            chapter_title=chapter.title,
-            source_excerpt=fact.source_excerpt,
-            entity=_entity_summary(entity),
-        )
-        for fact, chapter, entity in list_recap_events(
-            session,
-            book_id=book_id,
-            position=position,
-        )
-    ]
 
     return NotesExportResponse(
         book_id=book.id,
@@ -315,16 +245,18 @@ def export_book_notes(
         author=book.author,
         language=book.language,
         position=position,
-        entities=export_entities,
-        relationships=sorted(
-            relationships,
-            key=lambda relationship: (
-                relationship.position,
-                relationship.label,
-                relationship.id,
-            ),
-        ),
-        events=events,
+        entities=[
+            NotesExportEntityResponse(
+                **_linked_summary(group[0]).model_dump(),
+                aliases=_linked_aliases(group),
+                facts=[
+                    fact for member in group for fact in facts_by_entity[member.entity.id]
+                ],
+            )
+            for group in groups
+        ],
+        relationships=relationships,
+        events=_recap_events(session, scopes, primaries),
     )
 
 
@@ -439,19 +371,7 @@ def _lookup_match(session: Session, group: list[ScopedEntity]) -> EntityLookupMa
             entity_id=member.entity.id,
             position=member.scope.max_position,
         ):
-            facts.append(
-                LookupFactResponse(
-                    id=fact.id,
-                    text=fact.text,
-                    kind=fact.kind,
-                    position=fact.position,
-                    chapter_id=chapter.id,
-                    chapter_index=chapter.index,
-                    chapter_title=chapter.title,
-                    source_excerpt=fact.source_excerpt,
-                    **label,
-                )
-            )
+            facts.append(_fact_response(fact, chapter, label))
         for relationship, entity_a, entity_b in get_entity_relationships(
             session,
             book_id=member.scope.book_id,
@@ -474,3 +394,69 @@ def _lookup_match(session: Session, group: list[ScopedEntity]) -> EntityLookupMa
         facts=facts,
         relationships=relationships,
     )
+
+
+def _primary_summaries(
+    groups: list[list[ScopedEntity]],
+) -> dict[str, LookupEntitySummaryResponse]:
+    """Every entity id mapped to the summary of the entry it is linked into."""
+    return {
+        member.entity.id: _linked_summary(group[0]) for group in groups for member in group
+    }
+
+
+def _fact_response(fact: Fact, chapter: Chapter, label: dict[str, object]) -> LookupFactResponse:
+    return LookupFactResponse(
+        id=fact.id,
+        text=fact.text,
+        kind=fact.kind,
+        position=fact.position,
+        chapter_id=chapter.id,
+        chapter_index=chapter.index,
+        chapter_title=chapter.title,
+        source_excerpt=fact.source_excerpt,
+        **label,
+    )
+
+
+def _relationship_response(
+    relationship: Relationship,
+    entity_a: Entity,
+    entity_b: Entity,
+    primaries: dict[str, LookupEntitySummaryResponse],
+    label: dict[str, object],
+) -> LookupRelationshipResponse:
+    return LookupRelationshipResponse(
+        id=relationship.id,
+        entity_a=primaries[entity_a.id],
+        entity_b=primaries[entity_b.id],
+        label=relationship.label,
+        position=relationship.position,
+        **label,
+    )
+
+
+def _recap_events(
+    session: Session,
+    scopes: list[VolumeScope],
+    primaries: dict[str, LookupEntitySummaryResponse],
+) -> list[RecapEventResponse]:
+    return [
+        RecapEventResponse(
+            id=fact.id,
+            text=fact.text,
+            position=fact.position,
+            chapter_id=chapter.id,
+            chapter_index=chapter.index,
+            chapter_title=chapter.title,
+            source_excerpt=fact.source_excerpt,
+            entity=primaries[entity.id],
+            **_label(scope),
+        )
+        for scope in scopes
+        for fact, chapter, entity in list_recap_events(
+            session,
+            book_id=scope.book_id,
+            position=scope.max_position,
+        )
+    ]

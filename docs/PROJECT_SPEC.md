@@ -205,8 +205,13 @@ block-setting compatibility checks.
   Aliases, entity summaries, facts, and relationships gain optional
   `book_id`, `book_title`, and `series_volume`, set only for earlier volumes
   (`null` for the current book and for books without a series); positions of
-  such entries are positions within that volume. The recap, chapter overview,
-  export, and events still cover the current book only (issue #106, step 4).
+  such entries are positions within that volume. Chapter overview, recap, and
+  export use the same scope and linking: the overview lists the chapters of
+  earlier volumes first (by volume and chapter index), labelled with the
+  volume; facts and relationships name the linked entry; recap events and
+  persons and the export (entities, aliases, facts, relationships, events)
+  carry the labels. The separate `GET /books/{id}/events` list is not part of
+  this and covers the current book only.
 - `GET /books/{id}/entities?position=1234&type=person`: returns entities with
   `first_position <= position`; optional types are `person`, `place`, `group`,
   `object`, and `concept`. Aliases are also included only up to their

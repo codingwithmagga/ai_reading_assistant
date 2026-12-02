@@ -186,7 +186,7 @@ function isRecapEvent(value: unknown): value is RecapEvent {
     isNonNegativeInteger(value.position) && isString(value.chapter_id) &&
     isNonNegativeInteger(value.chapter_index) &&
     isNullableString(value.chapter_title) && isString(value.source_excerpt) &&
-    isLookupEntitySummary(value.entity);
+    isLookupEntitySummary(value.entity) && hasValidVolumeLabel(value);
 }
 export function isRecapResponse(value: unknown): value is RecapResponse {
   return isRecord(value) && isNonNegativeInteger(value.position) &&
@@ -196,14 +196,15 @@ export function isRecapResponse(value: unknown): value is RecapResponse {
 function isChapterOverviewFact(value: unknown): value is ChapterOverviewFact {
   return isRecord(value) && isString(value.id) && isString(value.text) &&
     isFactKind(value.kind) && isNonNegativeInteger(value.position) &&
-    isString(value.source_excerpt) && isLookupEntitySummary(value.entity);
+    isString(value.source_excerpt) && isLookupEntitySummary(value.entity) &&
+    hasValidVolumeLabel(value);
 }
 function isChapterOverviewChapter(value: unknown): value is ChapterOverviewChapter {
   return isRecord(value) && isString(value.id) &&
     isNonNegativeInteger(value.index) && isNullableString(value.title) &&
     isNonNegativeInteger(value.start_position) &&
     isNonNegativeInteger(value.end_position) &&
-    value.start_position <= value.end_position &&
+    value.start_position <= value.end_position && hasValidVolumeLabel(value) &&
     isArrayOf(value.facts, isChapterOverviewFact) &&
     isArrayOf(value.relationships, isLookupRelationship);
 }

@@ -140,6 +140,7 @@ export function DiscoveredPersons({
                     text={fact.text}
                     kind={fact.kind}
                     position={fact.position}
+                    volume={fact}
                     sourceExcerpt={fact.source_excerpt}
                     onJumpToSource={() =>
                       onJumpToSource(chapter.id, fact.position)

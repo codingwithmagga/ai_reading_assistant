@@ -210,8 +210,9 @@ show what is known from volumes 1 to N-1, labelled with the volume; an earlier
 volume counts as completely read, later volumes stay hidden. Entries of
 different volumes that share an unambiguous name or alias appear as one entry.
 The source passage of an earlier volume cannot be opened from the current book.
-Chapter overview, events, recap, and export do not include earlier volumes yet,
-and extraction does not use them as context yet (issue #106).
+Chapter overview, events, recap, and the Markdown and JSON export include
+earlier volumes in the same way, labelled with the volume. Extraction does not
+use earlier volumes as context yet (issue #106).
 
 ### Backup and migration
 

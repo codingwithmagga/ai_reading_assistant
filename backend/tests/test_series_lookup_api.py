@@ -299,3 +299,99 @@ def test_lookup_of_an_ambiguous_name_returns_every_entry_separately(
         "Tomas der Wirt",
     ]
     assert all(len(match["facts"]) == 1 for match in matches)
+
+
+def _get(client: TestClient, book_id: str, path: str, position: int):
+    response = client.get(f"/books/{book_id}/{path}", params={"position": position})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.mark.parametrize("path", ["chapter-overview", "recap", "export"])
+@pytest.mark.parametrize("position", range(6))
+def test_other_reads_hide_later_volumes_and_later_positions(
+    client: TestClient, series_books: dict[int, str], path: str, position: int
+) -> None:
+    text = json.dumps(_get(client, series_books[3], path, position), ensure_ascii=False)
+
+    for spoiler in SPOILERS_OF_LATER_VOLUME:
+        assert spoiler not in text
+    if position < 4:
+        assert "Lia wird Königin." not in text
+        assert "die Königin" not in text
+        assert "Verräter" not in text
+    else:
+        # The recap lists persons and events, not every fact.
+        assert ("Verräter" if path == "recap" else "Lia wird Königin.") in text
+
+
+def test_chapter_overview_lists_earlier_volumes_first_with_linked_entities(
+    client: TestClient, series_books: dict[int, str]
+) -> None:
+    overview = _get(client, series_books[3], "chapter-overview", 0)
+
+    assert [(c["series_volume"], c["book_title"]) for c in overview["chapters"]] == [
+        (1, "Band 1"),
+        (2, "Band 2"),
+        (None, None),
+    ]
+    facts = [fact for chapter in overview["chapters"] for fact in chapter["facts"]]
+    liora_facts = [f for f in facts if f["text"].startswith(("Liora", "Lia "))]
+    assert {f["entity"]["id"] for f in liora_facts} == {liora_facts[0]["entity"]["id"]}
+    assert liora_facts[0]["entity"]["canonical_name"] == "Liora"
+    assert [f["series_volume"] for f in liora_facts] == [1, 1, 2, None]
+    first_chapter = overview["chapters"][0]
+    assert [r["label"] for r in first_chapter["relationships"]] == ["floh über"]
+    assert first_chapter["relationships"][0]["series_volume"] == 1
+
+
+def test_recap_lists_each_person_once_and_events_by_volume(
+    client: TestClient, series_books: dict[int, str]
+) -> None:
+    recap = _get(client, series_books[3], "recap", 5)
+
+    names = [person["canonical_name"] for person in recap["characters"]]
+    assert names.count("Liora") == 1
+    assert "Lia" not in names
+    assert "Hafen" not in names
+    assert recap["events"] == []
+
+
+def test_export_names_the_volume_and_links_entities(
+    client: TestClient, series_books: dict[int, str]
+) -> None:
+    export = _get(client, series_books[3], "export", 5)
+
+    liora = next(
+        e for e in export["entities"] if e["canonical_name"] == "Liora" and e["type"] == "person"
+    )
+    assert [(f["series_volume"], f["text"]) for f in liora["facts"]] == [
+        (1, "Liora wächst im Norden auf."),
+        (1, "Liora verlässt den Hof."),
+        (2, "Liora kehrt zurück."),
+        (None, "Lia reist ab."),
+        (None, "Lia wird Königin."),
+    ]
+    assert liora["series_volume"] == 1
+    assert [(r["label"], r["series_volume"]) for r in export["relationships"]] == [
+        ("floh über", 1),
+        ("misstraut", None),
+    ]
+    assert {e["canonical_name"] for e in export["entities"]}.isdisjoint({"Lia"})
+
+
+def test_events_of_earlier_volumes_are_part_of_the_recap(
+    client: TestClient, series_books: dict[int, str]
+) -> None:
+    with Session(client.app.state.test_engine) as session:
+        book = session.get(Book, series_books[1])
+        fact = book.facts[0]
+        fact.kind = "event"
+        session.commit()
+        event_text = fact.text
+
+    recap = _get(client, series_books[3], "recap", 0)
+
+    assert [(e["text"], e["series_volume"]) for e in recap["events"]] == [(event_text, 1)]
+    assert recap["events"][0]["entity"]["canonical_name"] == "Liora"
+    assert _get(client, series_books[1], "recap", 3)["events"][0]["series_volume"] is None
