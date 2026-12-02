@@ -5,11 +5,13 @@ import { isRecord } from "./apiValidation";
 
 export class ApiError extends Error {
   readonly code: string | undefined;
+  readonly bookTitle: string | undefined;
 
-  constructor(message: string, code?: string) {
+  constructor(message: string, code?: string, bookTitle?: string) {
     super(message);
     this.name = "ApiError";
     this.code = code;
+    this.bookTitle = bookTitle;
   }
 }
 
@@ -25,11 +27,13 @@ export function responseError(payload: unknown, status: number): ApiError {
     ? {
         code: typeof rawDetail.code === "string" ? rawDetail.code : undefined,
         message: typeof rawDetail.message === "string" ? rawDetail.message : undefined,
+        bookTitle: typeof rawDetail.book_title === "string" ? rawDetail.book_title : undefined,
       }
     : undefined;
   return new ApiError(
     detail?.message ?? `The request failed with status ${status}.`,
     detail?.code,
+    detail?.bookTitle,
   );
 }
 

@@ -1,3 +1,4 @@
+import logging
 import re
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
@@ -35,7 +36,24 @@ from app.models import (
     SeriesVolume,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/backup", tags=["backup"])
+
+_BOOK_ERROR_MESSAGES = {
+    "backup_unrestorable_book": "The book has no fully processed text.",
+    "backup_layout_mismatch": "The chapter layout of the book does not match the backup.",
+    "backup_checkpoint_incompatible": "Extraction settings do not match the saved checkpoints.",
+    "backup_notes_mismatch": "The notes of the book do not match its text.",
+    "backup_progress_invalid": "The reading position lies outside the book text.",
+    "backup_job_inconsistent": "The extraction jobs of the book are inconsistent.",
+}
+# Problems with the book itself are conflicts; invalid note data in an uploaded backup is
+# an unprocessable entity.
+_CONFLICT_BOOK_ERRORS = {
+    "backup_unrestorable_book",
+    "backup_layout_mismatch",
+    "backup_checkpoint_incompatible",
+}
 
 # Leave room under the proxy's request-body limit for multipart framing.
 MULTIPART_RESERVE_BYTES = 64 * 1024
@@ -47,6 +65,29 @@ def _backup_size_limit() -> int:
 
 def _error(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message})
+
+
+class BackupBookError(ValueError):
+    """A book whose data cannot be backed up or restored; carries a stable category code."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _book_error(error: BackupBookError, book: Book, *, restoring: bool) -> HTTPException:
+    # Only ids, titles, and category codes are reported or logged, never book text.
+    logger.warning("Backup refused: book_id=%s category=%s", book.id, error.code)
+    status = 422 if restoring and error.code not in _CONFLICT_BOOK_ERRORS else 409
+    return HTTPException(
+        status_code=status,
+        detail={
+            "code": error.code,
+            "message": _BOOK_ERROR_MESSAGES[error.code],
+            "book_id": book.id,
+            "book_title": book.title,
+        },
+    )
 
 
 def _lock_library(session: Session) -> None:
@@ -157,7 +198,10 @@ def export_backup(session: Session = Depends(get_session)) -> Response:
             data = _export_book(session, book)
             if _is_empty_parsing_failure(session, data, book):
                 continue
-            _validate_book(session, data, book)
+            try:
+                _validate_book(session, data, book)
+            except BackupBookError as error:
+                raise _book_error(error, book, restoring=False) from error
             books.append(data)
         series_names = sorted(
             {book.series_name for book in books if book.series_name is not None}
@@ -186,13 +230,9 @@ def export_backup(session: Session = Depends(get_session)) -> Response:
 
 def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
     if not data.chapters or any(not chapter.positions for chapter in data.chapters):
-        raise _error(
-            409,
-            "backup_unrestorable_book",
-            "A book has no parsed content and cannot be restored from an uploaded EPUB.",
-        )
+        raise BackupBookError("backup_unrestorable_book")
     if data.chapters != _chapters(session, book):
-        raise _error(409, "backup_layout_mismatch", "The EPUB chapter layout does not match.")
+        raise BackupBookError("backup_layout_mismatch")
     paragraphs = {
         paragraph.position: paragraph
         for paragraph in session.scalars(select(Paragraph).where(Paragraph.book_id == book.id))
@@ -203,18 +243,18 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
     }
     entities = {entity.id: entity for entity in data.entities}
     if len(entities) != len(data.entities):
-        raise ValueError("Duplicate entity ID")
+        raise BackupBookError("backup_notes_mismatch")
     if data.current_position is not None and data.current_position not in paragraphs:
-        raise ValueError("Invalid progress")
+        raise BackupBookError("backup_progress_invalid")
     for entity in data.entities:
         if entity.first_position not in paragraphs:
-            raise ValueError("Invalid entity position")
+            raise BackupBookError("backup_notes_mismatch")
         for alias in entity.aliases:
             if (
                 alias.first_position not in paragraphs
                 or alias.first_position < entity.first_position
             ):
-                raise ValueError("Invalid alias position")
+                raise BackupBookError("backup_notes_mismatch")
     for fact in data.facts:
         entity = entities.get(fact.entity_id)
         paragraph = paragraphs.get(fact.position)
@@ -230,7 +270,7 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
             or fact.position < entity.first_position
             or not evidence_in_position
         ):
-            raise ValueError("Invalid fact")
+            raise BackupBookError("backup_notes_mismatch")
     for relation in data.relationships:
         first = entities.get(relation.entity_a_id)
         second = entities.get(relation.entity_b_id)
@@ -240,7 +280,7 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
             or relation.position not in paragraphs
             or relation.position < max(first.first_position, second.first_position)
         ):
-            raise ValueError("Invalid relationship")
+            raise BackupBookError("backup_notes_mismatch")
     for job in data.jobs:
         _validate_job(job, chapters, paragraphs)
         if job.type == "extraction" and job.status == "error":
@@ -264,16 +304,11 @@ def _validate_resume_settings(
             for block_index, block in enumerate(_make_blocks(chapter_paragraphs, get_settings())):
                 expected[index, block_index] = (block[0].position, len(block))
     except ExtractionBookNotReadyError as error:
-        raise _error(
-            409, "backup_checkpoint_incompatible", "Extraction settings do not match checkpoints."
-        ) from error
+        raise BackupBookError("backup_checkpoint_incompatible") from error
     for checkpoint in job.extraction_checkpoints:
         key = (checkpoint.chapter_index, checkpoint.block_index)
         if expected.get(key) != (checkpoint.first_paragraph_position, checkpoint.paragraph_count):
-            raise _error(
-                409, "backup_checkpoint_incompatible",
-                "Extraction settings do not match checkpoints.",
-            )
+            raise BackupBookError("backup_checkpoint_incompatible")
 
 
 def _normalize(value: str) -> str:
@@ -313,7 +348,7 @@ def _validate_job(
 ) -> None:
     checkpoints = job.extraction_checkpoints
     if job.type != "extraction" and checkpoints:
-        raise ValueError("Unexpected checkpoints")
+        raise BackupBookError("backup_job_inconsistent")
     if job.type == "extraction":
         if job.min_chapter_index not in chapters or (
             job.max_chapter_index is not None
@@ -322,7 +357,7 @@ def _validate_job(
                 or job.max_chapter_index < job.min_chapter_index
             )
         ):
-            raise ValueError("Invalid extraction chapter range")
+            raise BackupBookError("backup_job_inconsistent")
         ordered_chapters = sorted(
             index for index in chapters
             if index >= job.min_chapter_index
@@ -343,7 +378,7 @@ def _validate_job(
             if chapter_offset < len(ordered_chapters):
                 next_position = chapters[ordered_chapters[chapter_offset]].start_position
         if chapter_offset == len(ordered_chapters):
-            raise ValueError("Extra checkpoint")
+            raise BackupBookError("backup_job_inconsistent")
         chapter = chapters[ordered_chapters[chapter_offset]]
         end = next_position + checkpoint.paragraph_count
         if (
@@ -352,11 +387,14 @@ def _validate_job(
             or checkpoint.first_paragraph_position != next_position
             or end - 1 > chapter.end_position
         ):
-            raise ValueError("Invalid checkpoint range")
+            raise BackupBookError("backup_job_inconsistent")
         block = [paragraphs.get(position) for position in range(next_position, end)]
         if any(paragraph is None or paragraph.chapter_id != chapter.id for paragraph in block):
-            raise ValueError("Invalid checkpoint paragraphs")
-        ChapterExtraction.model_validate_json(checkpoint.result_json)
+            raise BackupBookError("backup_job_inconsistent")
+        try:
+            ChapterExtraction.model_validate_json(checkpoint.result_json)
+        except ValidationError as error:
+            raise BackupBookError("backup_job_inconsistent") from error
         next_position = end
         next_block += 1
     last = checkpoints[-1] if checkpoints else None
@@ -366,10 +404,10 @@ def _validate_job(
         or job.input_tokens < sum(item.input_tokens for item in checkpoints)
         or job.output_tokens < sum(item.output_tokens for item in checkpoints)
     ):
-        raise ValueError("Invalid checkpoint progress")
+        raise BackupBookError("backup_job_inconsistent")
     if job.type == "extraction" and job.status == "completed":
         if not ordered_chapters or next_position <= chapters[ordered_chapters[-1]].end_position:
-            raise ValueError("Completed extraction has missing checkpoints")
+            raise BackupBookError("backup_job_inconsistent")
 
 
 def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
@@ -494,7 +532,10 @@ def import_backup(
             book = targets.get(item.source_hash)
             if book is None:
                 raise _error(409, "backup_book_missing", "A matching EPUB must be uploaded first.")
-            _validate_book(session, item, book)
+            try:
+                _validate_book(session, item, book)
+            except BackupBookError as error:
+                raise _book_error(error, book, restoring=True) from error
         _check_series_conflicts(session, backup, targets)
         for item in backup.books:
             _replace_book(session, item, targets[item.source_hash])

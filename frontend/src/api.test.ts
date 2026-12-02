@@ -56,6 +56,24 @@ describe("notes API client", () => {
     await expect(getBackup()).rejects.toMatchObject({ code: "backup_jobs_active" });
   });
 
+  it("keeps the book title of a backup error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({
+        detail: {
+          code: "backup_notes_mismatch",
+          message: "x",
+          book_id: "b1",
+          book_title: "Mein Buch",
+        },
+      }),
+      { status: 409 },
+    )));
+    await expect(getBackup()).rejects.toMatchObject({
+      code: "backup_notes_mismatch",
+      bookTitle: "Mein Buch",
+    });
+  });
+
   it("uploads a backup and validates the restore response", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{"restored":2}'));
     vi.stubGlobal("fetch", fetchMock);
