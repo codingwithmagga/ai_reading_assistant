@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     openai_rate_limit_attempts: int = Field(default=5, ge=1, le=10)
     openai_rate_limit_initial_wait_seconds: float = Field(default=5, ge=0, le=60)
     openai_rate_limit_max_wait_seconds: float = Field(default=60, ge=0, le=300)
+    openai_connection_attempts: int = Field(default=3, ge=1, le=5)
+    openai_connection_initial_wait_seconds: float = Field(default=5, ge=0, le=60)
     extraction_max_paragraphs_per_block: int = Field(default=10, ge=1, le=200)
     extraction_max_block_characters: int = Field(default=20_000, ge=500, le=100_000)
     extraction_context_entity_limit: int = Field(default=30, ge=1, le=500)
@@ -41,6 +43,13 @@ class Settings(BaseSettings):
                 self.openai_rate_limit_max_wait_seconds,
             )
             for retry in range(self.openai_rate_limit_attempts - 1)
+        ]
+
+    def connection_waits(self) -> list[float]:
+        """Waits between attempts after connection errors or timeouts: doubling."""
+        return [
+            self.openai_connection_initial_wait_seconds * 2**retry
+            for retry in range(self.openai_connection_attempts - 1)
         ]
 
     @field_validator("database_url")

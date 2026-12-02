@@ -3,7 +3,7 @@ from typing import cast
 
 import httpx
 import pytest
-from openai import RateLimitError
+from openai import APIConnectionError, APITimeoutError, RateLimitError
 
 from app.config import Settings
 from app.extraction_schemas import ChapterParagraph, EntityType, KnownEntity
@@ -399,3 +399,95 @@ def test_rate_limit_attempts_do_not_consume_validation_attempts() -> None:
     _extract(_rate_limited_extractor(responses, [], attempts=3))
 
     assert responses.calls == 3
+
+
+def _request() -> httpx.Request:
+    return httpx.Request("POST", "https://api.openai.com/v1/responses")
+
+
+class FlakyResponses:
+    """Raises the given errors one after another, then answers."""
+
+    def __init__(self, errors: list[Exception]) -> None:
+        self.errors = errors
+        self.calls = 0
+
+    def create(self, **kwargs: object) -> FakeResponse:
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return FakeResponse(VALID_OUTPUT, input_tokens=12, output_tokens=5)
+
+
+def _connection_extractor(
+    responses: FlakyResponses, sleeps: list[float], *, attempts: int = 3
+) -> OpenAIChapterExtractor:
+    settings = Settings(
+        _env_file=None,
+        openai_connection_attempts=attempts,
+        openai_connection_initial_wait_seconds=2,
+    )
+    return OpenAIChapterExtractor(
+        settings, client=cast(ResponsesAPI, responses), sleep=sleeps.append
+    )
+
+
+def test_connection_errors_and_timeouts_are_retried_with_doubling_waits() -> None:
+    responses = FlakyResponses(
+        [APIConnectionError(request=_request()), APITimeoutError(request=_request())]
+    )
+    sleeps: list[float] = []
+
+    result = _extract(_connection_extractor(responses, sleeps))
+
+    assert result.entities == []
+    assert responses.calls == 3
+    assert sleeps == [2, 4]
+
+
+@pytest.mark.parametrize("error_type", [APIConnectionError, APITimeoutError])
+def test_connection_error_keeps_its_class_after_the_configured_attempts(
+    error_type: type[APIConnectionError],
+) -> None:
+    responses = FlakyResponses([error_type(request=_request()) for _ in range(10)])
+    sleeps: list[float] = []
+
+    with pytest.raises(error_type):
+        _extract(_connection_extractor(responses, sleeps, attempts=2))
+
+    assert responses.calls == 2
+    assert sleeps == [2]
+
+
+def test_connection_and_rate_limit_retries_have_separate_budgets() -> None:
+    responses = FlakyResponses(
+        [
+            APIConnectionError(request=_request()),
+            _rate_limit_error(),
+            APIConnectionError(request=_request()),
+        ]
+    )
+    sleeps: list[float] = []
+    settings = Settings(
+        _env_file=None,
+        openai_connection_attempts=3,
+        openai_connection_initial_wait_seconds=2,
+        openai_rate_limit_attempts=2,
+        openai_rate_limit_initial_wait_seconds=7,
+    )
+    extractor = OpenAIChapterExtractor(
+        settings, client=cast(ResponsesAPI, responses), sleep=sleeps.append
+    )
+
+    _extract(extractor)
+
+    assert responses.calls == 4
+    assert sleeps == [2, 7, 4]
+
+
+def test_connection_retries_do_not_consume_validation_attempts() -> None:
+    responses = FlakyResponses([APIConnectionError(request=_request())])
+
+    _extract(_connection_extractor(responses, []))
+
+    assert responses.calls == 2
