@@ -82,12 +82,19 @@ export interface ReadingProgress {
 export type EntityType = "person" | "place" | "group" | "object" | "concept";
 export type FactKind = "description" | "relationship" | "event" | "motivation";
 
-export interface EntityAlias {
+/** Names the earlier volume an entry comes from; empty for the current book. */
+export interface VolumeLabel {
+  book_id?: string | null;
+  book_title?: string | null;
+  series_volume?: number | null;
+}
+
+export interface EntityAlias extends VolumeLabel {
   alias: string;
   first_position: number;
 }
 
-export interface EntityListItem {
+export interface EntityListItem extends VolumeLabel {
   id: string;
   type: EntityType;
   canonical_name: string;
@@ -95,14 +102,14 @@ export interface EntityListItem {
   aliases: EntityAlias[];
 }
 
-export interface LookupEntitySummary {
+export interface LookupEntitySummary extends VolumeLabel {
   id: string;
   type: EntityType;
   canonical_name: string;
   first_position: number;
 }
 
-export interface LookupFact {
+export interface LookupFact extends VolumeLabel {
   id: string;
   text: string;
   kind: FactKind;
@@ -113,7 +120,7 @@ export interface LookupFact {
   source_excerpt: string;
 }
 
-export interface LookupRelationship {
+export interface LookupRelationship extends VolumeLabel {
   id: string;
   entity_a: LookupEntitySummary;
   entity_b: LookupEntitySummary;

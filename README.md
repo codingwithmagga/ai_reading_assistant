@@ -205,8 +205,13 @@ series. In the library, the book card menu entry "Reihe zuordnen…" /
 "Assign to series…" creates a series or picks an existing one, sets the volume
 number, and can remove the book from its series again; the library lists the
 books of a series together in volume order. Renaming or deleting a series is
-API-only so far. Grouping is all that series do so far: notes of earlier volumes do not appear
-in later ones yet (issue #106).
+API-only so far. While reading volume N, the lookup and the person list also
+show what is known from volumes 1 to N-1, labelled with the volume; an earlier
+volume counts as completely read, later volumes stay hidden. Entries of
+different volumes that share an unambiguous name or alias appear as one entry.
+The source passage of an earlier volume cannot be opened from the current book.
+Chapter overview, events, recap, and export do not include earlier volumes yet,
+and extraction does not use them as context yet (issue #106).
 
 ### Backup and migration
 

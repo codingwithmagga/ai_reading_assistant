@@ -33,6 +33,10 @@ to help contributors navigate the code.
   series (`series` and `series_volumes` tables).
 - `app/book_queries.py` provides entity, lookup, recap, and position-bounded
   notes-export endpoints.
+- `app/series_scope.py` computes the visible scope of a book (itself up to the
+  reading position, earlier volumes of its series completely) and links
+  entities across volumes by unambiguous name or alias. Series-aware reads
+  query each scope book with the scope's position limit.
 - `app/backup.py` provides the explicitly unfiltered, private full-library
   backup and atomic restore, validating book hashes, layouts, and references;
   its schemas are in `app/backup_schemas.py`.

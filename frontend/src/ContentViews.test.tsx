@@ -279,6 +279,78 @@ describe("Content views", () => {
     expect(await screen.findByText(/^Beschreibung ·/)).toBeVisible();
   });
 
+  it("labels notes of earlier volumes and offers no source jump for them", async () => {
+    const earlier = { book_id: "book-0", book_title: "Band Eins", series_volume: 1 };
+    vi.spyOn(api, "lookupBookEntity").mockResolvedValue({
+      query: "Liora",
+      position: 4,
+      matches: [
+        {
+          entity: { ...liora, ...earlier },
+          aliases: [{ alias: "the traveler", first_position: 1, ...earlier }],
+          facts: [
+            {
+              ...fact("fact-old", "Liora grew up in the north.", 6, liora),
+              chapter_id: "chapter-old",
+              chapter_index: 0,
+              chapter_title: "Old chapter",
+              ...earlier,
+            },
+            {
+              ...fact("fact-new", "Liora keeps the key.", 3, liora),
+              chapter_id: "chapter-1",
+              chapter_index: 1,
+              chapter_title: "Chapter 1",
+            },
+          ],
+          relationships: [],
+        },
+      ],
+    });
+    await openView("Lesen");
+
+    fireEvent.click(screen.getByRole("button", { name: "Nachschlagen" }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Figur, Ort oder Begriff" }),
+      { target: { value: "Liora" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Suchen" }));
+
+    const oldFact = (await screen.findByText("Liora grew up in the north.")).closest("li")!;
+    expect(oldFact).toHaveTextContent("Band 1 (Band Eins) · Position 7");
+    expect(
+      within(oldFact).queryByRole("button", { name: "Zur Stelle im Buch" }),
+    ).not.toBeInTheDocument();
+    const newFact = screen.getByText("Liora keeps the key.").closest("li")!;
+    expect(newFact).toHaveTextContent("Position 4");
+    expect(newFact).not.toHaveTextContent("Band 1");
+    expect(
+      within(newFact).getByRole("button", { name: "Zur Stelle im Buch" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/the traveler \(Band 1 \(Band Eins\)\)/)).toBeVisible();
+  });
+
+  it("lists persons of earlier volumes first, labelled with their volume", async () => {
+    vi.mocked(api.getBookEntities).mockResolvedValue([
+      { ...mara, aliases: [] },
+      {
+        ...liora,
+        first_position: 9,
+        book_id: "book-0",
+        book_title: "Band Eins",
+        series_volume: 1,
+        aliases: [],
+      },
+    ]);
+    await openView("Personen");
+
+    const headings = (await screen.findAllByRole("heading", { level: 2 })).map(
+      (heading) => heading.textContent,
+    );
+    expect(headings[0]).toContain("Liora");
+    expect(headings[0]).toContain("Band 1 (Band Eins) · Position 10");
+  });
+
   it.each([
     { tab: "Kapitel", block: /^Chapter 0/ },
     { tab: "Ereignisse", block: /^Chapter 0/ },
