@@ -1,8 +1,7 @@
 # Issue 106: Book series
 
-Status: in progress. Steps 1 (series data and API), 2 (series in the library), and
-3 (cross-volume lookup and persons), and 4 (overview, events, recap, export), and 5 (extraction context) are
-implemented; step 6 is still planned.
+Status: implemented (steps 1 to 6). Open follow-ups are listed under "Known
+gaps" below and in the issues named there.
 
 ## Goal
 
@@ -167,7 +166,7 @@ tests on both sides.
    *Done when:* tests with a fake model show that earlier entities are offered
    only from volumes with a lower number, can be referenced and are stored in the
    current book, never expose later volumes, and respect the limits.
-6. **Documentation and wrap-up (S).** `PROJECT_SPEC.md`, `architecture.md`,
+6. **Documentation and wrap-up (S) — done.** `PROJECT_SPEC.md`, `architecture.md`,
    README, and the limitations of this plan, if not already done in the steps.
 
 Every step updates the documentation it affects. Real model calls are not
@@ -176,9 +175,23 @@ with a real series is done after step 5.
 
 ## Known gaps
 
-- `GET /books/{id}/events` (the separate events table) is not series-aware.
+- `GET /books/{id}/events` (the separate events table) is not series-aware and
+  not used by the UI.
 - Linking is transitive, so two entities of one book can end up in one entry
-  through a chain of unambiguous names in other volumes.
+  through a chain of unambiguous names in other volumes. Manual merge and split
+  are tracked in #107.
+- Different characters with the same name in different volumes are merged;
+  one character with different names and no shared alias is not.
+- The source passage of an earlier volume cannot be opened from a later one
+  (#108).
+- Changing a volume number after extraction does not rewrite stored notes. Names
+  that only came from a volume that is now later can remain in the notes of a
+  book (names, never facts). Extracting an earlier volume later does not change
+  a later volume; re-extracting it is the user's decision.
+- A series can be renamed and deleted through the API only, not in the UI.
+- Names shared by several entries of the context stay ambiguous, as in
+  extraction today; a block can fail validation because of that.
+- A manual check with a real series (two extracted volumes) was done after step 5.
 
 ## Risks
 
