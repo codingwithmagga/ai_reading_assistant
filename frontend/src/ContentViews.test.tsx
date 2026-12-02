@@ -402,6 +402,41 @@ describe("Content views", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("lists the facts of a person by volume first, then by position", async () => {
+    const earlier = { book_id: "book-0", book_title: "Band Eins", series_volume: 1 };
+    vi.mocked(api.getChapterOverview).mockResolvedValue({
+      position: 4,
+      chapters: [
+        {
+          id: "old-chapter",
+          index: 0,
+          title: "Old chapter",
+          start_position: 0,
+          end_position: 9,
+          ...earlier,
+          facts: [{ ...fact("fact-old", "Liora grew up.", 8, liora), ...earlier }],
+          relationships: [],
+        },
+        {
+          ...chapters[0],
+          facts: [fact("fact-new", "Liora finds a key.", 1, liora)],
+          relationships: [],
+        },
+      ],
+    });
+    await openView("Personen");
+
+    fireEvent.click(await section(/^Liora/));
+
+    const texts = screen
+      .getAllByRole("listitem")
+      .map((item) => item.textContent ?? "")
+      .filter((text) => /Liora (grew up|finds a key)/.test(text));
+    expect(texts).toHaveLength(2);
+    expect(texts[0]).toContain("Liora grew up.");
+    expect(texts[1]).toContain("Liora finds a key.");
+  });
+
   it("lists persons of earlier volumes first, labelled with their volume", async () => {
     vi.mocked(api.getBookEntities).mockResolvedValue([
       { ...mara, aliases: [] },

@@ -99,6 +99,9 @@ export function DiscoveredPersons({
           )
           .sort(
             (left, right) =>
+              // Earlier volumes first: positions only compare within one book.
+              (left.fact.series_volume ?? Infinity) -
+                (right.fact.series_volume ?? Infinity) ||
               left.fact.position - right.fact.position ||
               left.fact.id.localeCompare(right.fact.id),
           );
