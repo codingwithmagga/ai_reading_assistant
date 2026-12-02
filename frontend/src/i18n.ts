@@ -36,13 +36,16 @@ export const translations = {
     backupRestoreFailed: "Backup konnte nicht wiederhergestellt werden.",
     backupJobsActive: "Warte, bis alle laufenden Verarbeitungen abgeschlossen sind.",
     backupBookMissing: "Lade zuerst für alle Bücher im Backup dieselben EPUB-Dateien hoch.",
-    backupLayoutMismatch: "Die Absatzstruktur des hochgeladenen EPUBs stimmt nicht mit dem Backup überein.",
+    backupLayoutMismatch: "Die Absatzstruktur des hochgeladenen EPUBs von {book} stimmt nicht mit dem Backup überein. Lade die EPUB-Ausgabe hoch, aus der das Backup stammt.",
     backupInvalid: "Die Backup-Datei ist ungültig oder wird nicht unterstützt.",
     backupTooLarge: "Das Backup überschreitet die erlaubte Größe.",
     backupUnsupported: "Backups werden mit dieser Datenbank nicht unterstützt.",
-    backupCheckpointIncompatible: "Die Extraktionseinstellungen passen nicht zum gespeicherten Fortschritt.",
-    backupInconsistent: "Eines der Bücher im Backup hat Extraktionen oder Lesepositionen, aber keinen vollständig verarbeiteten Text. Lade das EPUB erneut hoch oder entferne das Buch über den Server.",
-    backupUnrestorable: "Ein Buch ohne lesbaren Inhalt kann nicht gesichert oder wiederhergestellt werden.",
+    backupCheckpointIncompatible: "Die Extraktionseinstellungen passen bei {book} nicht zum gespeicherten Fortschritt. Stelle die ursprünglichen Einstellungen wieder her oder extrahiere das Buch neu.",
+    backupInconsistent: "Gespeicherte Bibliotheksdaten lassen sich nicht sicher sichern oder wiederherstellen. Prüfe die Server-Logs.",
+    backupUnrestorable: "Das Buch {book} hat keinen vollständig verarbeiteten Text. Lade das EPUB erneut hoch oder lösche das Buch und versuche es dann noch einmal.",
+    backupNotesMismatch: "Die Notizen von {book} passen nicht zum Buchtext, zum Beispiel ein Beleg an anderer Stelle. Extrahiere das Buch über „Neu extrahieren“ neu und sichere dann erneut.",
+    backupProgressInvalid: "Die Leseposition von {book} liegt außerhalb des Buchtexts. Setze die Position im Reader neu und versuche es dann noch einmal.",
+    backupJobInconsistent: "Die Extraktionsjobs von {book} sind inkonsistent. Extrahiere das Buch über „Neu extrahieren“ neu und sichere dann erneut.",
     upload: "EPUB hochladen",
     chooseFile: "EPUB-Datei auswählen",
     noFile: "Keine Datei ausgewählt",
@@ -246,13 +249,16 @@ export const translations = {
     backupRestoreFailed: "Could not restore backup.",
     backupJobsActive: "Wait until all active processing jobs have finished.",
     backupBookMissing: "First upload the same EPUB files for all books in the backup.",
-    backupLayoutMismatch: "The uploaded EPUB's paragraph structure does not match the backup.",
+    backupLayoutMismatch: "The paragraph structure of the uploaded EPUB for {book} does not match the backup. Upload the EPUB edition the backup was made from.",
     backupInvalid: "The backup file is invalid or unsupported.",
     backupTooLarge: "The backup exceeds the allowed size.",
     backupUnsupported: "Backups are not supported with this database.",
-    backupCheckpointIncompatible: "The extraction settings do not match the saved progress.",
-    backupInconsistent: "One of the books in the backup has notes or reading progress but no fully parsed text. Re-upload the EPUB or remove the book via the server.",
-    backupUnrestorable: "A book without readable content cannot be backed up or restored.",
+    backupCheckpointIncompatible: "The extraction settings for {book} do not match the saved progress. Restore the original settings or extract the book again.",
+    backupInconsistent: "Stored library data cannot be backed up or restored safely. Check the server logs.",
+    backupUnrestorable: "The book {book} has no fully processed text. Upload the EPUB again or delete the book, then try again.",
+    backupNotesMismatch: "The notes of {book} do not match the book text, for example evidence at another position. Use \"Extract again\" for the book, then back up again.",
+    backupProgressInvalid: "The reading position of {book} lies outside the book text. Set the position again in the reader, then retry.",
+    backupJobInconsistent: "The extraction jobs of {book} are inconsistent. Use \"Extract again\" for the book, then back up again.",
     upload: "Upload EPUB",
     chooseFile: "Choose an EPUB file",
     noFile: "No file selected",
@@ -460,6 +466,10 @@ export function getExtractionErrorMessage(code: string | null, copy: Copy): stri
   }
 }
 
+function formatBook(template: string, error: ApiError): string {
+  return template.replace("{book}", `„${error.bookTitle ?? "?"}“`);
+}
+
 export function getErrorMessage(error: unknown, copy: Copy): string {
   if (error instanceof ApiError) {
     switch (error.code) {
@@ -476,7 +486,7 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
       case "backup_book_missing":
         return copy.backupBookMissing;
       case "backup_layout_mismatch":
-        return copy.backupLayoutMismatch;
+        return formatBook(copy.backupLayoutMismatch, error);
       case "invalid_backup":
         return copy.backupInvalid;
       case "backup_too_large":
@@ -484,11 +494,17 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
       case "backup_unsupported_database":
         return copy.backupUnsupported;
       case "backup_checkpoint_incompatible":
-        return copy.backupCheckpointIncompatible;
+        return formatBook(copy.backupCheckpointIncompatible, error);
       case "backup_inconsistent_data":
         return copy.backupInconsistent;
       case "backup_unrestorable_book":
-        return copy.backupUnrestorable;
+        return formatBook(copy.backupUnrestorable, error);
+      case "backup_notes_mismatch":
+        return formatBook(copy.backupNotesMismatch, error);
+      case "backup_progress_invalid":
+        return formatBook(copy.backupProgressInvalid, error);
+      case "backup_job_inconsistent":
+        return formatBook(copy.backupJobInconsistent, error);
       default:
         return error.code ? error.message || copy.apiError : copy.apiError;
     }

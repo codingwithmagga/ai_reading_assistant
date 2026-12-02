@@ -28,6 +28,7 @@ import type {
 export interface ApiErrorDetail {
   code?: string;
   message?: string;
+  bookTitle?: string;
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

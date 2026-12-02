@@ -298,7 +298,17 @@ block-setting compatibility checks.
 - Export validates persisted data for safe restoration. Export and restore reject
   resumable checkpoints incompatible with current extraction block settings;
   completed jobs remain portable across such setting changes. Inconsistent
-  stored data or incompatible checkpoints return HTTP 409.
+  stored data or incompatible checkpoints return HTTP 409 on export.
+- Backup errors caused by one book name it: the error detail has `code`,
+  `message`, `book_id`, and `book_title`, and never contains book text, model
+  output, or evidence excerpts. The stable categories are
+  `backup_unrestorable_book` (no fully processed text),
+  `backup_layout_mismatch`, `backup_checkpoint_incompatible`,
+  `backup_notes_mismatch` (notes do not match the text),
+  `backup_progress_invalid` (reading position outside the text), and
+  `backup_job_inconsistent`. The first three are HTTP 409 on export and
+  restore; the other three are 409 on export and 422 on restore. The UI shows a
+  message per category with the book title and a next step.
 - Error details for book/position/search errors contain `code` and `message`;
   parameter errors use FastAPI's validation format.
 - OpenAPI schemas and interactive API documentation are generated

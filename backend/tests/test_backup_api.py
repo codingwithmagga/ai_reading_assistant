@@ -404,7 +404,7 @@ def test_export_rejects_unrestorable_persisted_data(client: TestClient) -> None:
         session.commit()
     response = client.get("/backup")
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "backup_inconsistent_data"
+    assert response.json()["detail"]["code"] == "backup_notes_mismatch"
 
 
 def test_extraction_whitespace_evidence_and_completed_job_survive_settings_change(
@@ -651,7 +651,7 @@ def test_backup_rejects_an_excerpt_part_from_a_later_paragraph(client: TestClien
     response = client.get("/backup")
 
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "backup_inconsistent_data"
+    assert response.json()["detail"]["code"] == "backup_notes_mismatch"
 
 
 def test_backup_accepts_an_excerpt_part_that_is_not_in_the_book(client: TestClient) -> None:
@@ -677,4 +677,4 @@ def test_backup_rejects_an_excerpt_without_any_part_in_its_paragraph(
     response = client.get("/backup")
 
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "backup_inconsistent_data"
+    assert response.json()["detail"]["code"] == "backup_notes_mismatch"
