@@ -2,6 +2,7 @@ import { Button, Typography } from "@mui/material";
 import { Book } from "./api";
 import { Copy } from "./i18n";
 import { BookCard } from "./BookCard";
+import { groupBooksBySeries } from "./bookGroups";
 import { ErrorNotice } from "./ErrorNotice";
 import { StatusNotice } from "./StatusNotice";
 import { useLibraryBooks } from "./useLibraryBooks";
@@ -33,6 +34,8 @@ export function LibraryView({
     deleteMessage,
     dismissDeleteError,
   } = library;
+
+  const groups = groupBooksBySeries(books);
 
   return (
     <section aria-labelledby="library-heading" className="library">
@@ -82,20 +85,43 @@ export function LibraryView({
           {copy.emptyLibrary}
         </Typography>
       ) : books.length > 0 ? (
-        <ul className="book-list" aria-busy={booksLoading}>
-          {books.map((book) => (
-            <BookCard
-              key={book.id}
-              book={book}
-              copy={copy}
-              onOpen={() => onOpen(book)}
-              onDelete={() => void removeBook(book)}
-              openDisabled={book.status === "error" || backupBusy}
-              deleteDisabled={deletingBookId !== null || backupBusy || uploading}
-              deleting={deletingBookId === book.id}
-            />
-          ))}
-        </ul>
+        groups.map((group) => {
+          const hasSeries = groups.length > 1 || group.seriesId !== null;
+          const headingId = `book-group-${group.seriesId ?? "none"}`;
+          return (
+            <section
+              key={group.seriesId ?? "none"}
+              className="book-group"
+              aria-labelledby={hasSeries ? headingId : undefined}
+            >
+              {hasSeries && (
+                <Typography
+                  component="h3"
+                  variant="subtitle1"
+                  id={headingId}
+                  className="book-group-title"
+                >
+                  {group.seriesName ?? copy.noSeries}
+                </Typography>
+              )}
+              <ul className="book-list" aria-busy={booksLoading}>
+                {group.books.map((book) => (
+                  <BookCard
+                    key={book.id}
+                    book={book}
+                    copy={copy}
+                    onOpen={() => onOpen(book)}
+                    onDelete={() => void removeBook(book)}
+                    onSeriesChanged={() => void refreshBooks()}
+                    openDisabled={book.status === "error" || backupBusy}
+                    deleteDisabled={deletingBookId !== null || backupBusy || uploading}
+                    deleting={deletingBookId === book.id}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })
       ) : null}
     </section>
   );

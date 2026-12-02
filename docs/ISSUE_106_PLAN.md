@@ -1,6 +1,7 @@
 # Issue 106: Book series
 
-Status: planned. Nothing of this plan is implemented yet.
+Status: in progress. Steps 1 (series data and API) and 2 (series in the library) are
+implemented; steps 3 to 6 are still planned.
 
 ## Goal
 
@@ -147,7 +148,7 @@ tests on both sides.
    *Done when:* a test migrates the database, assigns and removes volumes, rejects
    duplicates, deletes a series without deleting books, and restores a backup
    with and without series data.
-2. **Series in the library (frontend, M).** Dialog, card label, grouped list.
+2. **Series in the library (frontend, M) — done.** Dialog, card label, grouped list.
    *Done when:* all existing library actions remain and a series can be
    created, assigned, changed, and left by a user.
 3. **Cross-volume lookup and persons (backend and frontend, L).** The visible

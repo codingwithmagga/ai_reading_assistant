@@ -1,6 +1,12 @@
 export type * from "./apiTypes";
 export { ApiError } from "./api/apiRequest";
 export { getBooks, deleteBook, uploadBook, getBackup, restoreBackup } from "./api/books";
+export {
+  getSeries,
+  createSeries,
+  setBookSeries,
+  removeBookFromSeries,
+} from "./api/series";
 export { getBookJobs, startExtractionJob, reExtractBook, getChapters } from "./api/extraction";
 export { getChapterContent, getReadingProgress, saveReadingProgress } from "./api/reader";
 export {

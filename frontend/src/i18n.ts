@@ -23,6 +23,22 @@ export const translations = {
     reExtractConfirm: "Alle Notizen dieses Buchs verwerfen und neu extrahieren? Lesetext und Leseposition bleiben erhalten. Die neue Extraktion verursacht erneut Kosten für KI-Aufrufe.",
     reExtractFailed: "Die Notizen konnten nicht neu extrahiert werden.",
     cancel: "Abbrechen",
+    series: "Reihe",
+    newSeries: "Neue Reihe…",
+    seriesName: "Name der neuen Reihe",
+    seriesVolume: "Band",
+    seriesDialogTitle: "Reihe",
+    assignSeries: "Reihe zuordnen…",
+    leaveSeries: "Aus Reihe entfernen",
+    save: "Speichern",
+    seriesBadge: "{name} · Band {volume}",
+    noSeries: "Ohne Reihe",
+    seriesLoadFailed: "Die Reihen konnten nicht geladen werden.",
+    seriesSaveFailed: "Die Reihe konnte nicht gespeichert werden.",
+    seriesLeaveFailed: "Das Buch konnte nicht aus der Reihe entfernt werden.",
+    seriesNameTaken: "Eine Reihe mit diesem Namen existiert bereits.",
+    seriesVolumeTaken: "Diese Bandnummer ist in der Reihe bereits vergeben.",
+    seriesNotFound: "Die Reihe existiert nicht mehr.",
     library: "Bibliothek",
     backupTitle: "Bibliothek sichern und wiederherstellen",
     backupHelp: "Das Backup enthält alle Notizen und kurze Textbelege, auch spätere Spoiler, aber keine EPUB-Dateien oder vollständigen Buchtexte. Bewahre es privat auf und importiere nur vertrauenswürdige Backups. Lade vor der Wiederherstellung alle ursprünglichen EPUB-Dateien erneut hoch.",
@@ -236,6 +252,22 @@ export const translations = {
     reExtractConfirm: "Discard all notes of this book and extract them again? The book text and reading position are kept. The new extraction incurs the cost of AI calls again.",
     reExtractFailed: "The notes could not be extracted again.",
     cancel: "Cancel",
+    series: "Series",
+    newSeries: "New series…",
+    seriesName: "Name of the new series",
+    seriesVolume: "Volume",
+    seriesDialogTitle: "Series",
+    assignSeries: "Assign to series…",
+    leaveSeries: "Remove from series",
+    save: "Save",
+    seriesBadge: "{name} · Volume {volume}",
+    noSeries: "Without series",
+    seriesLoadFailed: "The series could not be loaded.",
+    seriesSaveFailed: "The series could not be saved.",
+    seriesLeaveFailed: "The book could not be removed from the series.",
+    seriesNameTaken: "A series with this name already exists.",
+    seriesVolumeTaken: "This volume number is already taken in the series.",
+    seriesNotFound: "The series no longer exists.",
     library: "Library",
     backupTitle: "Back up and restore library",
     backupHelp: "The backup contains all notes and short source excerpts, including future spoilers, but no EPUB files or complete book text. Keep it private and only restore trusted backups. Upload all original EPUB files again before restoring.",
@@ -481,6 +513,12 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
         return copy.invalidEpub;
       case "book_not_found":
         return copy.serverBookNotFound;
+      case "series_name_taken":
+        return copy.seriesNameTaken;
+      case "series_volume_taken":
+        return copy.seriesVolumeTaken;
+      case "series_not_found":
+        return copy.seriesNotFound;
       case "backup_jobs_active":
         return copy.backupJobsActive;
       case "backup_book_missing":

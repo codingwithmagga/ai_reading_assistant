@@ -5,7 +5,9 @@ import { Book } from "./api";
 import { Copy, getStatusLabel } from "./i18n";
 import { ExtractionDialog } from "./ExtractionDialog";
 import { ExtractionStatus } from "./ExtractionStatus";
+import { SeriesDialog } from "./SeriesDialog";
 import { StatusNotice } from "./StatusNotice";
+import { useBookSeries } from "./useBookSeries";
 import { useExtraction } from "./useExtraction";
 
 export function BookCard({
@@ -13,6 +15,7 @@ export function BookCard({
   copy,
   onOpen,
   onDelete,
+  onSeriesChanged,
   openDisabled,
   deleteDisabled,
   deleting,
@@ -21,6 +24,7 @@ export function BookCard({
   copy: Copy;
   onOpen: () => void;
   onDelete: () => void;
+  onSeriesChanged: () => void;
   openDisabled: boolean;
   deleteDisabled: boolean;
   deleting: boolean;
@@ -28,6 +32,7 @@ export function BookCard({
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const extraction = useExtraction(book, copy);
+  const series = useBookSeries(book, copy, onSeriesChanged);
 
   return (
     <Card component="li" variant="outlined" className="book-card">
@@ -38,6 +43,11 @@ export function BookCard({
         <Typography variant="body2" color="text.secondary">
           {book.author && `${book.author} · `}
           {getStatusLabel(book.status, copy)}
+          {book.series_name !== null && book.series_volume !== null &&
+            " · " +
+              copy.seriesBadge
+                .replace("{name}", book.series_name)
+                .replace("{volume}", String(book.series_volume))}
         </Typography>
       </div>
       <div className="book-card-actions">
@@ -82,6 +92,14 @@ export function BookCard({
             </MenuItem>
           )}
           <MenuItem
+            onClick={() => {
+              setMenuAnchor(null);
+              series.openDialog();
+            }}
+          >
+            {copy.assignSeries}
+          </MenuItem>
+          <MenuItem
             disabled={deleteDisabled}
             sx={{ color: "error.main" }}
             onClick={() => {
@@ -96,6 +114,7 @@ export function BookCard({
       {deleting && <StatusNotice loading>{copy.deletingBook}</StatusNotice>}
       <ExtractionStatus copy={copy} extraction={extraction} />
       <ExtractionDialog book={book} copy={copy} extraction={extraction} />
+      <SeriesDialog book={book} copy={copy} series={series} />
     </Card>
   );
 }

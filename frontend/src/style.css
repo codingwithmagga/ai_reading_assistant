@@ -92,6 +92,15 @@ body {
   padding: var(--space-2);
 }
 
+.book-group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.book-group-title {
+  margin: var(--space-1) 0 0;
+}
+
 .book-card-copy {
   overflow-wrap: anywhere;
 }
@@ -131,7 +140,8 @@ body {
   flex: 1;
 }
 
-.extraction-form select {
+.extraction-form select,
+.extraction-form input {
   width: 100%;
   min-height: 2.5rem;
   padding: var(--space-1);
@@ -142,7 +152,8 @@ body {
   font: inherit;
 }
 
-.extraction-form select:focus-visible {
+.extraction-form select:focus-visible,
+.extraction-form input:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }

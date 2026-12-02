@@ -5,6 +5,15 @@ export interface Book {
   language: string | null;
   created_at: string;
   status: string;
+  series_id: string | null;
+  series_name: string | null;
+  series_volume: number | null;
+}
+
+export interface Series {
+  id: string;
+  name: string;
+  created_at: string;
 }
 
 export interface UploadedBook extends Book {

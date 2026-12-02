@@ -1,5 +1,6 @@
 import type {
   Book,
+  Series,
   UploadedBook,
   ExtractionJob,
   Chapter,
@@ -69,7 +70,14 @@ export function isArrayOf<T>(
 export function isBook(value: unknown): value is Book & Record<string, unknown> {
   return isRecord(value) && isString(value.id) && isString(value.title) &&
     isNullableString(value.author) && isNullableString(value.language) &&
-    isString(value.created_at) && isString(value.status);
+    isString(value.created_at) && isString(value.status) &&
+    isNullableString(value.series_id) && isNullableString(value.series_name) &&
+    (value.series_volume === null ||
+      (isNonNegativeInteger(value.series_volume) && value.series_volume >= 1));
+}
+export function isSeries(value: unknown): value is Series {
+  return isRecord(value) && isString(value.id) && isString(value.name) &&
+    isString(value.created_at);
 }
 export function isUploadedBook(value: unknown): value is UploadedBook {
   return isBook(value) && isString(value.source_hash) &&
