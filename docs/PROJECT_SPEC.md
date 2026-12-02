@@ -120,6 +120,12 @@ Monorepo structure:
 - `reading_progress`: id, book_id, position, updated_at
 - `jobs`: id, book_id, type, status, progress, error, created_at
   (background processing)
+- `series`: id, name (unique regardless of case), created_at
+- `series_volumes`: book_id (primary key, so a book belongs to at most one
+  series), series_id, volume (whole number from 1, unique within the series).
+  Deleting a series or a book removes the entry, never the other books. A
+  separate table, because SQLite cannot add this to `books` without rebuilding
+  it, which would cascade deletes into the notes.
 
 Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
 `relationships`; `(book_id, canonical_name)` on `entities`; full-text search
@@ -230,7 +236,15 @@ block-setting compatibility checks.
   multipart `retry_failed=true` retries only an empty failed-parsing record,
   retaining its book ID; successfully parsed books and extraction data are
   never replaced by this option.
-- `GET /books`, `GET /books/{id}`, `DELETE /books/{id}`
+- `GET /books`, `GET /books/{id}`, `DELETE /books/{id}`. Books report
+  `series_id`, `series_name`, and `series_volume` (all `null` without a series).
+- `GET /series`, `POST /series {name}`, `PATCH /series/{id} {name}`,
+  `DELETE /series/{id}` (its books stay). `PUT /books/{id}/series
+  {series_id, volume}` places or moves a book; `DELETE /books/{id}/series`
+  removes it from its series. Errors: `series_not_found`, `book_not_found`
+  (HTTP 404), `series_name_taken` and `series_volume_taken` (HTTP 409); a volume
+  below 1 is a validation error (HTTP 422). Grouping books does not yet change
+  any notes response; see `ISSUE_106_PLAN.md`.
 - `GET /books/{id}/jobs` (processing progress)
 - `POST /books/{id}/extraction-jobs` (start or resume AI extraction; optional
   `min_chapter_index` defaults to 0, and `max_chapter_index` bounds work
@@ -251,7 +265,8 @@ block-setting compatibility checks.
 - `GET /backup` downloads a version-1 JSON library backup; `POST /backup`
   restores a multipart `file` and returns `{"restored": <book count>}`. Backup
   is unfiltered and may contain spoilers. It includes notes, evidence excerpts,
-  reading progress, and extraction jobs/checkpoints, but not EPUB files or
+  reading progress, series and volumes, and extraction jobs/checkpoints, but
+  not EPUB files or
   stored paragraph text. Empty failed-parsing records are omitted; other
   unrestorable records cause an error. Keep it private and restore only
   trusted backups.
@@ -261,7 +276,11 @@ block-setting compatibility checks.
   in the backup are untouched. The client must confirm replacement before
   submitting. Invalid data/version is rejected with HTTP 422, missing or
   mismatched books and active jobs with HTTP 409, and oversized backups with
-  HTTP 413. No partial restore is performed.
+  HTTP 413. No partial restore is performed. Restore also replaces the series
+  assignment of the restored books (series are created by name or reused; a
+  backup made before series existed leaves the books without one). A volume
+  number that a book outside the backup already holds is refused with
+  `backup_series_conflict` (HTTP 409).
 - A parser update can change the chapter layout of a newly uploaded copy of an
   EPUB. Existing books are reused by source hash and are not automatically
   reparsed, so their saved positions and extraction checkpoints are not

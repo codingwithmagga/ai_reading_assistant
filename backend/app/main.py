@@ -13,6 +13,7 @@ from app.books import run_extraction_job_background
 from app.config import get_settings
 from app.database import SessionLocal
 from app.extraction_jobs import recover_interrupted_extraction_jobs
+from app.series import router as series_router
 
 
 @asynccontextmanager
@@ -55,6 +56,7 @@ app = FastAPI(
 app.include_router(backup_router)
 app.include_router(books_router)
 app.include_router(book_queries_router)
+app.include_router(series_router)
 
 
 @app.get("/health")

@@ -352,7 +352,7 @@ def test_library_with_only_failed_upload_has_empty_backup(client: TestClient) ->
     assert response.status_code == 422
     response = client.get("/backup")
     assert response.status_code == 200
-    assert response.json() == {"version": 1, "books": []}
+    assert response.json() == {"version": 1, "series": [], "books": []}
 
 
 def test_resume_settings_mismatch_is_rejected(client: TestClient, monkeypatch: pytest.MonkeyPatch):
@@ -460,3 +460,137 @@ def test_rejects_tampered_backup_without_replacement(
     assert len(client.get(
         f"/books/{book_id}/lookup", params={"q": "Marta", "position": 2}
     ).json()["matches"][0]["facts"]) == 2
+
+
+def series_book(client: TestClient, identifier: str, series_name: str, volume: int) -> str:
+    book_id = upload(client, build_test_epub(identifier))
+    series = client.get("/series").json()
+    series_id = next(
+        (item["id"] for item in series if item["name"] == series_name), None
+    ) or client.post("/series", json={"name": series_name}).json()["id"]
+    response = client.put(
+        f"/books/{book_id}/series", json={"series_id": series_id, "volume": volume}
+    )
+    assert response.status_code == 200, response.text
+    return book_id
+
+
+def clear_series(client: TestClient, book_ids: list[str]) -> None:
+    for book_id in book_ids:
+        assert client.delete(f"/books/{book_id}/series").status_code == 200
+    for series in client.get("/series").json():
+        assert client.delete(f"/series/{series['id']}").status_code == 204
+
+
+def test_backup_roundtrip_preserves_series_and_volumes(client: TestClient) -> None:
+    first = series_book(client, "series-a", "Die Reihe", 1)
+    second = series_book(client, "series-b", "Die Reihe", 3)
+    single = upload(client, build_test_epub("series-c"))
+    backup = client.get("/backup").json()
+
+    assert backup["version"] == 1
+    assert backup["series"] == [{"name": "Die Reihe"}]
+    by_hash = {
+        item["source_hash"]: (item["series_name"], item["series_volume"])
+        for item in backup["books"]
+    }
+    assert set(by_hash.values()) == {(None, None), ("Die Reihe", 1), ("Die Reihe", 3)}
+
+    clear_series(client, [first, second])
+    result = restore(client, backup)
+
+    assert result.status_code == 200, result.text
+    restored = {book["id"]: book for book in client.get("/books").json()}
+    assert (restored[first]["series_name"], restored[first]["series_volume"]) == ("Die Reihe", 1)
+    assert (restored[second]["series_name"], restored[second]["series_volume"]) == ("Die Reihe", 3)
+    assert restored[first]["series_id"] == restored[second]["series_id"]
+    assert restored[single]["series_id"] is None
+
+
+def test_restore_reuses_a_series_with_the_same_name(client: TestClient) -> None:
+    first = series_book(client, "series-a", "Die Reihe", 1)
+    backup = client.get("/backup").json()
+    client.delete(f"/books/{first}/series")
+
+    assert restore(client, backup).status_code == 200
+
+    assert [series["name"] for series in client.get("/series").json()] == ["Die Reihe"]
+    assert client.get(f"/books/{first}").json()["series_volume"] == 1
+
+
+def test_restore_can_exchange_volume_numbers(client: TestClient) -> None:
+    first = series_book(client, "series-a", "Die Reihe", 1)
+    second = series_book(client, "series-b", "Die Reihe", 2)
+    backup = client.get("/backup").json()
+    series_id = client.get(f"/books/{first}").json()["series_id"]
+    for book_id, volume in ((first, 2), (second, 1)):
+        client.delete(f"/books/{book_id}/series")
+    for book_id, volume in ((first, 2), (second, 1)):
+        client.put(f"/books/{book_id}/series", json={"series_id": series_id, "volume": volume})
+
+    assert restore(client, backup).status_code == 200
+
+    assert client.get(f"/books/{first}").json()["series_volume"] == 1
+    assert client.get(f"/books/{second}").json()["series_volume"] == 2
+
+
+def test_backup_without_series_data_still_restores(client: TestClient) -> None:
+    first = series_book(client, "series-a", "Die Reihe", 1)
+    backup = client.get("/backup").json()
+    del backup["series"]
+    for book in backup["books"]:
+        del book["series_name"]
+        del book["series_volume"]
+
+    result = restore(client, backup)
+
+    assert result.status_code == 200, result.text
+    # The backup predates series, so it restores the book without one.
+    assert client.get(f"/books/{first}").json()["series_id"] is None
+
+
+def test_restore_refuses_a_volume_held_by_a_book_outside_the_backup(
+    client: TestClient,
+) -> None:
+    first = series_book(client, "series-a", "Die Reihe", 1)
+    backup = client.get("/backup").json()
+    backup["books"] = [item for item in backup["books"] if item["series_volume"] == 1]
+    other = series_book(client, "series-b", "Die Reihe", 2)
+    client.delete(f"/books/{first}/series")
+    series_id = client.get("/series").json()[0]["id"]
+    client.put(f"/books/{other}/series", json={"series_id": series_id, "volume": 1})
+
+    result = restore(client, backup)
+
+    assert result.status_code == 409
+    assert result.json()["detail"]["code"] == "backup_series_conflict"
+    assert client.get(f"/books/{other}").json()["series_volume"] == 1
+    assert client.get(f"/books/{first}").json()["series_id"] is None
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["unknown_series", "volume_only", "name_only", "duplicate_volume", "duplicate_name"],
+)
+def test_invalid_series_data_in_a_backup_is_rejected(
+    client: TestClient, mutation: str
+) -> None:
+    series_book(client, "series-a", "Die Reihe", 1)
+    series_book(client, "series-b", "Die Reihe", 2)
+    backup = client.get("/backup").json()
+    first, second = backup["books"]
+    if mutation == "unknown_series":
+        first["series_name"] = "Andere Reihe"
+    elif mutation == "volume_only":
+        first["series_name"] = None
+    elif mutation == "name_only":
+        first["series_volume"] = None
+    elif mutation == "duplicate_volume":
+        second["series_volume"] = first["series_volume"]
+    else:
+        backup["series"].append({"name": "die reihe"})
+
+    result = restore(client, backup)
+
+    assert result.status_code == 422
+    assert result.json()["detail"]["code"] == "invalid_backup"

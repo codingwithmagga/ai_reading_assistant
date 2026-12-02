@@ -24,6 +24,45 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+class Series(Base):
+    __tablename__ = "series"
+    __table_args__ = (UniqueConstraint("name", name="uq_series_name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    volumes: Mapped[list["SeriesVolume"]] = relationship(
+        back_populates="series",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class SeriesVolume(Base):
+    """A book's place in a series. Kept apart from `books`, which SQLite cannot
+    rebuild without cascading deletes into the notes."""
+
+    __tablename__ = "series_volumes"
+    __table_args__ = (
+        CheckConstraint("volume >= 1", name="ck_series_volumes_volume_positive"),
+        UniqueConstraint("series_id", "volume", name="uq_series_volumes_series_volume"),
+    )
+
+    book_id: Mapped[str] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    series_id: Mapped[str] = mapped_column(
+        ForeignKey("series.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    volume: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    book: Mapped["Book"] = relationship(back_populates="series_membership")
+    series: Mapped[Series] = relationship(back_populates="volumes", lazy="joined")
+
+
 class Book(Base):
     __tablename__ = "books"
     __table_args__ = (
@@ -47,6 +86,12 @@ class Book(Base):
     source_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     current_position: Mapped[int | None] = mapped_column(Integer)
 
+    series_membership: Mapped[SeriesVolume | None] = relationship(
+        back_populates="book",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
     chapters: Mapped[list["Chapter"]] = relationship(
         back_populates="book",
         cascade="all, delete-orphan",
@@ -84,6 +129,19 @@ class Book(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+
+    @property
+    def series_id(self) -> str | None:
+        return self.series_membership.series_id if self.series_membership else None
+
+    @property
+    def series_name(self) -> str | None:
+        return self.series_membership.series.name if self.series_membership else None
+
+    @property
+    def series_volume(self) -> int | None:
+        return self.series_membership.volume if self.series_membership else None
 
 
 class Chapter(Base):

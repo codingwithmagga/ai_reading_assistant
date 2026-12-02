@@ -1,9 +1,17 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.extraction_schemas import EntityType, FactKind
+from app.schemas import SERIES_NAME_MAX_LENGTH
 
 Position = Annotated[int, Field(strict=True, ge=0, le=2**63 - 1)]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=500, pattern=r"\S")]
@@ -12,6 +20,12 @@ Identifier = Annotated[str, StringConstraints(min_length=1, max_length=36)]
 
 class BackupModel(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+
+class BackupSeries(BackupModel):
+    name: Annotated[
+        str, StringConstraints(min_length=1, max_length=SERIES_NAME_MAX_LENGTH, pattern=r"\S")
+    ]
 
 
 class BackupChapter(BackupModel):
@@ -87,6 +101,9 @@ class BackupBook(BackupModel):
     created_at: datetime
     status: Literal["parsed", "ready", "error"]
     current_position: Position | None
+    # Backups made before series existed lack both fields: no series.
+    series_name: str | None = None
+    series_volume: Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)] | None = None
     chapters: list[BackupChapter]
     entities: list[BackupEntity]
     facts: list[BackupFact]
@@ -96,7 +113,25 @@ class BackupBook(BackupModel):
 
 class LibraryBackup(BackupModel):
     version: Literal[1]
+    series: list[BackupSeries] = Field(default_factory=list)
     books: list[BackupBook]
+
+    @model_validator(mode="after")
+    def validate_series(self) -> "LibraryBackup":
+        names = [item.name.casefold() for item in self.series]
+        if len(set(names)) != len(names):
+            raise ValueError("Duplicate series name")
+        volumes: set[tuple[str, int]] = set()
+        for book in self.books:
+            if (book.series_name is None) != (book.series_volume is None):
+                raise ValueError("A series needs a name and a volume")
+            if book.series_name is None or book.series_volume is None:
+                continue
+            key = (book.series_name.casefold(), book.series_volume)
+            if key[0] not in names or key in volumes:
+                raise ValueError("Unknown series or duplicate volume")
+            volumes.add(key)
+        return self
 
     @field_validator("version", mode="before")
     @classmethod

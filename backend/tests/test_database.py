@@ -348,3 +348,87 @@ def test_constraints_enforce_unique_positions_and_foreign_keys(
         session.rollback()
 
     engine.dispose()
+
+
+def test_series_migration_keeps_books_and_their_notes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'series.db').as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    command.upgrade(config, "0010_events_table")
+
+    engine = create_database_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO books (id, title, created_at, status, source_hash) "
+                "VALUES ('book', 'Test', '2026-01-01', 'parsed', 'hash')"
+            ))
+            connection.execute(text(
+                "INSERT INTO entities (id, book_id, type, canonical_name, first_position) "
+                "VALUES ('entity', 'book', 'person', 'Marta', 0)"
+            ))
+
+        command.upgrade(config, "head")
+
+        with engine.begin() as connection:
+            assert connection.exec_driver_sql("SELECT id FROM books").scalar_one() == "book"
+            assert connection.exec_driver_sql("SELECT id FROM entities").scalar_one() == "entity"
+            assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+            assert {"series", "series_volumes"} <= set(inspect(connection).get_table_names())
+
+        command.downgrade(config, "0010_events_table")
+
+        with engine.begin() as connection:
+            assert not {"series", "series_volumes"} & set(inspect(connection).get_table_names())
+            assert connection.exec_driver_sql("SELECT id FROM entities").scalar_one() == "entity"
+    finally:
+        engine.dispose()
+
+
+def test_series_constraints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'constraints.db').as_posix()}"
+    migrate_database(database_url, monkeypatch)
+    engine = create_database_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            for book in ("a", "b"):
+                connection.execute(text(
+                    "INSERT INTO books (id, title, created_at, status, source_hash) "
+                    f"VALUES ('{book}', 'Test', '2026-01-01', 'parsed', 'hash-{book}')"
+                ))
+            for series in ("one", "two"):
+                connection.execute(text(
+                    "INSERT INTO series (id, name, created_at) "
+                    f"VALUES ('{series}', 'Reihe {series}', '2026-01-01')"
+                ))
+            connection.exec_driver_sql(
+                "INSERT INTO series_volumes (book_id, series_id, volume) VALUES ('a', 'one', 1)"
+            )
+
+        def insert(book: str, series: str, volume: int) -> None:
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    "INSERT INTO series_volumes (book_id, series_id, volume) "
+                    f"VALUES ('{book}', '{series}', {volume})"
+                )
+
+        with pytest.raises(IntegrityError):
+            insert("b", "one", 1)  # volume taken
+        with pytest.raises(IntegrityError):
+            insert("b", "one", 0)  # volumes count from one
+        with pytest.raises(IntegrityError):
+            insert("a", "two", 1)  # a book has one series
+        with pytest.raises(IntegrityError):
+            insert("b", "missing", 1)
+
+        with engine.begin() as connection:
+            connection.exec_driver_sql("DELETE FROM series WHERE id = 'one'")
+            assert connection.exec_driver_sql("SELECT * FROM series_volumes").all() == []
+            assert connection.exec_driver_sql("SELECT count(*) FROM books").scalar_one() == 2
+    finally:
+        engine.dispose()
