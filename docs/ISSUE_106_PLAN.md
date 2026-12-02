@@ -70,10 +70,12 @@ labelled with its volume.
 
 ## Data model
 
-- Table `series`: `id`, `name` (unique), `created_at`.
-- `books.series_id` (nullable, foreign key, `ON DELETE SET NULL`) and
-  `books.series_volume` (nullable integer, at least 1). Both are set or both
-  are empty, and `(series_id, series_volume)` is unique.
+- Table `series`: `id`, `name` (unique regardless of case), `created_at`.
+- Table `series_volumes`: `book_id` (primary key, so a book has at most one
+  series), `series_id`, `volume` (whole number from 1, unique within the
+  series). Deleting a series or a book removes the entry only. It is a separate
+  table because SQLite can only add columns with foreign keys to `books` by
+  rebuilding it, which cascades deletes into the notes of every book.
 - One Alembic migration; existing books stay without a series.
 - Backup: the library backup gets the series names and, per book, its series
   name and volume. The fields are optional, so backups made before this change
