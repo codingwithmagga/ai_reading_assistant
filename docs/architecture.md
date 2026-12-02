@@ -29,6 +29,8 @@ to help contributors navigate the code.
   routers.
 - `app/books.py` provides book, chapter, upload, job, and reading-progress
   endpoints.
+- `app/series.py` provides series management and the place of a book in a
+  series (`series` and `series_volumes` tables).
 - `app/book_queries.py` provides entity, lookup, recap, and position-bounded
   notes-export endpoints.
 - `app/backup.py` provides the explicitly unfiltered, private full-library

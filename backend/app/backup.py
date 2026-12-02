@@ -13,6 +13,7 @@ from app.backup_schemas import (
     BackupFact,
     BackupJob,
     BackupRelationship,
+    BackupSeries,
     LibraryBackup,
     RestoreResponse,
 )
@@ -30,6 +31,8 @@ from app.models import (
     Job,
     Paragraph,
     Relationship,
+    Series,
+    SeriesVolume,
 )
 
 router = APIRouter(prefix="/backup", tags=["backup"])
@@ -99,6 +102,8 @@ def _export_book(session: Session, book: Book) -> BackupBook:
         created_at=book.created_at,
         status=book.status,
         current_position=book.current_position,
+        series_name=book.series_name,
+        series_volume=book.series_volume,
         chapters=_chapters(session, book),
         entities=[BackupEntity.model_validate(entity) for entity in entities],
         facts=[
@@ -154,7 +159,14 @@ def export_backup(session: Session = Depends(get_session)) -> Response:
                 continue
             _validate_book(session, data, book)
             books.append(data)
-        backup = LibraryBackup(version=1, books=books)
+        series_names = sorted(
+            {book.series_name for book in books if book.series_name is not None}
+        )
+        backup = LibraryBackup(
+            version=1,
+            series=[BackupSeries(name=name) for name in series_names],
+            books=books,
+        )
     except ValueError as error:
         raise _error(
             409, "backup_inconsistent_data", "Stored library data cannot be restored safely."
@@ -390,6 +402,58 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
         session.add(job)
 
 
+def _check_series_conflicts(
+    session: Session, backup: LibraryBackup, targets: dict[str, Book]
+) -> None:
+    restored_ids = {targets[item.source_hash].id for item in backup.books}
+    existing = {series.name.casefold(): series for series in session.scalars(select(Series))}
+    for item in backup.books:
+        series = existing.get(item.series_name.casefold()) if item.series_name else None
+        if series is None:
+            continue
+        holder = session.scalar(
+            select(SeriesVolume.book_id).where(
+                SeriesVolume.series_id == series.id,
+                SeriesVolume.volume == item.series_volume,
+                SeriesVolume.book_id.not_in(restored_ids),
+            )
+        )
+        if holder is not None:
+            raise _error(
+                409,
+                "backup_series_conflict",
+                "A volume number in the backup is already used by another book.",
+            )
+
+
+def _restore_series(
+    session: Session, backup: LibraryBackup, targets: dict[str, Book]
+) -> None:
+    # Clearing first lets restored books exchange their volume numbers.
+    for item in backup.books:
+        membership = targets[item.source_hash].series_membership
+        if membership is not None:
+            session.delete(membership)
+            targets[item.source_hash].series_membership = None
+    session.flush()
+    declared = {series.name.casefold(): series.name for series in backup.series}
+    series_by_name = {
+        series.name.casefold(): series for series in session.scalars(select(Series))
+    }
+    for item in backup.books:
+        if item.series_name is None or item.series_volume is None:
+            continue
+        key = item.series_name.casefold()
+        series = series_by_name.get(key)
+        if series is None:
+            series = Series(name=declared[key])
+            session.add(series)
+            series_by_name[key] = series
+        targets[item.source_hash].series_membership = SeriesVolume(
+            series=series, volume=item.series_volume
+        )
+
+
 @router.post("", response_model=RestoreResponse)
 def import_backup(
     file: UploadFile = File(...), session: Session = Depends(get_session)
@@ -413,8 +477,10 @@ def import_backup(
             if book is None:
                 raise _error(409, "backup_book_missing", "A matching EPUB must be uploaded first.")
             _validate_book(session, item, book)
+        _check_series_conflicts(session, backup, targets)
         for item in backup.books:
             _replace_book(session, item, targets[item.source_hash])
+        _restore_series(session, backup, targets)
         session.commit()
     except (ValueError, IntegrityError) as error:
         session.rollback()

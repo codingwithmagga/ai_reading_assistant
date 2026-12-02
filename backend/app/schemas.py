@@ -1,8 +1,17 @@
 from datetime import UTC, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.extraction_schemas import EntityType, FactKind
+
+SERIES_NAME_MAX_LENGTH = 200
+SeriesName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=SERIES_NAME_MAX_LENGTH
+    ),
+]
 
 
 class BookResponse(BaseModel):
@@ -14,6 +23,32 @@ class BookResponse(BaseModel):
     language: str | None
     created_at: datetime
     status: str
+    series_id: str | None = None
+    series_name: str | None = None
+    series_volume: int | None = None
+
+
+class SeriesCreate(BaseModel):
+    name: SeriesName
+
+
+class SeriesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    created_at: datetime
+
+    @field_validator("created_at")
+    @classmethod
+    def _normalize_timestamp(cls, value: datetime) -> datetime:
+        # SQLite returns stored UTC timestamps without timezone information.
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+class SeriesVolumeUpdate(BaseModel):
+    series_id: str
+    volume: Annotated[int, Field(strict=True, ge=1)]
 
 
 class UploadResponse(BookResponse):

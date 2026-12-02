@@ -191,10 +191,19 @@ downloads in the header menu use the active notes position; changing that positi
 saved reader progress. Markdown output escapes book/model-provided text and
 download filenames are sanitized.
 
+### Book series
+
+Books can be grouped into a series with `PUT /api/books/BOOK_ID/series`
+(`{"series_id": "...", "volume": 2}`); series are managed with `/api/series`.
+A book has at most one series and a whole volume number, unique within the
+series. This only groups books so far: notes of earlier volumes do not appear
+in later ones yet (issue #106).
+
 ### Backup and migration
 
 The library can download a versioned JSON backup of notes, short source
-excerpts, reading progress, and extraction jobs and checkpoints for all books.
+excerpts, reading progress, series and volumes, and extraction jobs and
+checkpoints for all books.
 Unlike the notes export, it includes **all positions and spoilers**. Keep it
 private and restore only trusted backups: validation cannot prove imported
 notes are spoiler-free. The backup contains neither EPUBs nor complete book
