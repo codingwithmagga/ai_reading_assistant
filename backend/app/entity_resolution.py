@@ -1,5 +1,7 @@
 import re
 from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import func, select
@@ -20,6 +22,19 @@ from app.models import (
     Paragraph,
     Relationship,
 )
+from app.series_scope import ScopedEntity, link_entities, list_scoped_entities, visible_scopes
+
+
+@dataclass
+class _ContextEntry:
+    """One entry of the extraction context: an entity, linked across volumes."""
+
+    canonical_name: str
+    entity_type: str
+    aliases: list[str]
+    fact_count: int
+    mentioned: bool
+    sort_key: tuple[int, int, str, str]
 
 
 def known_entities_at_position(
@@ -31,102 +46,107 @@ def known_entities_at_position(
     entity_limit: int = 30,
     main_entity_limit: int = 8,
 ) -> list[KnownEntity]:
-    entities = list(
-        session.scalars(
-            select(Entity)
-            .where(Entity.book_id == book_id, Entity.first_position <= position)
-            .order_by(Entity.first_position, Entity.canonical_name, Entity.id)
-        )
-    )
-    if not entities:
+    """Entities the model may reference when extracting after `position`.
+
+    The book itself counts up to `position`; every earlier volume of its series counts
+    completely. Entities of different volumes that link by an unambiguous name or alias
+    form one entry, named after the current book's entity if it has one.
+    """
+    book = session.get(Book, book_id)
+    if book is None:
+        return []
+    scopes = visible_scopes(session, book, position)
+    items = list_scoped_entities(session, scopes)
+    if not items:
         return []
 
-    aliases_by_entity: dict[str, list[str]] = defaultdict(list)
-    aliases = session.scalars(
-        select(EntityAlias)
-        .join(Entity, Entity.id == EntityAlias.entity_id)
-        .where(
-            Entity.book_id == book_id,
-            Entity.first_position <= position,
-            EntityAlias.first_position <= position,
+    fact_counts: dict[str, int] = {}
+    for scope in scopes:
+        fact_counts.update(
+            session.execute(
+                select(Fact.entity_id, func.count(Fact.id))
+                .where(Fact.book_id == scope.book_id, Fact.position <= scope.max_position)
+                .group_by(Fact.entity_id)
+            ).all()
         )
-        .order_by(EntityAlias.first_position, EntityAlias.alias, EntityAlias.id)
-    )
-    for alias in aliases:
-        aliases_by_entity[alias.entity_id].append(alias.alias)
 
-    def aliases_for_entity(entity_id: str) -> list[str]:
-        return aliases_by_entity[entity_id]
     normalized_block = " ".join(block_text.split()).casefold()
+    scope_order = {scope.book_id: index for index, scope in enumerate(scopes)}
+    entries = [
+        _context_entry(group, fact_counts, normalized_block, scope_order, book_id)
+        for group in link_entities(items)
+    ]
+    entries.sort(key=lambda entry: entry.sort_key)
 
-    mentioned_ids = {
-        entity.id
-        for entity in entities
-        if _mentions(normalized_block, entity.canonical_name)
-        or any(_mentions(normalized_block, alias) for alias in aliases_for_entity(entity.id))
-    }
-
-    fact_counts = dict(
-        session.execute(
-            select(Fact.entity_id, func.count(Fact.id))
-            .where(
-                Fact.book_id == book_id,
-                Fact.position <= position,
-            )
-            .group_by(Fact.entity_id)
-        ).all()
-    )
-    main_ids = {
-        entity.id
-        for entity in sorted(
-            (entity for entity in entities if entity.type == "person"),
-            key=lambda entity: (
-                -fact_counts.get(entity.id, 0),
-                entity.first_position,
-                entity.canonical_name,
-                entity.id,
-            ),
-        )[:main_entity_limit]
-    }
-
-    selected_ids = mentioned_ids | main_ids
-    if len(selected_ids) < entity_limit:
-        for entity in entities:
-            if entity.id not in selected_ids:
-                selected_ids.add(entity.id)
-            if len(selected_ids) >= entity_limit:
+    mentioned = [entry for entry in entries if entry.mentioned]
+    main = sorted(
+        (entry for entry in entries if entry.entity_type == "person"),
+        key=lambda entry: (-entry.fact_count, entry.sort_key),
+    )[:main_entity_limit]
+    selected = {id(entry) for entry in mentioned} | {id(entry) for entry in main}
+    if len(selected) < entity_limit:
+        for entry in entries:
+            if len(selected) >= entity_limit:
                 break
+            selected.add(id(entry))
+        chosen = [entry for entry in entries if id(entry) in selected]
     else:
-        ranked_mentioned = [
-            entity for entity in entities if entity.id in mentioned_ids
-        ]
-        ranked_main = [
-            entity for entity in entities if entity.id in main_ids
-        ]
-        selected_entities = {entity.id: entity for entity in ranked_mentioned + ranked_main}
-        if len(selected_entities) > entity_limit:
-            selected_entities = {
-                entity.id: entity
-                for entity in (ranked_mentioned + ranked_main)[:entity_limit]
-            }
-        selected_ids = set(selected_entities)
+        chosen = list({id(entry): entry for entry in mentioned + main}.values())[:entity_limit]
+        chosen.sort(key=lambda entry: entry.sort_key)
 
-    selected_entities = [entity for entity in entities if entity.id in selected_ids]
-    selected_entities.sort(
-        key=lambda entity: (
-            entity.first_position,
-            entity.canonical_name,
-            entity.id,
-        )
-    )
     return [
         KnownEntity(
-            canonical_name=entity.canonical_name,
-            entity_type=EntityType(entity.type),
-            aliases=aliases_by_entity[entity.id],
+            canonical_name=entry.canonical_name,
+            entity_type=EntityType(entry.entity_type),
+            # The schema bounds the list; the first names are the earliest known ones.
+            aliases=entry.aliases[:_MAX_KNOWN_ALIASES],
         )
-        for entity in selected_entities
+        for entry in chosen
     ]
+
+
+_MAX_KNOWN_ALIASES = 100
+
+
+def _context_entry(
+    group: list[ScopedEntity],
+    fact_counts: dict[str, int],
+    normalized_block: str,
+    scope_order: dict[str, int],
+    current_book_id: str,
+) -> _ContextEntry:
+    primary = next(
+        (member for member in group if member.scope.book_id == current_book_id),
+        group[0],
+    )
+    canonical = primary.entity.canonical_name
+    seen = {normalize_entity_name(canonical)}
+    aliases: list[str] = []
+    for member in group:
+        names = [alias.alias for alias in member.aliases]
+        if member is not primary:
+            names.insert(0, member.entity.canonical_name)
+        for name in names:
+            key = normalize_entity_name(name)
+            if key not in seen:
+                seen.add(key)
+                aliases.append(name)
+    first = group[0]
+    return _ContextEntry(
+        canonical_name=canonical,
+        entity_type=primary.entity.type,
+        aliases=aliases,
+        fact_count=sum(fact_counts.get(member.entity.id, 0) for member in group),
+        mentioned=any(
+            _mentions(normalized_block, name) for name in [canonical, *aliases]
+        ),
+        sort_key=(
+            scope_order[first.scope.book_id],
+            first.entity.first_position,
+            first.entity.canonical_name,
+            first.entity.id,
+        ),
+    )
 
 
 def _mentions(block_text: str, name: str) -> bool:
@@ -144,7 +164,13 @@ def persist_block_extraction(
     chapter: Chapter,
     paragraphs: list[Paragraph],
     extraction: ChapterExtraction,
+    known_entities: Sequence[KnownEntity] = (),
 ) -> None:
+    """Store a validated extraction.
+
+    `known_entities` is the context the model was given. Entities of it that only exist
+    in earlier volumes of a series are created in this book at their first use here.
+    """
     if not paragraphs:
         raise ValueError("Eine Extraktion benötigt mindestens einen Absatz.")
     if chapter.book_id != book.id:
@@ -158,7 +184,7 @@ def persist_block_extraction(
     ):
         raise ValueError("Ein Absatz der Extraktion liegt außerhalb des aktuellen Kapitels.")
 
-    resolver = _EntityResolver(session, book.id)
+    resolver = _EntityResolver(session, book.id, known_entities)
     def reference_position(reference: str) -> int | None:
         for index, paragraph in enumerate(paragraphs):
             if reference == f"p{index}":
@@ -229,14 +255,8 @@ def persist_block_extraction(
                 )
             continue
 
-        normalized_name = normalize_entity_name(item.canonical_name)
         entity = Entity(
-            id=str(
-                uuid5(
-                    NAMESPACE_URL,
-                    f"ai-reading-assistant:{book.id}:entity:{item.entity_type.value}:{normalized_name}",
-                )
-            ),
+            id=_entity_id(book.id, item.entity_type, item.canonical_name),
             book_id=book.id,
             type=item.entity_type.value,
             canonical_name=item.canonical_name,
@@ -255,7 +275,7 @@ def persist_block_extraction(
             alias_position = first_evidence_position(item.entity_name)
         if alias_position is None:
             continue
-        entity = resolver.find(item.entity_name, alias_position)
+        entity = resolver.find_or_inherit(item.entity_name, alias_position)
         if entity is None:
             continue
         alias_owner = resolver.find(item.alias, alias_position)
@@ -304,7 +324,7 @@ def persist_block_extraction(
         )
         if fact_position is None:
             continue
-        entity = resolver.find(item.entity_name, fact_position)
+        entity = resolver.find_or_inherit(item.entity_name, fact_position)
         if entity is None:
             continue
         fact_key = (entity.id, fact_position, item.kind.value, item.text)
@@ -334,8 +354,8 @@ def persist_block_extraction(
         position = relationship_position(item.entity_a_name, item.entity_b_name)
         if position is None:
             continue
-        entity_a = resolver.find(item.entity_a_name, position)
-        entity_b = resolver.find(item.entity_b_name, position)
+        entity_a = resolver.find_or_inherit(item.entity_a_name, position)
+        entity_b = resolver.find_or_inherit(item.entity_b_name, position)
         if entity_a is None or entity_b is None:
             continue
         relationship_key = (
@@ -361,7 +381,15 @@ def persist_block_extraction(
 
 
 class _EntityResolver:
-    def __init__(self, session: Session, book_id: str) -> None:
+    def __init__(
+        self,
+        session: Session,
+        book_id: str,
+        known_entities: Sequence[KnownEntity] = (),
+    ) -> None:
+        self._session = session
+        self._book_id = book_id
+        self._known = _unambiguous_known_names(known_entities)
         self._canonical: dict[str, list[Entity]] = defaultdict(list)
         self._aliases: dict[str, list[tuple[EntityAlias, Entity]]] = defaultdict(list)
 
@@ -403,6 +431,38 @@ class _EntityResolver:
             raise ValueError(f"Die Entitätsreferenz {name!r} ist an dieser Stelle mehrdeutig.")
         return next(iter(candidates.values()), None)
 
+    def find_or_inherit(self, name: str, position: int) -> Entity | None:
+        """Find an entity, or create one the model was told about from an earlier volume.
+
+        It is created at `position`, its first use in this book, under the canonical
+        name it has in the earlier volume; linking at query time joins both.
+        """
+        entity = self.find(name, position)
+        if entity is not None:
+            return entity
+        known = self._known.get(normalize_entity_name(name))
+        if known is None:
+            return None
+
+        for candidate in self._canonical.get(normalize_entity_name(known.canonical_name), []):
+            if candidate.type == known.entity_type.value:
+                if position < candidate.first_position:
+                    candidate.first_position = position
+                    self._session.flush()
+                return candidate
+
+        entity = Entity(
+            id=_entity_id(self._book_id, known.entity_type, known.canonical_name),
+            book_id=self._book_id,
+            type=known.entity_type.value,
+            canonical_name=known.canonical_name,
+            first_position=position,
+        )
+        self._session.add(entity)
+        self._session.flush()
+        self.add_entity(entity)
+        return entity
+
     def find_alias(self, alias_text: str, position: int) -> EntityAlias | None:
         normalized = normalize_entity_name(alias_text)
         candidates = [
@@ -427,3 +487,28 @@ class _EntityResolver:
                 f"Die Entitätsreferenz {name!r} ist an dieser Stelle nicht im erlaubten Kontext."
             )
         return entity
+
+
+def _entity_id(book_id: str, entity_type: EntityType, canonical_name: str) -> str:
+    normalized_name = normalize_entity_name(canonical_name)
+    return str(
+        uuid5(
+            NAMESPACE_URL,
+            f"ai-reading-assistant:{book_id}:entity:{entity_type.value}:{normalized_name}",
+        )
+    )
+
+
+def _unambiguous_known_names(
+    known_entities: Sequence[KnownEntity],
+) -> dict[str, KnownEntity]:
+    """Names (canonical or alias) that point to exactly one known entity."""
+    owners: dict[str, list[KnownEntity]] = defaultdict(list)
+    for known in known_entities:
+        for name in (known.canonical_name, *known.aliases):
+            owners[normalize_entity_name(name)].append(known)
+    return {
+        name: candidates[0]
+        for name, candidates in owners.items()
+        if len({id(candidate) for candidate in candidates}) == 1
+    }

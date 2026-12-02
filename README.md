@@ -211,8 +211,11 @@ volume counts as completely read, later volumes stay hidden. Entries of
 different volumes that share an unambiguous name or alias appear as one entry.
 The source passage of an earlier volume cannot be opened from the current book.
 Chapter overview, events, recap, and the Markdown and JSON export include
-earlier volumes in the same way, labelled with the volume. Extraction does not
-use earlier volumes as context yet (issue #106).
+earlier volumes in the same way, labelled with the volume. When a book in a series is
+extracted, the entities of its earlier volumes are offered to the model as
+known names, so facts about them are stored in the current book and linked to
+the earlier entries; earlier volumes are never sent as text. A volume extracted
+after a later one does not change the later volume's notes (issue #106).
 
 ### Backup and migration
 

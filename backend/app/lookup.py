@@ -1,7 +1,7 @@
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from app.entity_resolution import normalize_entity_name
+from app.extraction_schemas import normalize_entity_name
 from app.models import Chapter, Entity, EntityAlias, Fact, Paragraph, Relationship
 
 

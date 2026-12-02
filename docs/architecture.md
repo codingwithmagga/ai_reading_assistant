@@ -33,6 +33,9 @@ to help contributors navigate the code.
   series (`series` and `series_volumes` tables).
 - `app/book_queries.py` provides entity, lookup, recap, and position-bounded
   notes-export endpoints.
+- `app/entity_resolution.py` selects the extraction context (for books in a
+  series including the entities of earlier volumes) and stores extraction
+  results.
 - `app/series_scope.py` computes the visible scope of a book (itself up to the
   reading position, earlier volumes of its series completely) and links
   entities across volumes by unambiguous name or alias. Series-aware reads
