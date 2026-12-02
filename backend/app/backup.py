@@ -219,9 +219,8 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
         entity = entities.get(fact.entity_id)
         paragraph = paragraphs.get(fact.position)
         chapter = chapters.get(fact.chapter_index)
-        evidence_in_position = (
-            paragraph is not None
-            and _normalize(fact.source_excerpt) in _normalize(paragraph.text)
+        evidence_in_position = paragraph is not None and _excerpt_in_paragraph(
+            fact.source_excerpt, paragraph.text
         )
         if (
             entity is None
@@ -279,6 +278,16 @@ def _validate_resume_settings(
 
 def _normalize(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip().casefold()
+
+
+def _excerpt_in_paragraph(excerpt: str, paragraph_text: str) -> bool:
+    """Extraction also stores excerpts like "a ... b" or "a ..." when every part
+    is in the paragraph of the fact."""
+    text = _normalize(paragraph_text)
+    if _normalize(excerpt) in text:
+        return True
+    parts = [_normalize(part) for part in excerpt.split("...") if part.strip()]
+    return "..." in excerpt and bool(parts) and all(part in text for part in parts)
 
 
 def _validate_job(
