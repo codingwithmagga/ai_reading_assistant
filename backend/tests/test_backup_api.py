@@ -652,3 +652,29 @@ def test_backup_rejects_an_excerpt_part_from_a_later_paragraph(client: TestClien
 
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "backup_inconsistent_data"
+
+
+def test_backup_accepts_an_excerpt_part_that_is_not_in_the_book(client: TestClient) -> None:
+    # Extraction keeps "a ... b" when one part matches the paragraph and the model
+    # altered the other, which then appears nowhere.
+    book_id = upload(client)
+    add_fact(
+        client, book_id, position=2, excerpt="Marta, die Wirtin ... und so weiter erfunden"
+    )
+
+    response = client.get("/backup")
+
+    assert response.status_code == 200, response.text
+    assert restore(client, response.json()).status_code == 200
+
+
+def test_backup_rejects_an_excerpt_without_any_part_in_its_paragraph(
+    client: TestClient,
+) -> None:
+    book_id = upload(client)
+    add_fact(client, book_id, position=2, excerpt="Nichts davon ... steht im Buch")
+
+    response = client.get("/backup")
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "backup_inconsistent_data"
