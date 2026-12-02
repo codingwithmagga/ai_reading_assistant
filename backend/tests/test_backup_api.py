@@ -323,7 +323,7 @@ def test_empty_parsing_error_is_excluded_and_existing_record_is_untouched(
 
 
 @pytest.mark.parametrize("data", ["entity", "progress", "job", "paragraph"])
-def test_unparsed_record_with_data_is_not_silently_excluded(client: TestClient, data: str) -> None:
+def test_unparsed_record_with_data_is_reported_as_skipped(client: TestClient, data: str) -> None:
     book_id = upload(client)
     response = client.post(
         "/books", files={"file": ("bad.epub", b"invalid epub", "application/epub+zip")}
@@ -342,8 +342,12 @@ def test_unparsed_record_with_data_is_not_silently_excluded(client: TestClient, 
             session.add(Paragraph(book_id=bad_id, chapter_id=chapter.id, position=0, text="x"))
         session.commit()
     response = client.get("/backup")
-    assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "backup_unrestorable_book"
+    assert response.status_code == 200
+    skipped = json.loads(response.headers["X-Backup-Skipped-Books"])
+    assert [(book["book_id"], book["code"]) for book in skipped["books"]] == [
+        (bad_id, "backup_unrestorable_book")
+    ]
+    assert len(response.json()["books"]) == 1
 
 
 def test_library_with_only_failed_upload_has_empty_backup(client: TestClient) -> None:

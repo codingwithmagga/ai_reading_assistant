@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 
@@ -188,12 +189,38 @@ def _is_empty_parsing_failure(session: Session, data: BackupBook, book: Book) ->
     )
 
 
+SKIPPED_BOOKS_HEADER = "X-Backup-Skipped-Books"
+# Keeps the header well below common proxy limits; the count is always complete.
+_MAX_REPORTED_SKIPPED_BOOKS = 20
+_MAX_REPORTED_TITLE_LENGTH = 100
+
+
+def _skipped_books_header(skipped: list[tuple[Book, BackupBookError]]) -> str:
+    # ASCII-escaped JSON, because HTTP header values are not Unicode.
+    return json.dumps(
+        {
+            "count": len(skipped),
+            "books": [
+                {
+                    "book_id": book.id,
+                    "book_title": book.title[:_MAX_REPORTED_TITLE_LENGTH],
+                    "code": error.code,
+                }
+                for book, error in skipped[:_MAX_REPORTED_SKIPPED_BOOKS]
+            ],
+        },
+        separators=(",", ":"),
+    )
+
+
 @router.get("", response_model=LibraryBackup)
 def export_backup(session: Session = Depends(get_session)) -> Response:
+    """Back up every book that can be restored; skipped books are named in a header."""
     _lock_library(session)
     _check_quiescent(session)
     try:
         books = []
+        skipped: list[tuple[Book, BackupBookError]] = []
         for book in session.scalars(select(Book).order_by(Book.id)):
             data = _export_book(session, book)
             if _is_empty_parsing_failure(session, data, book):
@@ -201,8 +228,13 @@ def export_backup(session: Session = Depends(get_session)) -> Response:
             try:
                 _validate_book(session, data, book)
             except BackupBookError as error:
-                raise _book_error(error, book, restoring=False) from error
+                logger.warning("Backup skips book: book_id=%s category=%s", book.id, error.code)
+                skipped.append((book, error))
+                continue
             books.append(data)
+        if skipped and not books:
+            first_book, first_error = skipped[0]
+            raise _book_error(first_error, first_book, restoring=False) from first_error
         series_names = sorted(
             {book.series_name for book in books if book.series_name is not None}
         )
@@ -218,14 +250,13 @@ def export_backup(session: Session = Depends(get_session)) -> Response:
     content = backup.model_dump_json()
     if len(content.encode("utf-8")) > _backup_size_limit():
         raise _error(413, "backup_too_large", "Backup exceeds the configured size limit.")
-    return Response(
-        content=content,
-        media_type="application/json",
-        headers={
-            "Content-Disposition": 'attachment; filename="reading-assistant-backup.json"',
-            "Cache-Control": "no-store",
-        },
-    )
+    headers = {
+        "Content-Disposition": 'attachment; filename="reading-assistant-backup.json"',
+        "Cache-Control": "no-store",
+    }
+    if skipped:
+        headers[SKIPPED_BOOKS_HEADER] = _skipped_books_header(skipped)
+    return Response(content=content, media_type="application/json", headers=headers)
 
 
 def _validate_book(session: Session, data: BackupBook, book: Book) -> None:

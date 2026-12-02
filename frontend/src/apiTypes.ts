@@ -74,6 +74,18 @@ export interface ChapterContent extends Chapter {
   paragraphs: Paragraph[];
 }
 
+/** Books a backup left out because their data could not be restored safely. */
+export interface SkippedBackupBooks {
+  /** All skipped books; `books` lists only the first ones. */
+  count: number;
+  books: { book_id: string; book_title: string; code: string }[];
+}
+
+export interface BackupDownload {
+  blob: Blob;
+  skippedBooks: SkippedBackupBooks | null;
+}
+
 export interface ReadingProgress {
   book_id: string;
   current_position: number | null;

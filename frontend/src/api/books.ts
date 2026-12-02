@@ -1,11 +1,12 @@
-import type { Book, UploadedBook } from "../apiTypes";
+import type { BackupDownload, Book, UploadedBook } from "../apiTypes";
 import {
   isArrayOf,
   isBook,
   isUploadedBook,
   isRecord,
+  isSkippedBackupBooks,
 } from "./apiValidation";
-import { requestJson, responseError } from "./apiRequest";
+import { ApiError, requestJson, responseError } from "./apiRequest";
 
 export function getBooks(): Promise<Book[]> {
   return requestJson("/books", (value): value is Book[] => isArrayOf(value, isBook));
@@ -27,14 +28,35 @@ export function uploadBook(file: File, retryFailed = false): Promise<UploadedBoo
   return requestJson("/books", isUploadedBook, { method: "POST", body });
 }
 
-export async function getBackup(): Promise<Blob> {
+const SKIPPED_BOOKS_HEADER = "X-Backup-Skipped-Books";
+
+function parseSkippedBooks(header: string | null): BackupDownload["skippedBooks"] {
+  if (header === null) {
+    return null;
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(header);
+  } catch {
+    throw new ApiError("The server returned an invalid response.");
+  }
+  if (!isSkippedBackupBooks(value)) {
+    throw new ApiError("The server returned an invalid response.");
+  }
+  return value;
+}
+
+export async function getBackup(): Promise<BackupDownload> {
   const response = await fetch("/api/backup");
   if (!response.ok) {
     let payload: unknown;
     try { payload = await response.json(); } catch { throw responseError(undefined, response.status); }
     throw responseError(payload, response.status);
   }
-  return response.blob();
+  return {
+    blob: await response.blob(),
+    skippedBooks: parseSkippedBooks(response.headers.get(SKIPPED_BOOKS_HEADER)),
+  };
 }
 
 export function restoreBackup(file: File): Promise<{ restored: number }> {
