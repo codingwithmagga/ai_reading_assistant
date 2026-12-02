@@ -27,6 +27,8 @@ appearing on page 10. The reader quickly looks them up and continues reading.
 - Allow manual position selection (chapter/paragraph or percentage) as an
   alternative to the reader.
 - Support a library containing multiple books.
+- Group books into a series with a reading order: while reading volume N, the
+  notes also show what is known from volumes 1 to N-1 (see section 4).
 - Provide a PWA usable in the browser and installable on a phone.
 
 ### Out of scope (deliberately deferred)
@@ -81,7 +83,14 @@ Monorepo structure:
 4. **Queries are hard-filtered in the database:** only facts with
    `position <= current_position` are returned. Summaries are generated at
    query time from these facts or are themselves versioned by position.
-5. As an additional safeguard, instruct the model to use only supplied text
+5. **Series:** the visible scope of a book in a series is the book itself up to
+   the reading position plus every earlier volume (lower volume number)
+   completely; the saved reading position of an earlier volume is not used and
+   later volumes are never read. The scope is computed in the backend before
+   any entity, alias, fact, relationship, or event is read, and applies to
+   lookup, entity list, chapter overview, recap, and export. Extraction of
+   volume N only receives names from earlier volumes, never their text.
+6. As an additional safeguard, instruct the model to use only supplied text
    and not rely on prior knowledge of the book (important for well-known
    novels whose endings may be in the model's training data).
 
@@ -343,7 +352,9 @@ block-setting compatibility checks.
 Views:
 
 1. **Library:** books and processing status, with upload and note extraction in
-   dialogs. A settings page holds language, theme, and backup.
+   dialogs. Books of a series are listed together in volume order under the
+   series name, others under "Ohne Reihe"; the card menu assigns a book to a
+   new or existing series with a volume number or removes it from its series. A settings page holds language, theme, and backup.
 2. **Reader:** render stored chapter paragraphs with safe plain-text fallback
    and approved inline formatting, navigate chapters (including previous and
    next below the text), track the current paragraph while the page scrolls,
@@ -359,6 +370,10 @@ Views:
    phones): one search field that suggests
    the names and aliases of characters, places, and other entries seen so far,
    and a detail view with facts, relationships, and chapter references.
+   Notes of earlier volumes are labelled with the volume ("Band 1 (Titel)",
+   also in position labels, which are positions within that volume) and offer
+   no jump to the passage, because the reader shows one book. The Markdown
+   export labels the volume as well.
    Selected reader text can be looked up directly with an action that appears for
    the selection, at the position of its paragraph; during a source visit never later than the notes position. The
    panel mirrors the current reading position by default and falls back to a
@@ -419,7 +434,11 @@ to `en`) to request another output language independently of the UI language.
 - Lookup, entity list, recap, alias search.
 - Acceptance (automated test): at every test position, no response contains a
   fact whose `position` is later than the query position; aliases are not
-  found before introduction.
+  found before introduction. For a three-volume series with an additional
+  later volume, the same check runs against lookup, entity list, chapter
+  overview, recap, and export at every position of the last read volume: no
+  fact, alias, relationship, or name of a later volume or later position
+  appears, linked entries appear once, and ambiguous names stay separate.
 
 ### Phase 4: Frontend foundation
 
