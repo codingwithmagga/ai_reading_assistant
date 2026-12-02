@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from app.backup import router as backup_router
 from app.book_queries import router as book_queries_router
 from app.books import router as books_router
-from app.books import run_extraction_job_background
+from app.books import run_extraction_queue_background
 from app.config import get_settings
 from app.database import SessionLocal
 from app.extraction_jobs import recover_interrupted_extraction_jobs
@@ -32,9 +32,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     with startup_session_factory() as session:
         interrupted_jobs = recover_interrupted_extraction_jobs(session)
-    for job in interrupted_jobs:
+    if interrupted_jobs:
         task = asyncio.create_task(
-            asyncio.to_thread(run_extraction_job_background, job.id)
+            asyncio.to_thread(
+                run_extraction_queue_background,
+                test_engine,
+            )
         )
         recovery_tasks.add(task)
         task.add_done_callback(recovery_tasks.discard)

@@ -81,6 +81,25 @@ def recover_interrupted_extraction_jobs(session: Session) -> list[Job]:
     )
 
 
+def next_pending_extraction_job_id(session: Session, *, exclude: set[str]) -> str | None:
+    """Return the oldest pending extraction job, or None while another job holds a live lease."""
+    live_job = session.scalar(
+        select(Job.id).where(
+            Job.type == "extraction",
+            Job.status == "running",
+            Job.lease_expires_at > datetime.now(UTC),
+        )
+    )
+    if live_job is not None:
+        return None
+    return session.scalar(
+        select(Job.id)
+        .where(Job.type == "extraction", Job.status == "pending", Job.id.not_in(exclude))
+        .order_by(Job.created_at, Job.id)
+        .limit(1)
+    )
+
+
 def create_extraction_job(
     session: Session,
     book_id: str,
@@ -586,7 +605,11 @@ def _as_utc(value: datetime | None) -> datetime | None:
 def _lease_seconds(settings: Settings) -> int:
     return max(
         120,
-        int(settings.openai_timeout_seconds * settings.openai_max_attempts + 60),
+        int(
+            settings.openai_timeout_seconds * settings.openai_max_attempts
+            + sum(settings.rate_limit_waits())
+            + 60
+        ),
     )
 
 
