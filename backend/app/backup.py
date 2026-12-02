@@ -219,8 +219,8 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
         entity = entities.get(fact.entity_id)
         paragraph = paragraphs.get(fact.position)
         chapter = chapters.get(fact.chapter_index)
-        evidence_in_position = paragraph is not None and _excerpt_in_paragraph(
-            fact.source_excerpt, paragraph.text
+        evidence_in_position = paragraph is not None and _excerpt_supported(
+            fact.source_excerpt, fact.position, paragraphs
         )
         if (
             entity is None
@@ -280,14 +280,32 @@ def _normalize(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip().casefold()
 
 
-def _excerpt_in_paragraph(excerpt: str, paragraph_text: str) -> bool:
-    """Extraction also stores excerpts like "a ... b" or "a ..." when every part
-    is in the paragraph of the fact."""
-    text = _normalize(paragraph_text)
+def _excerpt_supported(
+    excerpt: str, position: int, paragraphs: dict[int, Paragraph]
+) -> bool:
+    """Whether the fact's paragraph carries the excerpt, as extraction accepts it.
+
+    Extraction also stores "a ... b" or "a ..." when the parts that match the text
+    all lie in the fact's paragraph; a part the model altered can match nothing.
+    It must never be found only after the fact, which would show the fact before
+    its evidence.
+    """
+    text = _normalize(paragraphs[position].text)
     if _normalize(excerpt) in text:
         return True
+    if "..." not in excerpt:
+        return False
     parts = [_normalize(part) for part in excerpt.split("...") if part.strip()]
-    return "..." in excerpt and bool(parts) and all(part in text for part in parts)
+    if not any(part in text for part in parts):
+        return False
+    later = [
+        _normalize(paragraph.text)
+        for later_position, paragraph in paragraphs.items()
+        if later_position > position
+    ]
+    return not any(
+        part not in text and any(part in other for other in later) for part in parts
+    )
 
 
 def _validate_job(
