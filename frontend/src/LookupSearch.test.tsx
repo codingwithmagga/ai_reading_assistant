@@ -20,6 +20,9 @@ const book: api.Book = {
   language: "de",
   created_at: "2026-11-10T00:00:00Z",
   status: "parsed",
+  series_id: null,
+  series_name: null,
+  series_volume: null,
 };
 
 const chapter = {

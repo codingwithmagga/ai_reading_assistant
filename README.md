@@ -201,7 +201,11 @@ download filenames are sanitized.
 Books can be grouped into a series with `PUT /api/books/BOOK_ID/series`
 (`{"series_id": "...", "volume": 2}`); series are managed with `/api/series`.
 A book has at most one series and a whole volume number, unique within the
-series. This only groups books so far: notes of earlier volumes do not appear
+series. In the library, the book card menu entry "Reihe zuordnen…" /
+"Assign to series…" creates a series or picks an existing one, sets the volume
+number, and can remove the book from its series again; the library lists the
+books of a series together in volume order. Renaming or deleting a series is
+API-only so far. Grouping is all that series do so far: notes of earlier volumes do not appear
 in later ones yet (issue #106).
 
 ### Backup and migration

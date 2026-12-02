@@ -19,6 +19,9 @@ const book: api.Book = {
   language: "en",
   created_at: "2026-11-10T00:00:00Z",
   status: "parsed",
+  series_id: null,
+  series_name: null,
+  series_volume: null,
 };
 
 const extractionJob: api.ExtractionJob = {
@@ -883,6 +886,130 @@ describe("App", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Die Notizen konnten nicht neu extrahiert werden.",
     );
+  });
+
+  describe("series in the library", () => {
+    const saga = { id: "series-1", name: "Saga", created_at: "2026-11-10T00:00:00Z" };
+    const inSaga = (id: string, title: string, volume: number): api.Book => ({
+      ...book,
+      id,
+      title,
+      series_id: saga.id,
+      series_name: saga.name,
+      series_volume: volume,
+    });
+
+    async function openSeriesDialog() {
+      await openBookMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Reihe zuordnen…" }));
+      return screen.findByRole("dialog");
+    }
+
+    it("lists the books of a series together, in volume order", async () => {
+      vi.mocked(api.getBooks).mockResolvedValue([
+        { ...book, id: "c", title: "Loses Buch" },
+        inSaga("b", "Zweiter Band", 2),
+        inSaga("a", "Erster Band", 1),
+      ]);
+      render(<App />);
+
+      await screen.findByText("Erster Band");
+
+      expect(
+        screen.getAllByRole("heading", { level: 3 }).map((item) => item.textContent),
+      ).toEqual(["Saga", "Erster Band", "Zweiter Band", "Ohne Reihe", "Loses Buch"]);
+      expect(screen.getByText(/Saga · Band 1/)).toBeInTheDocument();
+    });
+
+    it("keeps a library without series ungrouped", async () => {
+      vi.mocked(api.getBooks).mockResolvedValue([book]);
+      render(<App />);
+
+      await screen.findByText(book.title);
+
+      expect(screen.queryByText("Ohne Reihe")).not.toBeInTheDocument();
+    });
+
+    it("creates a series and assigns the book to it", async () => {
+      vi.mocked(api.getBooks).mockResolvedValue([book]);
+      vi.spyOn(api, "getSeries").mockResolvedValue([]);
+      vi.spyOn(api, "createSeries").mockResolvedValue(saga);
+      vi.spyOn(api, "setBookSeries").mockResolvedValue(inSaga(book.id, book.title, 2));
+      render(<App />);
+
+      const dialog = await openSeriesDialog();
+      fireEvent.change(within(dialog).getByLabelText("Name der neuen Reihe"), {
+        target: { value: " Saga " },
+      });
+      fireEvent.change(within(dialog).getByLabelText("Band"), { target: { value: "2" } });
+      vi.mocked(api.getBooks).mockResolvedValue([inSaga(book.id, book.title, 2)]);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+
+      await waitFor(() => expect(api.setBookSeries).toHaveBeenCalledWith(book.id, saga.id, 2));
+      expect(api.createSeries).toHaveBeenCalledWith("Saga");
+      expect(await screen.findByText(/Saga · Band 2/)).toBeInTheDocument();
+      await expectNoDialog();
+    });
+
+    it("assigns the book to an existing series without creating one", async () => {
+      vi.mocked(api.getBooks).mockResolvedValue([book]);
+      vi.spyOn(api, "getSeries").mockResolvedValue([saga]);
+      vi.spyOn(api, "createSeries").mockResolvedValue(saga);
+      vi.spyOn(api, "setBookSeries").mockResolvedValue(inSaga(book.id, book.title, 3));
+      render(<App />);
+
+      const dialog = await openSeriesDialog();
+      await waitFor(() => expect(within(dialog).getByLabelText("Reihe")).toHaveValue(saga.id));
+      fireEvent.change(within(dialog).getByLabelText("Band"), { target: { value: "3" } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+
+      await waitFor(() => expect(api.setBookSeries).toHaveBeenCalledWith(book.id, saga.id, 3));
+      expect(api.createSeries).not.toHaveBeenCalled();
+    });
+
+    it("removes a book from its series", async () => {
+      vi.mocked(api.getBooks).mockResolvedValue([inSaga(book.id, book.title, 1)]);
+      vi.spyOn(api, "getSeries").mockResolvedValue([saga]);
+      vi.spyOn(api, "removeBookFromSeries").mockResolvedValue(book);
+      render(<App />);
+
+      const dialog = await openSeriesDialog();
+      expect(within(dialog).getByLabelText("Band")).toHaveValue(1);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Aus Reihe entfernen" }));
+
+      await waitFor(() => expect(api.removeBookFromSeries).toHaveBeenCalledWith(book.id));
+      await expectNoDialog();
+    });
+
+    it("keeps the dialog open and explains a taken volume number", async () => {
+      vi.mocked(api.getBooks).mockResolvedValue([book]);
+      vi.spyOn(api, "getSeries").mockResolvedValue([saga]);
+      vi.spyOn(api, "setBookSeries").mockRejectedValue(
+        new api.ApiError("taken", "series_volume_taken"),
+      );
+      render(<App />);
+
+      const dialog = await openSeriesDialog();
+      await waitFor(() => expect(within(dialog).getByLabelText("Reihe")).toHaveValue(saga.id));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "Diese Bandnummer ist in der Reihe bereits vergeben.",
+      );
+      expect(dialog).toBeInTheDocument();
+    });
+
+    it("only offers saving a new series with a name", async () => {
+      vi.mocked(api.getBooks).mockResolvedValue([book]);
+      vi.spyOn(api, "getSeries").mockResolvedValue([]);
+      render(<App />);
+
+      const dialog = await openSeriesDialog();
+
+      await waitFor(() =>
+        expect(within(dialog).getByRole("button", { name: "Speichern" })).toBeDisabled(),
+      );
+    });
   });
 
   it("uses a saved dark theme on startup", () => {

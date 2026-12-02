@@ -13,6 +13,10 @@ import {
   getReadingProgress,
   lookupBookEntity,
   restoreBackup,
+  createSeries,
+  getSeries,
+  removeBookFromSeries,
+  setBookSeries,
   getBackup,
   reExtractBook,
   startExtractionJob,
@@ -21,6 +25,69 @@ import {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("series API client", () => {
+  const series = { id: "s1", name: "Saga", created_at: "2026-11-10T00:00:00Z" };
+  const seriesBook = {
+    id: "b/1",
+    title: "Book",
+    author: null,
+    language: "en",
+    created_at: "2026-11-10T00:00:00Z",
+    status: "parsed",
+    series_id: "s1",
+    series_name: "Saga",
+    series_volume: 2,
+  };
+
+  it("lists and creates series and validates the responses", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([series])))
+      .mockResolvedValueOnce(new Response(JSON.stringify(series), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: 1 }])));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getSeries()).resolves.toEqual([series]);
+    await expect(createSeries("Saga")).resolves.toEqual(series);
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/series", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Saga" }),
+    });
+    await expect(getSeries()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("assigns and removes a volume and rejects invalid volume numbers", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(seriesBook)))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...seriesBook, series_id: null, series_name: null, series_volume: null })),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(setBookSeries("b/1", "s1", 2)).resolves.toEqual(seriesBook);
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/books/b%2F1/series", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ series_id: "s1", volume: 2 }),
+    });
+    await expect(removeBookFromSeries("b/1")).resolves.toMatchObject({ series_id: null });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/books/b%2F1/series", { method: "DELETE" });
+    expect(() => setBookSeries("b", "s1", 0)).toThrow(RangeError);
+    expect(() => setBookSeries("b", "s1", 1.5)).toThrow(RangeError);
+  });
+
+  it("rejects a book with an invalid volume number", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...seriesBook, series_volume: 0 }))),
+    );
+
+    await expect(setBookSeries("b", "s1", 1)).rejects.toBeInstanceOf(ApiError);
+  });
 });
 
 describe("notes API client", () => {
@@ -444,6 +511,9 @@ describe("notes API client", () => {
           language: "en",
           created_at: "2026-11-10T00:00:00Z",
           status: "parsed",
+          series_id: null,
+          series_name: null,
+          series_volume: null,
         },
       ]),
       JSON.stringify({
@@ -453,6 +523,9 @@ describe("notes API client", () => {
         language: "en",
         created_at: "2026-11-10T00:00:00Z",
         status: "parsed",
+        series_id: null,
+        series_name: null,
+        series_volume: null,
         source_hash: "hash",
         reused: false,
         error: null,
@@ -524,6 +597,9 @@ describe("notes API client", () => {
         language: "en",
         created_at: "2026-11-10T00:00:00Z",
         status: "parsed",
+        series_id: null,
+        series_name: null,
+        series_volume: null,
         source_hash: "hash",
         reused: false,
         error: null,
