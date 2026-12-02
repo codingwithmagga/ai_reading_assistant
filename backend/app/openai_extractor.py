@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from openai import OpenAI, RateLimitError
+from openai import APIConnectionError, OpenAI, RateLimitError
 from openai.types.responses import ResponseFormatTextJSONSchemaConfigParam, ResponseInputParam
 from pydantic import ValidationError
 
@@ -157,7 +157,7 @@ class OpenAIChapterExtractor:
                     }
                 )
 
-            response = self._create_with_rate_limit_retry(
+            response = self._create_with_retry(
                 model=self._settings.openai_model,
                 input=response_input,
                 text=text_format,
@@ -188,20 +188,34 @@ class OpenAIChapterExtractor:
             output_tokens=output_tokens,
         ) from last_error
 
-    def _create_with_rate_limit_retry(
+    def _create_with_retry(
         self,
         *,
         model: str,
         input: ResponseInputParam,
         text: ResponseFormatTextJSONSchemaConfigParam,
     ) -> ResponseWithText:
-        for wait_seconds in self._settings.rate_limit_waits():
+        """Retry rate limits and connection errors/timeouts, each with its own budget."""
+        rate_limit_waits = iter(self._settings.rate_limit_waits())
+        connection_waits = iter(self._settings.connection_waits())
+        while True:
             try:
                 return self._get_client().create(model=model, input=input, text=text, store=False)
             except RateLimitError:
+                wait_seconds = next(rate_limit_waits, None)
+                if wait_seconds is None:
+                    raise
                 logger.warning("OpenAI rate limit reached; retrying in %s seconds.", wait_seconds)
-                self._sleep(wait_seconds)
-        return self._get_client().create(model=model, input=input, text=text, store=False)
+            except APIConnectionError as error:
+                wait_seconds = next(connection_waits, None)
+                if wait_seconds is None:
+                    raise
+                logger.warning(
+                    "OpenAI request failed (%s); retrying in %s seconds.",
+                    type(error).__name__,
+                    wait_seconds,
+                )
+            self._sleep(wait_seconds)
 
     def _get_client(self) -> ResponsesAPI:
         if self._client is not None:

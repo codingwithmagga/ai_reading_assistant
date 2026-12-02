@@ -214,7 +214,11 @@ After a restart, startup requeues stale jobs and starts the same runner.
 A rate limit response (HTTP 429) is retried inside the extractor with waits that
 double from `OPENAI_RATE_LIMIT_INITIAL_WAIT_SECONDS` up to
 `OPENAI_RATE_LIMIT_MAX_WAIT_SECONDS`, for at most `OPENAI_RATE_LIMIT_ATTEMPTS`
-calls. These waits count toward the lease length. A job that still fails keeps
+calls. Connection errors and timeouts (`APIConnectionError`,
+`APITimeoutError`) are retried the same way with their own budget:
+`OPENAI_CONNECTION_ATTEMPTS` calls, waits doubling from
+`OPENAI_CONNECTION_INITIAL_WAIT_SECONDS`; the error keeps its class once the
+attempts are used up. These waits count toward the lease length. A job that still fails keeps
 its checkpoints and can be resumed.
 
 ## Extraction crash recovery

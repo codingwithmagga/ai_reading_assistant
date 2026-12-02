@@ -606,8 +606,11 @@ def _lease_seconds(settings: Settings) -> int:
     return max(
         120,
         int(
-            settings.openai_timeout_seconds * settings.openai_max_attempts
+            settings.openai_timeout_seconds
+            * settings.openai_max_attempts
+            * settings.openai_connection_attempts
             + sum(settings.rate_limit_waits())
+            + sum(settings.connection_waits()) * settings.openai_max_attempts
             + 60
         ),
     )
