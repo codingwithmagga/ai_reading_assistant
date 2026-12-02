@@ -275,7 +275,7 @@ describe("App", () => {
 
   it("downloads a backup without opening or rendering its contents", async () => {
     const blob = new Blob(["backup"], { type: "application/json" });
-    vi.spyOn(api, "getBackup").mockResolvedValue(blob);
+    vi.spyOn(api, "getBackup").mockResolvedValue({ blob, skippedBooks: null });
     const createUrl = vi.fn().mockReturnValue("blob:backup");
     const revokeUrl = vi.fn();
     vi.stubGlobal("URL", Object.assign(URL, {
@@ -291,6 +291,34 @@ describe("App", () => {
     expect(createUrl).toHaveBeenCalledWith(blob);
     expect(revokeUrl).toHaveBeenCalledWith("blob:backup");
     expect(screen.queryByText("backup")).not.toBeInTheDocument();
+  });
+
+  it("names the books a backup left out and why", async () => {
+    vi.spyOn(api, "getBackup").mockResolvedValue({
+      blob: new Blob(["backup"]),
+      skippedBooks: {
+        count: 3,
+        books: [
+          { book_id: "b1", book_title: "Mein Buch", code: "backup_notes_mismatch" },
+          { book_id: "b2", book_title: "Anderes Buch", code: "backup_progress_invalid" },
+        ],
+      },
+    });
+    vi.stubGlobal("URL", Object.assign(URL, {
+      createObjectURL: vi.fn().mockReturnValue("blob:backup"),
+      revokeObjectURL: vi.fn(),
+    }));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(<App />);
+    await screen.findByText(/Noch keine Bücher/);
+    openSettings();
+
+    fireEvent.click(screen.getByRole("button", { name: "Backup herunterladen" }));
+
+    expect(await screen.findByText(/3 Buch\/Bücher nicht, weil/)).toBeVisible();
+    expect(screen.getByText(/Die Notizen von „Mein Buch“ passen nicht zum Buchtext/)).toBeVisible();
+    expect(screen.getByText(/Die Leseposition von „Anderes Buch“/)).toBeVisible();
+    expect(screen.getByText("… und 1 weitere")).toBeVisible();
   });
 
   it("restores a selected backup only after confirmation and refreshes the library", async () => {

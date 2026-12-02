@@ -305,9 +305,17 @@ block-setting compatibility checks.
   is unfiltered and may contain spoilers. It includes notes, evidence excerpts,
   reading progress, series and volumes, and extraction jobs/checkpoints, but
   not EPUB files or
-  stored paragraph text. Empty failed-parsing records are omitted; other
-  unrestorable records cause an error. Keep it private and restore only
-  trusted backups.
+  stored paragraph text. Empty failed-parsing records are omitted. A book that
+  cannot be restored safely (`backup_unrestorable_book`,
+  `backup_layout_mismatch`, `backup_checkpoint_incompatible`,
+  `backup_notes_mismatch`, `backup_progress_invalid`, `backup_job_inconsistent`)
+  is skipped, logged by id and category only, and reported in the response
+  header `X-Backup-Skipped-Books` (ASCII JSON with `count` and up to 20
+  `{book_id, book_title, code}` entries); the file format is unchanged. If no
+  book can be backed up, or the library data is inconsistent beyond a single
+  book, the request fails (HTTP 409 with the error of the first book, or
+  `backup_inconsistent_data`). Keep it private and restore only trusted
+  backups.
 - Restore requires each backed-up EPUB to have been uploaded already, with
   the same SHA-256 and chapter/paragraph position layout. Restore atomically
   replaces the metadata, progress, notes, and jobs of matching books; books not

@@ -225,7 +225,12 @@ checkpoints for all books.
 Unlike the notes export, it includes **all positions and spoilers**. Keep it
 private and restore only trusted backups: validation cannot prove imported
 notes are spoiler-free. The backup contains neither EPUBs nor complete book
-text. Empty records from failed EPUB parsing are omitted.
+text. Empty records from failed EPUB parsing are omitted. A book whose stored
+data cannot be restored safely (for example notes whose evidence does not match
+the text) is left out instead of blocking the whole backup; the settings page
+names each skipped book and the reason after the download, and the file itself
+stays a normal backup. If no book can be backed up, the request fails with the
+error of the first book.
 
 On the new server, upload the exact same EPUB files, then select and confirm
 the backup on the settings page. Matching uses the EPUB SHA-256 and chapter and
@@ -237,7 +242,10 @@ settings. A restored failed extraction remains in the error state and can be
 resumed through the extraction API; the library has no resume control.
 
 The API uses `GET /api/backup` and multipart `POST /api/backup` with a `file`
-field. Backups currently require SQLite. The JSON size limit is
+field. A download that left books out carries the response header
+`X-Backup-Skipped-Books` (ASCII JSON `{"count": n, "books": [{"book_id",
+"book_title", "code"}]}`, at most 20 books listed, titles shortened to 100
+characters; `count` is complete). Backups currently require SQLite. The JSON size limit is
 `EPUB_MAX_UPLOAD_MB` minus 64 KiB for normal multipart framing. The existing
 position-filtered JSON and Markdown exports cannot be restored as backups.
 

@@ -111,8 +111,42 @@ describe("notes API client", () => {
   it("downloads a backup without interpreting its contents", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{"version":1}'));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await (await getBackup()).text()).toBe('{"version":1}');
+    const download = await getBackup();
+    expect(await download.blob.text()).toBe('{"version":1}');
+    expect(download.skippedBooks).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/backup");
+  });
+
+  it("reads the books a backup skipped from the response header", async () => {
+    const skipped = {
+      count: 3,
+      books: [{ book_id: "b1", book_title: "Schönes Buch", code: "backup_notes_mismatch" }],
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", {
+      headers: { "X-Backup-Skipped-Books": JSON.stringify(skipped) },
+    })));
+
+    await expect(getBackup()).resolves.toMatchObject({ skippedBooks: skipped });
+  });
+
+  it.each([
+    "not json",
+    JSON.stringify({ count: 0, books: [] }),
+    JSON.stringify({ count: 1, books: [{ book_id: 1 }] }),
+    // More listed books than the count.
+    JSON.stringify({
+      count: 1,
+      books: [
+        { book_id: "a", book_title: "b", code: "c" },
+        { book_id: "d", book_title: "e", code: "f" },
+      ],
+    }),
+  ])("rejects an invalid skipped-books header (%s)", async (header) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", {
+      headers: { "X-Backup-Skipped-Books": header },
+    })));
+
+    await expect(getBackup()).rejects.toThrow("invalid response");
   });
 
   it("preserves structured backup download errors", async () => {

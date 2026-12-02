@@ -1,4 +1,4 @@
-import { Button, Card, CardContent, Typography } from "@mui/material";
+import { Alert, Button, Card, CardContent, Typography } from "@mui/material";
 import { Copy } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
 import { StatusNotice } from "./StatusNotice";
@@ -17,6 +17,7 @@ export function BackupSection({
     backupBusy,
     backupError,
     backupMessage,
+    backupSkipped,
     backupFile,
     setBackupFile,
     downloadBackup,
@@ -67,6 +68,17 @@ export function BackupSection({
           </form>
           {backupError && (
             <ErrorNotice copy={copy} message={backupError} onDismiss={dismissBackupError} />
+          )}
+          {backupSkipped && (
+            <Alert severity="warning" variant="outlined" role="status" sx={{ mt: 2 }}>
+              {backupSkipped.summary}
+              <ul>
+                {backupSkipped.reasons.map((reason, index) => (
+                  // Two books can share title and reason.
+                  <li key={`${index}-${reason}`}>{reason}</li>
+                ))}
+              </ul>
+            </Alert>
           )}
           {backupMessage && (
             <StatusNotice sx={{ mt: 2 }}>{backupMessage}</StatusNotice>

@@ -1,25 +1,42 @@
 import { FormEvent, useState } from "react";
 import { getBackup, restoreBackup } from "./api";
-import { Copy, getErrorMessage } from "./i18n";
+import { Copy, getErrorMessage, getSkippedBookMessage } from "./i18n";
 
 export function useBackup(copy: Copy, onRestored: () => Promise<void>) {
   const [backupFile, setBackupFile] = useState<File | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [backupSkipped, setBackupSkipped] = useState<{
+    summary: string;
+    reasons: string[];
+  } | null>(null);
 
   async function downloadBackup() {
     setBackupBusy(true);
     setBackupError(null);
     setBackupMessage(null);
+    setBackupSkipped(null);
     try {
-      const blob = await getBackup();
+      const { blob, skippedBooks } = await getBackup();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
       link.download = "reading-assistant-backup.json";
       link.click();
       URL.revokeObjectURL(url);
+      if (skippedBooks) {
+        const hidden = skippedBooks.count - skippedBooks.books.length;
+        setBackupSkipped({
+          summary: copy.backupSkippedSummary.replace("{count}", String(skippedBooks.count)),
+          reasons: [
+            ...skippedBooks.books.map((book) => getSkippedBookMessage(book, copy)),
+            ...(hidden > 0
+              ? [copy.backupSkippedMore.replace("{count}", String(hidden))]
+              : []),
+          ],
+        });
+      }
     } catch (error) {
       setBackupError(`${copy.backupDownloadFailed} ${getErrorMessage(error, copy)}`);
     } finally {
@@ -53,6 +70,7 @@ export function useBackup(copy: Copy, onRestored: () => Promise<void>) {
     backupBusy,
     backupError,
     backupMessage,
+    backupSkipped,
     backupFile,
     setBackupFile,
     downloadBackup,

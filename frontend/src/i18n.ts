@@ -57,6 +57,8 @@ export const translations = {
     backupTooLarge: "Das Backup überschreitet die erlaubte Größe.",
     backupUnsupported: "Backups werden mit dieser Datenbank nicht unterstützt.",
     backupCheckpointIncompatible: "Die Extraktionseinstellungen passen bei {book} nicht zum gespeicherten Fortschritt. Stelle die ursprünglichen Einstellungen wieder her oder extrahiere das Buch neu.",
+    backupSkippedSummary: "Das Backup wurde erstellt, enthält aber {count} Buch/Bücher nicht, weil deren Daten sich nicht sicher wiederherstellen lassen:",
+    backupSkippedMore: "… und {count} weitere",
     backupInconsistent: "Gespeicherte Bibliotheksdaten lassen sich nicht sicher sichern oder wiederherstellen. Prüfe die Server-Logs.",
     backupUnrestorable: "Das Buch {book} hat keinen vollständig verarbeiteten Text. Lade das EPUB erneut hoch oder lösche das Buch und versuche es dann noch einmal.",
     backupNotesMismatch: "Die Notizen von {book} passen nicht zum Buchtext, zum Beispiel ein Beleg an anderer Stelle. Extrahiere das Buch über „Neu extrahieren“ neu und sichere dann erneut.",
@@ -287,6 +289,8 @@ export const translations = {
     backupTooLarge: "The backup exceeds the allowed size.",
     backupUnsupported: "Backups are not supported with this database.",
     backupCheckpointIncompatible: "The extraction settings for {book} do not match the saved progress. Restore the original settings or extract the book again.",
+    backupSkippedSummary: "The backup was created, but {count} book(s) are not part of it because their data cannot be restored safely:",
+    backupSkippedMore: "… and {count} more",
     backupInconsistent: "Stored library data cannot be backed up or restored safely. Check the server logs.",
     backupUnrestorable: "The book {book} has no fully processed text. Upload the EPUB again or delete the book, then try again.",
     backupNotesMismatch: "The notes of {book} do not match the book text, for example evidence at another position. Use \"Extract again\" for the book, then back up again.",
@@ -502,6 +506,14 @@ export function getExtractionErrorMessage(code: string | null, copy: Copy): stri
 
 function formatBook(template: string, error: ApiError): string {
   return template.replace("{book}", `„${error.bookTitle ?? "?"}“`);
+}
+
+/** Why a book was left out of a backup; the same reasons as for a refused backup. */
+export function getSkippedBookMessage(
+  book: { book_title: string; code: string },
+  copy: Copy,
+): string {
+  return getErrorMessage(new ApiError("", book.code, book.book_title), copy);
 }
 
 export function getErrorMessage(error: unknown, copy: Copy): string {

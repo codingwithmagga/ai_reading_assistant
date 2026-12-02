@@ -42,6 +42,8 @@ to help contributors navigate the code.
   query each scope book with the scope's position limit.
 - `app/backup.py` provides the explicitly unfiltered, private full-library
   backup and atomic restore, validating book hashes, layouts, and references;
+  a backup skips books that cannot be restored and names them in a response
+  header;
   its schemas are in `app/backup_schemas.py`.
 - `app/epub_parser.py` parses EPUB input into ordered chapters and paragraphs.
   It uses EPUB 3 navigation or EPUB 2 NCX targets for chapter titles and

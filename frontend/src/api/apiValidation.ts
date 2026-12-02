@@ -1,6 +1,7 @@
 import type {
   Book,
   Series,
+  SkippedBackupBooks,
   UploadedBook,
   ExtractionJob,
   Chapter,
@@ -228,4 +229,12 @@ export function isNotesExportResponse(value: unknown): value is NotesExportRespo
     isArrayOf(value.entities, isNotesExportEntity) &&
     isArrayOf(value.relationships, isLookupRelationship) &&
     isArrayOf(value.events, isRecapEvent);
+}
+
+export function isSkippedBackupBooks(value: unknown): value is SkippedBackupBooks {
+  return isRecord(value) && isNonNegativeInteger(value.count) && value.count >= 1 &&
+    isArrayOf(value.books, (item): item is SkippedBackupBooks["books"][number] =>
+      isRecord(item) && isString(item.book_id) && isString(item.book_title) &&
+      isString(item.code)) &&
+    value.books.length <= value.count;
 }
