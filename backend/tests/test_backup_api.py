@@ -16,6 +16,7 @@ from app.models import (
     Entity,
     EntityAlias,
     ExtractionCheckpoint,
+    Fact,
     Job,
     Paragraph,
     Relationship,
@@ -460,3 +461,60 @@ def test_rejects_tampered_backup_without_replacement(
     assert len(client.get(
         f"/books/{book_id}/lookup", params={"q": "Marta", "position": 2}
     ).json()["matches"][0]["facts"]) == 2
+
+
+def add_fact(client: TestClient, book_id: str, *, position: int, excerpt: str) -> None:
+    with Session(client.app.state.test_engine) as session:
+        paragraph = session.scalar(
+            select(Paragraph).where(Paragraph.book_id == book_id, Paragraph.position == position)
+        )
+        assert paragraph is not None
+        entity = Entity(
+            book_id=book_id, type="person", canonical_name="Marta", first_position=position
+        )
+        session.add(entity)
+        session.flush()
+        session.add(
+            Fact(
+                book_id=book_id,
+                entity_id=entity.id,
+                chapter_id=paragraph.chapter_id,
+                text="Marta ist die Wirtin.",
+                position=position,
+                source_excerpt=excerpt,
+                kind="description",
+            )
+        )
+        session.commit()
+
+
+@pytest.mark.parametrize(
+    "excerpt",
+    [
+        "Marta, die Wirtin ... spricht den Gast an",
+        "Marta, die Wirtin ...",
+        "... spricht den Gast an",
+    ],
+)
+def test_backup_accepts_an_excerpt_assembled_from_parts_of_its_paragraph(
+    client: TestClient, excerpt: str
+) -> None:
+    # Extraction keeps such excerpts when every part is in the paragraph of the fact.
+    book_id = upload(client)
+    add_fact(client, book_id, position=2, excerpt=excerpt)
+
+    response = client.get("/backup")
+
+    assert response.status_code == 200, response.text
+    assert restore(client, response.json()).status_code == 200
+
+
+def test_backup_rejects_an_excerpt_part_from_a_later_paragraph(client: TestClient) -> None:
+    # The fact would be shown before its evidence: a spoiler.
+    book_id = upload(client)
+    add_fact(client, book_id, position=1, excerpt="Marta betritt den Raum ... spricht den Gast an")
+
+    response = client.get("/backup")
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "backup_inconsistent_data"
