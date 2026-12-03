@@ -255,6 +255,9 @@ def persist_block_extraction(
                 )
             continue
 
+        if resolver.reveal_stored(item.canonical_name, item.entity_type, entity_position):
+            continue
+
         entity = Entity(
             id=_entity_id(book.id, item.entity_type, item.canonical_name),
             book_id=book.id,
@@ -444,12 +447,9 @@ class _EntityResolver:
         if known is None:
             return None
 
-        for candidate in self._canonical.get(normalize_entity_name(known.canonical_name), []):
-            if candidate.type == known.entity_type.value:
-                if position < candidate.first_position:
-                    candidate.first_position = position
-                    self._session.flush()
-                return candidate
+        stored = self._reveal(known.canonical_name, known.entity_type, position)
+        if stored is not None:
+            return stored
 
         entity = Entity(
             id=_entity_id(self._book_id, known.entity_type, known.canonical_name),
@@ -462,6 +462,23 @@ class _EntityResolver:
         self._session.flush()
         self.add_entity(entity)
         return entity
+
+    def reveal_stored(self, name: str, entity_type: EntityType, position: int) -> bool:
+        """Move an already stored entity of this name and type up to `position`.
+
+        Notes of an earlier run can outlive a restart from a lower chapter; such an entity
+        is hidden by `find` until its first position reaches this block.
+        """
+        return self._reveal(name, entity_type, position) is not None
+
+    def _reveal(self, name: str, entity_type: EntityType, position: int) -> Entity | None:
+        for candidate in self._canonical.get(normalize_entity_name(name), []):
+            if candidate.type == entity_type.value:
+                if position < candidate.first_position:
+                    candidate.first_position = position
+                    self._session.flush()
+                return candidate
+        return None
 
     def find_alias(self, alias_text: str, position: int) -> EntityAlias | None:
         normalized = normalize_entity_name(alias_text)
