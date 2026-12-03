@@ -40,6 +40,22 @@ class ExtractionBookNotReadyError(ValueError):
     pass
 
 
+class ExtractionJobPausedError(RuntimeError):
+    pass
+
+
+class ExtractionStopped(Exception):
+    """Raised between blocks when a pause or cancel was requested for the running job."""
+
+    def __init__(self, action: str) -> None:
+        super().__init__(action)
+        self.action = action
+
+
+# Error code of a job that was cancelled with its notes kept; the UI shows it as cancelled.
+CANCELLED_ERROR_CODE = "ExtractionCancelled"
+
+
 class ChapterExtractor(Protocol):
     def extract_with_usage(
         self,
@@ -67,6 +83,10 @@ def recover_interrupted_extraction_jobs(session: Session) -> list[Job]:
         job.worker_id = None
         job.error = None
         job.error_code = None
+        # A stop that was requested when the worker died is honored as a pause; a
+        # cancel request is not guessed at, the user can cancel again.
+        job.paused = job.stop_request is not None
+        job.stop_request = None
         book = session.get(Book, job.book_id)
         if book is not None:
             book.status = "parsed"
@@ -75,7 +95,7 @@ def recover_interrupted_extraction_jobs(session: Session) -> list[Job]:
     return list(
         session.scalars(
             select(Job)
-            .where(Job.type == "extraction", Job.status == "pending")
+            .where(Job.type == "extraction", Job.status == "pending", Job.paused.is_(False))
             .order_by(Job.created_at, Job.id)
         )
     )
@@ -94,7 +114,12 @@ def next_pending_extraction_job_id(session: Session, *, exclude: set[str]) -> st
         return None
     return session.scalar(
         select(Job.id)
-        .where(Job.type == "extraction", Job.status == "pending", Job.id.not_in(exclude))
+        .where(
+            Job.type == "extraction",
+            Job.status == "pending",
+            Job.paused.is_(False),
+            Job.id.not_in(exclude),
+        )
         .order_by(Job.created_at, Job.id)
         .limit(1)
     )
@@ -142,6 +167,10 @@ def create_extraction_job(
                 raise ExtractionJobAlreadyActiveError(
                     "Für dieses Buch ist bereits ein anderer Extraktionsjob vorgemerkt."
                 )
+            if active_job.paused:
+                active_job.paused = False
+                session.commit()
+                session.refresh(active_job)
             return active_job
         if active_job.status == "running":
             if active_job.min_chapter_index != min_chapter_index:
@@ -176,6 +205,23 @@ def create_extraction_job(
         .where(Job.book_id == book_id, Job.type == "extraction")
         .order_by(Job.created_at.desc(), Job.id.desc())
     )
+    if (
+        latest_job is not None
+        and latest_job.status == "error"
+        and latest_job.error_code == CANCELLED_ERROR_CODE
+        and latest_job.min_chapter_index == min_chapter_index
+        and _is_expanded_limit(latest_job.max_chapter_index, max_chapter_index)
+    ):
+        # A cancelled job whose notes were kept continues from its checkpoints.
+        latest_job.max_chapter_index = max_chapter_index
+        latest_job.status = "pending"
+        latest_job.error = None
+        latest_job.error_code = None
+        book.status = "parsed"
+        session.commit()
+        session.refresh(latest_job)
+        return latest_job
+
     if book.status == "error":
         failed_job = latest_job if latest_job is not None and latest_job.status == "error" else None
         if failed_job is None:
@@ -252,6 +298,8 @@ def process_extraction_job(
         raise ExtractionJobNotFoundError("Extraktionsjob nicht gefunden.")
     if job.status == "completed":
         return job
+    if job.paused:
+        raise ExtractionJobPausedError("Der Extraktionsjob ist pausiert.")
 
     now = datetime.now(UTC)
     lease_expires_at = _as_utc(job.lease_expires_at)
@@ -291,6 +339,7 @@ def process_extraction_job(
         .where(
             Job.id == job.id,
             Job.status.in_(("pending", "error", "running")),
+            Job.paused.is_(False),
             or_(
                 Job.status != "running",
                 Job.lease_expires_at.is_(None),
@@ -301,6 +350,7 @@ def process_extraction_job(
             status="running",
             error=None,
             error_code=None,
+            stop_request=None,
             lease_expires_at=lease_expires_at,
             worker_id=worker_id,
         )
@@ -334,7 +384,13 @@ def process_extraction_job(
                     Job.lease_expires_at > datetime.now(UTC),
                 ),
             )
-            .values(status="completed", progress=100, lease_expires_at=None, worker_id=None)
+            .values(
+                status="completed",
+                progress=100,
+                stop_request=None,
+                lease_expires_at=None,
+                worker_id=None,
+            )
             .execution_options(synchronize_session=False)
         )
         if completed_claim.rowcount != 1:
@@ -354,6 +410,12 @@ def process_extraction_job(
             else "parsed"
         )
         session.commit()
+    except ExtractionStopped as stop:
+        # Imported here because the control module builds on this one.
+        from app.extraction_control import finish_stopped_job
+
+        session.rollback()
+        return finish_stopped_job(session, job_id, worker_id, stop.action)
     except Exception as error:
         if isinstance(error, ExtractionJobBusyError):
             session.rollback()
@@ -459,6 +521,9 @@ def _process_chapters(
             checkpoint = checkpoint_map.get(checkpoint_key)
 
             if checkpoint is None:
+                stop_request = session.scalar(select(Job.stop_request).where(Job.id == job.id))
+                if stop_request is not None:
+                    raise ExtractionStopped(stop_request)
                 later_checkpoints = [
                     item for key, item in checkpoint_map.items() if key > checkpoint_key
                 ]

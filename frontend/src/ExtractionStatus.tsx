@@ -12,7 +12,21 @@ export function ExtractionStatus({
   copy: Copy;
   extraction: ReturnType<typeof useExtraction>;
 }) {
-  const { job, interrupted, loading, error, dismissError, dialogOpen } = extraction;
+  const { job, interrupted, loading, error, dismissError, dialogOpen, paused, cancelled, stopRequest } =
+    extraction;
+  const statusText = interrupted
+    ? copy.extractionInterrupted
+    : stopRequest === "pause"
+      ? copy.extractionPausing
+      : stopRequest !== null
+        ? copy.extractionCancelling
+        : paused
+          ? copy.extractionPaused
+          : cancelled
+            ? copy.extractionCancelled
+            : job
+              ? copy.extractionStatuses[job.status]
+              : "";
   // While the dialog is open, it shows the error itself.
   const cardError = dialogOpen ? null : error;
   if (!loading && !cardError && !job) {
@@ -30,9 +44,7 @@ export function ExtractionStatus({
       {job && (
         <div className="extraction-status" aria-live="polite">
           <Typography variant="body2" color="text.secondary">
-            {copy.extractionStatus}: {interrupted
-              ? copy.extractionInterrupted
-              : copy.extractionStatuses[job.status]}
+            {copy.extractionStatus}: {statusText}
           </Typography>
           {job.status !== "completed" && (
             <div className="extraction-progress">
@@ -47,7 +59,7 @@ export function ExtractionStatus({
               </Typography>
             </div>
           )}
-          {job.status === "error" && (
+          {job.status === "error" && !cancelled && (
             <ErrorNotice
               copy={copy}
               message={

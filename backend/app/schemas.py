@@ -107,6 +107,10 @@ class ExtractionJobStartRequest(BaseModel):
     max_chapter_index: int | None = Field(default=None, strict=True, ge=0)
 
 
+class ExtractionJobCancelRequest(BaseModel):
+    keep_notes: bool = Field(strict=True)
+
+
 class JobResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -124,6 +128,8 @@ class JobResponse(BaseModel):
     input_tokens: int
     output_tokens: int
     lease_expires_at: datetime | None
+    paused: bool
+    stop_request: str | None
     created_at: datetime
 
     @field_validator("lease_expires_at", "created_at")

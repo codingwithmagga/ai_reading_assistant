@@ -5,10 +5,16 @@ import {
   ExtractionJob,
   getBookJobs,
   getChapters,
+  cancelExtractionJob,
+  pauseExtractionJob,
   reExtractBook,
+  resumeExtractionJob,
   startExtractionJob,
 } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
+
+/** Error code of a job that was cancelled with its notes kept. */
+const CANCELLED_ERROR_CODE = "ExtractionCancelled";
 
 const EXTRACTABLE_STATUSES = ["parsed", "extracting", "error", "ready"];
 
@@ -28,9 +34,17 @@ export function useExtraction(book: Book, copy: Copy) {
     job?.status === "running" &&
     job.lease_expires_at !== null &&
     Date.parse(job.lease_expires_at) <= Date.now();
+  const paused = job?.status === "pending" && job.paused;
+  const cancelled =
+    job?.status === "error" && job.error_code === CANCELLED_ERROR_CODE;
+  const stopRequest = job?.status === "running" ? job.stop_request : null;
+  const pauseRequested = stopRequest === "pause";
+  const cancelRequested = stopRequest !== null && !pauseRequested;
+  // Polling continues while a stop request waits for the end of the current block.
   const isActive =
-    job?.status === "pending" ||
+    (job?.status === "pending" && !job.paused) ||
     (job?.status === "running" && !interrupted);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!supported) {
@@ -149,6 +163,40 @@ export function useExtraction(book: Book, copy: Copy) {
     }
   }
 
+  async function runJobAction(action: () => Promise<void>) {
+    if (startingRef.current) {
+      return;
+    }
+    startingRef.current = true;
+    setStarting(true);
+    setError(null);
+    try {
+      await action();
+    } catch (requestError) {
+      setError(`${copy.extractionControlFailed} ${getErrorMessage(requestError, copy)}`);
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  }
+
+  const pause = () =>
+    job && runJobAction(async () => setJob(await pauseExtractionJob(book.id, job.id)));
+  const resume = () =>
+    job && runJobAction(async () => setJob(await resumeExtractionJob(book.id, job.id)));
+
+  async function cancel(keepNotes: boolean) {
+    setCancelDialogOpen(false);
+    if (!job) {
+      return;
+    }
+    await runJobAction(async () => {
+      await cancelExtractionJob(book.id, job.id, keepNotes);
+      const jobs = await getBookJobs(book.id);
+      setJob(jobs.find((item) => item.type === "extraction") ?? null);
+    });
+  }
+
   function changeChapterStart(start: string) {
     setChapterStart(start);
     if (chapterLimit !== "all" && Number(chapterLimit) < Number(start)) {
@@ -159,8 +207,11 @@ export function useExtraction(book: Book, copy: Copy) {
   const canStart =
     !loading &&
     !isActive &&
+    !paused &&
     Boolean(chapters?.length) &&
+    // The card's book status can lag behind a job that was stopped and removed.
     (book.status === "parsed" ||
+      (book.status === "extracting" && job === null) ||
       interrupted ||
       job?.status === "error" ||
       job?.status === "completed");
@@ -170,7 +221,9 @@ export function useExtraction(book: Book, copy: Copy) {
     ? copy.extractionCheck
     : interrupted
       ? copy.resumeInterruptedExtraction
-      : job?.status === "error"
+      : cancelled
+        ? copy.continueExtraction
+        : job?.status === "error"
       ? copy.retryExtraction
       : job?.status === "completed"
         ? copy.continueExtraction
@@ -194,6 +247,18 @@ export function useExtraction(book: Book, copy: Copy) {
     submitExtraction,
     reExtract,
     canReExtract,
+    paused,
+    cancelled,
+    stopRequest,
+    canPause: !loading && !starting && isActive && stopRequest === null && !interrupted,
+    canResume: !loading && !starting && (paused || pauseRequested),
+    canCancel: !loading && !starting && (isActive || paused) && !cancelRequested,
+    pause,
+    resume,
+    cancel,
+    cancelDialogOpen,
+    openCancelDialog: () => setCancelDialogOpen(true),
+    closeCancelDialog: () => setCancelDialogOpen(false),
     dialogOpen,
     openDialog: () => setDialogOpen(true),
     closeDialog: () => setDialogOpen(false),

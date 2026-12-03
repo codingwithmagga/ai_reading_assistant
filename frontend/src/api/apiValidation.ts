@@ -99,6 +99,9 @@ export function isExtractionJob(value: unknown): value is ExtractionJob {
     isNonNegativeInteger(value.input_tokens) &&
     isNonNegativeInteger(value.output_tokens) &&
     (value.lease_expires_at === null || isString(value.lease_expires_at)) &&
+    typeof value.paused === "boolean" &&
+    (value.stop_request === null || value.stop_request === "pause" ||
+      value.stop_request === "cancel_keep" || value.stop_request === "cancel_discard") &&
     isString(value.created_at);
 }
 export function isChapter(value: unknown): value is Chapter & Record<string, unknown> {

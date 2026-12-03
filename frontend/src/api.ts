@@ -7,7 +7,15 @@ export {
   setBookSeries,
   removeBookFromSeries,
 } from "./api/series";
-export { getBookJobs, startExtractionJob, reExtractBook, getChapters } from "./api/extraction";
+export {
+  getBookJobs,
+  startExtractionJob,
+  reExtractBook,
+  getChapters,
+  pauseExtractionJob,
+  resumeExtractionJob,
+  cancelExtractionJob,
+} from "./api/extraction";
 export { getChapterContent, getReadingProgress, saveReadingProgress } from "./api/reader";
 export {
   getBookEntities,

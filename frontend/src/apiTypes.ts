@@ -24,6 +24,9 @@ export interface UploadedBook extends Book {
 
 export type ExtractionJobStatus = "pending" | "running" | "completed" | "error";
 
+/** Asks the worker of a running job to stop after its current block. */
+export type ExtractionStopRequest = "pause" | "cancel_keep" | "cancel_discard";
+
 export interface ExtractionJob {
   id: string;
   book_id: string;
@@ -39,6 +42,9 @@ export interface ExtractionJob {
   input_tokens: number;
   output_tokens: number;
   lease_expires_at: string | null;
+  /** A paused job stays "pending" but is skipped by the queue. */
+  paused: boolean;
+  stop_request: ExtractionStopRequest | null;
   created_at: string;
 }
 

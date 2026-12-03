@@ -287,6 +287,19 @@ block-setting compatibility checks.
   optional range fields; the range grows to cover every overlapping job, and the
   returned job shows the actual range; book text and reading position are kept;
   HTTP 409 while a job is pending or running)
+- `POST /books/{id}/extraction-jobs/{job_id}/pause`, `.../resume`, and
+  `.../cancel {keep_notes}`: a queued job is paused or cancelled at once; a
+  running one records a stop request that its worker honors before the next
+  block (`stop_request` in the job), so checkpoints stay consistent and the
+  lease is released. A paused job stays `pending` with `paused: true`, is
+  skipped by the queue, survives a restart as paused, and counts as active
+  (backup, restore, and re-extraction refuse it). Cancelling with
+  `keep_notes: false` discards the notes of the chapters the job processed like
+  a re-extraction; with `true` the job ends in `error` with the code
+  `ExtractionCancelled` and continues from its checkpoints when started again.
+  Errors: `job_not_found` (404), `extraction_job_not_pausable`,
+  `extraction_job_not_paused`, `extraction_job_not_cancellable`,
+  `extraction_job_cancelling` (409).
 - `GET /books/{id}/chapters`
 - `GET /books/{id}/content/{chapter_id}` (chapter metadata and ordered
   paragraphs; paragraphs include plain text plus bounded safe rich-text
