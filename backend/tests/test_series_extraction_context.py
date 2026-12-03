@@ -7,6 +7,7 @@ from app.extraction_jobs import create_extraction_job, process_extraction_job
 from app.extraction_schemas import (
     AliasExtraction,
     ChapterExtraction,
+    EntityExtraction,
     FactExtraction,
     KnownEntity,
 )
@@ -280,3 +281,32 @@ def test_extraction_job_gives_earlier_volumes_as_context_and_stores_in_this_book
     assert len(session.scalars(select(Fact).where(Fact.book_id == saga["first"].id)).all()) == 2
     # The second block is offered the entity created by the first.
     assert "Liora" in _names(extractor.calls[1]["known_entities"])
+
+
+def test_persistence_lowers_the_first_position_of_an_entity_left_by_an_earlier_run(
+    session: Session,
+) -> None:
+    book = _book(session, "wiederholt", ["Ruhe.", "Man reist nach Angland."])
+    _entity(book, "Angland", type="place", first_position=506)
+    session.commit()
+    paragraphs = sorted(book.paragraphs, key=lambda paragraph: paragraph.position)
+
+    persist_block_extraction(
+        session,
+        book=book,
+        chapter=book.chapters[0],
+        paragraphs=paragraphs,
+        extraction=ChapterExtraction(
+            entities=[
+                EntityExtraction(
+                    canonical_name="Angland", entity_type="place", first_mention_ref="p1"
+                )
+            ],
+            aliases=[],
+            facts=[],
+            relationships=[],
+        ),
+    )
+
+    entities = list(session.scalars(select(Entity).where(Entity.book_id == book.id)))
+    assert [(e.canonical_name, e.first_position) for e in entities] == [("Angland", 1)]
