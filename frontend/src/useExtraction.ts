@@ -204,6 +204,16 @@ export function useExtraction(book: Book, copy: Copy) {
     }
   }
 
+  const chapterTitle = (index: number) => {
+    const chapter = chapters?.find((item) => item.index === index);
+    return chapter?.title ?? `${copy.chapter} ${index + 1}`;
+  };
+  // A failed job continues at its first unfinished block, so the start chapter is fixed.
+  const resumeFrom =
+    job?.status === "error" && job.last_completed_chapter_index !== null
+      ? chapterTitle(job.last_completed_chapter_index)
+      : null;
+
   const canStart =
     !loading &&
     !isActive &&
@@ -242,6 +252,7 @@ export function useExtraction(book: Book, copy: Copy) {
     submitLabel,
     chapterStart,
     chapterLimit,
+    resumeFrom,
     changeChapterStart,
     setChapterLimit,
     submitExtraction,

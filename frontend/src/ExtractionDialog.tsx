@@ -26,6 +26,7 @@ export function ExtractionDialog({
     chapters,
     chapterStart,
     chapterLimit,
+    resumeFrom,
     changeChapterStart,
     setChapterLimit,
     submitExtraction,
@@ -54,21 +55,32 @@ export function ExtractionDialog({
           {error && (
             <ErrorNotice copy={copy} message={error} onDismiss={dismissError} />
           )}
-          <label htmlFor={`extraction-start-${book.id}`}>
-            {copy.extractionFrom}
-          </label>
-          <select
-            id={`extraction-start-${book.id}`}
-            value={chapterStart}
-            onChange={(event) => changeChapterStart(event.target.value)}
-            disabled={starting}
-          >
-            {chapters?.map((chapter) => (
-              <option key={chapter.id} value={chapter.index}>
-                {chapter.title ?? `${copy.chapter} ${chapter.index + 1}`}
-              </option>
-            ))}
-          </select>
+          {resumeFrom !== null ? (
+            <>
+              <span id={`extraction-resume-${book.id}`}>{copy.extractionResumeFrom}</span>
+              <Typography variant="body1" aria-labelledby={`extraction-resume-${book.id}`}>
+                {resumeFrom}
+              </Typography>
+            </>
+          ) : (
+            <>
+              <label htmlFor={`extraction-start-${book.id}`}>
+                {copy.extractionFrom}
+              </label>
+              <select
+                id={`extraction-start-${book.id}`}
+                value={chapterStart}
+                onChange={(event) => changeChapterStart(event.target.value)}
+                disabled={starting}
+              >
+                {chapters?.map((chapter) => (
+                  <option key={chapter.id} value={chapter.index}>
+                    {chapter.title ?? `${copy.chapter} ${chapter.index + 1}`}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           <label htmlFor={`extraction-limit-${book.id}`}>
             {copy.extractionThrough}
           </label>

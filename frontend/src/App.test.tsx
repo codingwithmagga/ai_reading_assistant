@@ -466,6 +466,33 @@ describe("App", () => {
     },
   );
 
+  it("continues a failed extraction from where it stopped", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([{ ...book, status: "error" }]);
+    vi.mocked(api.getChapters).mockResolvedValue([
+      { id: "c0", book_id: book.id, index: 0, title: "Vorwort", start_position: 0, end_position: 0 },
+      { id: "c1", book_id: book.id, index: 1, title: "Geschichte", start_position: 1, end_position: 1 },
+      { id: "c2", book_id: book.id, index: 2, title: "Nachwort", start_position: 2, end_position: 2 },
+    ]);
+    vi.mocked(api.getBookJobs).mockResolvedValue([{
+      ...extractionJob,
+      status: "error",
+      min_chapter_index: 0,
+      last_completed_chapter_index: 1,
+      last_completed_block_index: 3,
+      error_code: "ValueError",
+    }]);
+
+    render(<App />);
+    await openExtraction();
+
+    expect(screen.getByText("Fortsetzen ab")).toBeInTheDocument();
+    expect(screen.getByText("Geschichte", { selector: "p" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Extraktion ab")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Extraktion erneut versuchen" }));
+    await waitFor(() => expect(api.startExtractionJob).toHaveBeenCalledWith(book.id, null, 0));
+  });
+
   it("shows active extraction status and progress without another start action", async () => {
     vi.mocked(api.getBooks).mockResolvedValue([book]);
     vi.mocked(api.getChapters).mockResolvedValue([
