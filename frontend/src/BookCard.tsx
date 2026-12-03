@@ -5,6 +5,7 @@ import { Book } from "./api";
 import { Copy, getStatusLabel } from "./i18n";
 import { CancelExtractionDialog } from "./CancelExtractionDialog";
 import { ExtractionDialog } from "./ExtractionDialog";
+import { ReExtractDialog } from "./ReExtractDialog";
 import { ExtractionStatus } from "./ExtractionStatus";
 import { SeriesDialog } from "./SeriesDialog";
 import { StatusNotice } from "./StatusNotice";
@@ -86,7 +87,7 @@ export function BookCard({
               disabled={!extraction.canReExtract}
               onClick={() => {
                 setMenuAnchor(null);
-                void extraction.reExtract();
+                extraction.openReExtractDialog();
               }}
             >
               {copy.reExtractNotes}
@@ -137,6 +138,7 @@ export function BookCard({
       {deleting && <StatusNotice loading>{copy.deletingBook}</StatusNotice>}
       <ExtractionStatus copy={copy} extraction={extraction} />
       <ExtractionDialog book={book} copy={copy} extraction={extraction} />
+      <ReExtractDialog book={book} copy={copy} extraction={extraction} />
       <CancelExtractionDialog copy={copy} extraction={extraction} />
       <SeriesDialog book={book} copy={copy} series={series} />
     </Card>

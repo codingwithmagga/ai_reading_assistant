@@ -893,54 +893,80 @@ describe("App", () => {
     );
   });
 
-  it("re-extracts a book only after confirmation", async () => {
-    vi.mocked(api.getBooks).mockResolvedValue([book]);
-    vi.mocked(api.getChapters).mockResolvedValue([
-      { id: "c0", book_id: book.id, index: 0, title: "Kapitel", start_position: 0, end_position: 0 },
-    ]);
-    vi.mocked(api.getBookJobs).mockResolvedValue([
-      { ...extractionJob, status: "completed", progress: 100 },
-    ]);
-    vi.spyOn(api, "reExtractBook").mockResolvedValue(extractionJob);
-    const confirm = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
-    render(<App />);
-
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      await openBookMenu();
-      const item = screen.getByRole("menuitem", { name: "Neu extrahieren" });
-      await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"));
-      fireEvent.click(item);
-      if (attempt === 0) {
-        expect(api.reExtractBook).not.toHaveBeenCalled();
-      }
-    }
-
-    await waitFor(() => expect(api.reExtractBook).toHaveBeenCalledWith(book.id));
-    expect(confirm).toHaveBeenLastCalledWith(
-      expect.stringContaining("Kosten für KI-Aufrufe"),
-    );
-    expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
-  });
-
-  it("shows an error when re-extraction fails", async () => {
-    vi.mocked(api.getBooks).mockResolvedValue([book]);
-    vi.mocked(api.getChapters).mockResolvedValue([
-      { id: "c0", book_id: book.id, index: 0, title: "Kapitel", start_position: 0, end_position: 0 },
-    ]);
-    vi.mocked(api.getBookJobs).mockResolvedValue([
-      { ...extractionJob, status: "completed", progress: 100 },
-    ]);
-    vi.spyOn(api, "reExtractBook").mockRejectedValue(new Error("offline"));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    render(<App />);
-
+  async function openReExtraction() {
     await openBookMenu();
     const item = screen.getByRole("menuitem", { name: "Neu extrahieren" });
     await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled"));
     fireEvent.click(item);
+    return screen.findByRole("dialog", { name: "Neu extrahieren" });
+  }
+
+  const threeChapters = [
+    { id: "c0", book_id: book.id, index: 0, title: "Vorwort", start_position: 0, end_position: 0 },
+    { id: "c1", book_id: book.id, index: 1, title: "Geschichte", start_position: 1, end_position: 1 },
+    { id: "c2", book_id: book.id, index: 2, title: "Nachwort", start_position: 2, end_position: 2 },
+  ];
+
+  it("re-extracts the whole book only after confirmation", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue(threeChapters);
+    vi.mocked(api.getBookJobs).mockResolvedValue([
+      { ...extractionJob, status: "completed", progress: 100 },
+    ]);
+    vi.spyOn(api, "reExtractBook").mockResolvedValue(extractionJob);
+    render(<App />);
+
+    let dialog = await openReExtraction();
+    expect(within(dialog).getByText(/Kosten für KI-Aufrufe/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await expectNoDialog();
+    expect(api.reExtractBook).not.toHaveBeenCalled();
+
+    dialog = await openReExtraction();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Verwerfen und neu extrahieren" }),
+    );
+
+    await waitFor(() => expect(api.reExtractBook).toHaveBeenCalledWith(book.id, 0, null));
+    expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+  });
+
+  it("re-extracts only the selected chapter range", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue(threeChapters);
+    vi.mocked(api.getBookJobs).mockResolvedValue([
+      { ...extractionJob, status: "completed", progress: 100 },
+    ]);
+    vi.spyOn(api, "reExtractBook").mockResolvedValue(extractionJob);
+    render(<App />);
+
+    const dialog = await openReExtraction();
+    fireEvent.change(within(dialog).getByLabelText("Extraktion ab"), {
+      target: { value: "1" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Extraktion bis"), {
+      target: { value: "1" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Verwerfen und neu extrahieren" }),
+    );
+
+    await waitFor(() => expect(api.reExtractBook).toHaveBeenCalledWith(book.id, 1, 1));
+  });
+
+  it("shows an error when re-extraction fails", async () => {
+    vi.mocked(api.getBooks).mockResolvedValue([book]);
+    vi.mocked(api.getChapters).mockResolvedValue(threeChapters);
+    vi.mocked(api.getBookJobs).mockResolvedValue([
+      { ...extractionJob, status: "completed", progress: 100 },
+    ]);
+    vi.spyOn(api, "reExtractBook").mockRejectedValue(new Error("offline"));
+    render(<App />);
+
+    const dialog = await openReExtraction();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Verwerfen und neu extrahieren" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Die Notizen konnten nicht neu extrahiert werden.",

@@ -45,6 +45,9 @@ export function useExtraction(book: Book, copy: Copy) {
     (job?.status === "pending" && !job.paused) ||
     (job?.status === "running" && !interrupted);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [reExtractDialogOpen, setReExtractDialogOpen] = useState(false);
+  const [reExtractStart, setReExtractStart] = useState("0");
+  const [reExtractLimit, setReExtractLimit] = useState("all");
 
   useEffect(() => {
     if (!supported) {
@@ -141,8 +144,21 @@ export function useExtraction(book: Book, copy: Copy) {
     }
   }
 
+  function openReExtractDialog() {
+    setReExtractStart("0");
+    setReExtractLimit("all");
+    setReExtractDialogOpen(true);
+  }
+
+  function changeReExtractStart(start: string) {
+    setReExtractStart(start);
+    if (reExtractLimit !== "all" && Number(reExtractLimit) < Number(start)) {
+      setReExtractLimit("all");
+    }
+  }
+
   async function reExtract() {
-    if (startingRef.current || !window.confirm(copy.reExtractConfirm)) {
+    if (startingRef.current) {
       return;
     }
 
@@ -150,14 +166,22 @@ export function useExtraction(book: Book, copy: Copy) {
     setStarting(true);
     setError(null);
     try {
-      setJob(await reExtractBook(book.id));
-      setChapterStart("0");
-      setChapterLimit("all");
+      const newJob = await reExtractBook(
+        book.id,
+        Number(reExtractStart),
+        reExtractLimit === "all" ? null : Number(reExtractLimit),
+      );
+      setJob(newJob);
+      setChapterStart(String(newJob.min_chapter_index));
+      setChapterLimit(
+        newJob.max_chapter_index === null ? "all" : String(newJob.max_chapter_index),
+      );
     } catch (requestError) {
       setError(
         `${copy.reExtractFailed} ${getErrorMessage(requestError, copy)}`,
       );
     } finally {
+      setReExtractDialogOpen(false);
       startingRef.current = false;
       setStarting(false);
     }
@@ -258,6 +282,13 @@ export function useExtraction(book: Book, copy: Copy) {
     submitExtraction,
     reExtract,
     canReExtract,
+    reExtractDialogOpen,
+    reExtractStart,
+    reExtractLimit,
+    changeReExtractStart,
+    setReExtractLimit,
+    openReExtractDialog,
+    closeReExtractDialog: () => setReExtractDialogOpen(false),
     paused,
     cancelled,
     stopRequest,
