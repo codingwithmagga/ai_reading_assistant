@@ -9,11 +9,7 @@ export function getBookJobs(bookId: string): Promise<ExtractionJob[]> {
   );
 }
 
-export function startExtractionJob(
-  bookId: string,
-  maxChapterIndex: number | null,
-  minChapterIndex = 0,
-): Promise<ExtractionJob> {
+function assertChapterRange(minChapterIndex: number, maxChapterIndex: number | null) {
   if (
     !Number.isSafeInteger(minChapterIndex) || minChapterIndex < 0 ||
     (maxChapterIndex !== null &&
@@ -21,6 +17,14 @@ export function startExtractionJob(
   ) {
     throw new RangeError("Chapter index must be a non-negative safe integer.");
   }
+}
+
+export function startExtractionJob(
+  bookId: string,
+  maxChapterIndex: number | null,
+  minChapterIndex = 0,
+): Promise<ExtractionJob> {
+  assertChapterRange(minChapterIndex, maxChapterIndex);
   return requestJson(
     `/books/${encodeURIComponent(bookId)}/extraction-jobs`,
     isExtractionJob,
@@ -39,12 +43,21 @@ export function getChapters(bookId: string): Promise<Chapter[]> {
   );
 }
 
-/** Discards the notes of a book and starts a new extraction of the whole book. */
-export function reExtractBook(bookId: string): Promise<ExtractionJob> {
+/** Discards the notes of a chapter range (default: the whole book) and extracts it again. */
+export function reExtractBook(
+  bookId: string,
+  minChapterIndex = 0,
+  maxChapterIndex: number | null = null,
+): Promise<ExtractionJob> {
+  assertChapterRange(minChapterIndex, maxChapterIndex);
   return requestJson(
     `/books/${encodeURIComponent(bookId)}/re-extraction`,
     isExtractionJob,
-    { method: "POST" },
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ min_chapter_index: minChapterIndex, max_chapter_index: maxChapterIndex }),
+    },
   );
 }
 
