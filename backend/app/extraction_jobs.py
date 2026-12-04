@@ -222,24 +222,25 @@ def create_extraction_job(
         session.refresh(latest_job)
         return latest_job
 
+    failed_job = latest_job if latest_job is not None and latest_job.status == "error" else None
+    if book.status == "error" and failed_job is None:
+        raise ExtractionBookNotReadyError("Das Buch ist nicht für eine Extraktion bereit.")
+    # A failed run leaves the book "parsed", so the failed job itself decides on a restart.
+    if (
+        failed_job is not None
+        and failed_job.min_chapter_index == min_chapter_index
+        and _is_expanded_limit(failed_job.max_chapter_index, max_chapter_index)
+    ):
+        failed_job.max_chapter_index = max_chapter_index
+        failed_job.status = "pending"
+        failed_job.error = None
+        failed_job.error_code = None
+        book.status = "parsed"
+        session.commit()
+        session.refresh(failed_job)
+        return failed_job
     if book.status == "error":
-        failed_job = latest_job if latest_job is not None and latest_job.status == "error" else None
-        if failed_job is None:
-            raise ExtractionBookNotReadyError("Das Buch ist nicht für eine Extraktion bereit.")
-        if (
-            failed_job.min_chapter_index != min_chapter_index
-            or not _is_expanded_limit(failed_job.max_chapter_index, max_chapter_index)
-        ):
-            book.status = "parsed"
-        else:
-            failed_job.max_chapter_index = max_chapter_index
-            failed_job.status = "pending"
-            failed_job.error = None
-            failed_job.error_code = None
-            book.status = "parsed"
-            session.commit()
-            session.refresh(failed_job)
-            return failed_job
+        book.status = "parsed"
 
     if (
         latest_job is not None and latest_job.status == "completed"

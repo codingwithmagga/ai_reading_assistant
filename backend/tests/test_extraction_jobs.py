@@ -132,6 +132,23 @@ def test_failed_full_range_can_be_restarted_with_earlier_end(session: Session) -
     assert session.get(Job, original.id).status == "error"
 
 
+def test_failed_job_is_continued_when_the_same_range_is_started_again(session: Session) -> None:
+    book = _create_parsed_book(session)
+    original = create_extraction_job(session, book.id)
+    with pytest.raises(RuntimeError):
+        _run(session, original, FakeExtractor(fail_on_call=2))
+    # A failed run leaves the book parsed so that it stays readable.
+    assert book.status == "parsed"
+
+    again = create_extraction_job(session, book.id)
+
+    assert again.id == original.id
+    assert again.status == "pending"
+    resume_worker = FakeExtractor()
+    assert _run(session, again, resume_worker).status == "completed"
+    assert len(resume_worker.calls) == 2
+
+
 def test_completed_full_range_can_be_restarted_with_different_start(session: Session) -> None:
     book = _create_parsed_book(session)
     original = _run(session, create_extraction_job(session, book.id), FakeExtractor())
