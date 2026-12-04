@@ -1,3 +1,4 @@
+import logging
 import re
 from collections import defaultdict
 from collections.abc import Sequence
@@ -23,6 +24,8 @@ from app.models import (
     Relationship,
 )
 from app.series_scope import ScopedEntity, link_entities, list_scoped_entities, visible_scopes
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -250,8 +253,13 @@ def persist_block_extraction(
         entity = resolver.find(item.canonical_name, entity_position)
         if entity is not None:
             if entity.type != item.entity_type.value:
-                raise ValueError(
-                    f"Der Typ der bekannten Entität {item.canonical_name!r} stimmt nicht überein."
+                # The first classification wins; one inconsistent model answer must not
+                # abort a long extraction. Names are book text and stay out of the log.
+                logger.warning(
+                    "Entitätstyp widerspricht dem gespeicherten Typ und wird ignoriert: "
+                    "stored=%s model=%s",
+                    entity.type,
+                    item.entity_type.value,
                 )
             continue
 
