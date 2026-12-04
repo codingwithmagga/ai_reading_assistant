@@ -286,7 +286,6 @@ def test_restore_failed_job_resumes_from_checkpoint(
     assert calls == [
         "Kapitel Eins",
         "Marta betritt den Raum.",
-        "Kapitel Eins",
         "Marta betritt den Raum.",
         "Marta, die Wirtin, spricht den Gast an.",
     ]
