@@ -569,7 +569,7 @@ def _process_chapters(
                 # The answer stays unusable; the block yields no notes and the job goes on.
                 # Chapter and block numbers are safe to log, the book text is not.
                 logger.warning(
-                    "Extraktionsblock übersprungen: chapter=%s block=%s",
+                    "Extraction block skipped: chapter=%s block=%s",
                     chapter.index,
                     block_index,
                 )
