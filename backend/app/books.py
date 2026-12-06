@@ -29,6 +29,7 @@ from app.extraction_control import (
     get_extraction_job,
     pause_job,
     resume_job,
+    retry_skipped_blocks,
 )
 from app.extraction_jobs import (
     ExtractionJobAlreadyActiveError,
@@ -453,6 +454,34 @@ def resume_extraction_job(
     _require_book(session, book_id)
     try:
         job = resume_job(session, get_extraction_job(session, book_id, job_id))
+    except (ExtractionJobNotFoundError, ExtractionJobStateError, ExtractionJobBusyError) as error:
+        raise _job_action_error(error) from error
+    background_tasks.add_task(run_extraction_queue_background, session.get_bind())
+    return job
+
+
+@router.post(
+    "/{book_id}/extraction-jobs/{job_id}/retry-skipped",
+    response_model=JobResponse,
+    status_code=202,
+)
+def retry_skipped_extraction_blocks(
+    book_id: str,
+    job_id: str,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+) -> Job:
+    """Queue the job again to re-extract only the blocks it skipped."""
+    if session.get_bind().dialect.name == "sqlite":
+        _lock_library(session)
+    _require_book(session, book_id)
+    try:
+        job = retry_skipped_blocks(session, get_extraction_job(session, book_id, job_id))
+    except ExtractionJobAlreadyActiveError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "extraction_job_active", "message": str(error)},
+        ) from error
     except (ExtractionJobNotFoundError, ExtractionJobStateError, ExtractionJobBusyError) as error:
         raise _job_action_error(error) from error
     background_tasks.add_task(run_extraction_queue_background, session.get_bind())

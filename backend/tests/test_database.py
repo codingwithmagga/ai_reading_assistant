@@ -224,6 +224,14 @@ def test_extraction_migration_can_be_downgraded_and_reapplied(
         engine.dispose()
 
 
+# Columns added by later migrations are not part of what the 0006 migration must preserve.
+_CHECKPOINT_COLUMNS_SINCE_0004 = (
+    "SELECT id, job_id, chapter_index, block_index, first_paragraph_position, "
+    "paragraph_count, result_json, input_tokens, output_tokens, created_at "
+    "FROM extraction_checkpoints"
+)
+
+
 @pytest.mark.parametrize("direction", ["upgrade", "downgrade"])
 @pytest.mark.parametrize("fail_restore", [False, True])
 def test_chapter_limit_migration_preserves_checkpoints(
@@ -257,7 +265,9 @@ def test_chapter_limit_migration_preserves_checkpoints(
                 "paragraph_count, result_json, input_tokens, output_tokens, created_at) "
                 "VALUES ('checkpoint', 'job', 2, 1, 10, 3, '{}', 100, 20, '2026-01-01')"
             ))
-            before = connection.exec_driver_sql("SELECT * FROM extraction_checkpoints").all()
+            before = connection.exec_driver_sql(
+                _CHECKPOINT_COLUMNS_SINCE_0004
+            ).all()
             if fail_restore:
                 connection.exec_driver_sql(
                     "CREATE TRIGGER reject_checkpoint_restore "
@@ -278,7 +288,9 @@ def test_chapter_limit_migration_preserves_checkpoints(
             migrate()
 
         with engine.begin() as connection:
-            after = connection.exec_driver_sql("SELECT * FROM extraction_checkpoints").all()
+            after = connection.exec_driver_sql(
+                _CHECKPOINT_COLUMNS_SINCE_0004
+            ).all()
             assert after == before
             assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
             assert connection.exec_driver_sql("SELECT id FROM jobs").scalar_one() == "job"

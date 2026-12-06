@@ -13,9 +13,11 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    func,
+    select,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -256,6 +258,10 @@ class Job(Base):
     # Set on a running job; its worker stops before the next block: "pause",
     # "cancel_keep", or "cancel_discard".
     stop_request: Mapped[str | None] = mapped_column(String(16))
+    # Set while a "retry skipped blocks" run re-extracts the skipped checkpoints of a job.
+    retry_skipped: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     book: Mapped[Book] = relationship(back_populates="jobs")
@@ -307,9 +313,33 @@ class ExtractionCheckpoint(Base):
     result_json: Mapped[str] = mapped_column(Text, nullable=False)
     input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # A skipped block stayed invalid after all attempts: it stores an empty extraction and
+    # produced no notes.
+    skipped: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # Items of the answer that could not be stored (ambiguous or unknown entities).
+    dropped_items: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     job: Mapped[Job] = relationship(back_populates="extraction_checkpoints")
+
+
+# Counted in SQL so that listing jobs does not load every checkpoint's result.
+Job.skipped_blocks = column_property(
+    select(func.count(ExtractionCheckpoint.id))
+    .where(ExtractionCheckpoint.job_id == Job.id, ExtractionCheckpoint.skipped.is_(True))
+    .correlate_except(ExtractionCheckpoint)
+    .scalar_subquery()
+)
+Job.dropped_items = column_property(
+    select(func.coalesce(func.sum(ExtractionCheckpoint.dropped_items), 0))
+    .where(ExtractionCheckpoint.job_id == Job.id)
+    .correlate_except(ExtractionCheckpoint)
+    .scalar_subquery()
+)
 
 
 class Entity(Base):

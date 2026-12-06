@@ -4,7 +4,7 @@ from collections.abc import Callable
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 ParagraphReference = Annotated[
     str,
@@ -69,15 +69,6 @@ class ChapterExtraction(StrictModel):
     facts: list[FactExtraction] = Field(max_length=2_000)
     relationships: list[RelationshipExtraction] = Field(max_length=1_000)
 
-    @model_validator(mode="after")
-    def reject_duplicate_entity_names(self) -> "ChapterExtraction":
-        names = [entity.canonical_name.casefold() for entity in self.entities]
-        if len(names) != len(set(names)):
-            raise ValueError(
-                "Kanonische Entitätsnamen müssen innerhalb der Antwort eindeutig sein."
-            )
-        return self
-
 
 class ChapterParagraph(StrictModel):
     reference: ParagraphReference
@@ -99,6 +90,7 @@ def normalize_extraction(
     known_entities: list[KnownEntity],
 ) -> ChapterExtraction:
     normalized = result.model_copy(deep=True)
+    normalized.entities = _merge_duplicate_entities(normalized.entities)
     candidates: dict[str, list[tuple[str, EntityType]]] = {}
     known_names = set()
 
@@ -215,6 +207,24 @@ def normalize_extraction(
     ]
 
     return normalized
+
+
+def _merge_duplicate_entities(entities: list[EntityExtraction]) -> list[EntityExtraction]:
+    """Keep one entry per canonical name: the earliest mention, with its spelling and type.
+
+    The first classification wins, like for a type that contradicts a stored entity.
+    """
+    earliest: dict[str, EntityExtraction] = {}
+    for entity in entities:
+        key = normalize_entity_name(entity.canonical_name)
+        current = earliest.get(key)
+        if current is None or _reference_index(entity) < _reference_index(current):
+            earliest[key] = entity
+    return list(earliest.values())
+
+
+def _reference_index(entity: EntityExtraction) -> int:
+    return int(entity.first_mention_ref[1:])
 
 
 def _resolve_known_name(

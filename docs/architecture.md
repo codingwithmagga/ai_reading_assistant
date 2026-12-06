@@ -193,6 +193,35 @@ validates entity and alias availability against the supplied paragraph order
 and retries invalid responses with reference-specific feedback. Persistence
 independently enforces the position boundary.
 
+### Tolerant extraction
+
+A single invalid model answer or item must not end a whole job; only
+infrastructure errors do (configuration, exhausted connection or rate-limit
+retries, lost lease, and structural inconsistencies such as a checkpoint that no
+longer matches the book).
+
+- Item level: persistence drops a fact, alias, or relationship that names an
+  ambiguous or unknown entity or an alias owned by another entity, and counts
+  it (`dropped_items` of the checkpoint and of the job). Duplicate canonical
+  names within one answer are merged during normalization: the earliest
+  mention, with its spelling and type, wins.
+- Block level: a block whose answer stays invalid after
+  `OPENAI_MAX_ATTEMPTS` (`InvalidExtractionOutputError`) is stored as a
+  *skipped* checkpoint (`extraction_checkpoints.skipped`) with an empty
+  extraction and no notes. Checkpoints stay contiguous, so resume, backup, and
+  re-extraction need no special case; a resumed job does not retry them. The job
+  reports `skipped_blocks` and `dropped_items`, both counted in SQL from the
+  checkpoints.
+- Retry: `POST /books/{id}/extraction-jobs/{job_id}/retry-skipped` queues the
+  completed job again with `retry_skipped`; the worker re-extracts only its
+  skipped checkpoints in reading order, each with the entities known before the
+  block, and updates them in place. Blocks that stay invalid remain skipped.
+- Spoilers: a skipped block produces no data, so later blocks only miss
+  context. A retried block is extracted with the context of its own position;
+  entities that a later block created earlier than their first mention here
+  are moved back to this block's position.
+- Logs name only chapter and block indexes, never book text or model output.
+
 ## API changes
 
 Keep API request and response schemas explicit. Validate incoming requests and

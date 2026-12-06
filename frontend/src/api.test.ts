@@ -21,6 +21,7 @@ import {
   getBackup,
   pauseExtractionJob,
   resumeExtractionJob,
+  retrySkippedExtractionBlocks,
   reExtractBook,
   startExtractionJob,
   uploadBook,
@@ -129,6 +130,8 @@ describe("notes API client", () => {
       lease_expires_at: null,
       paused: true,
       stop_request: null,
+      skipped_blocks: 0,
+      dropped_items: 0,
       created_at: "2026-11-10T00:00:00Z",
     };
     const fetchMock = vi
@@ -165,6 +168,48 @@ describe("notes API client", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ keep_notes: false }),
       },
+    );
+  });
+
+  it("retries skipped blocks and rejects a job without the skipped-block counts", async () => {
+    const job = {
+      id: "j/1",
+      book_id: "b/1",
+      type: "extraction",
+      status: "pending",
+      progress: 100,
+      min_chapter_index: 0,
+      max_chapter_index: null,
+      last_completed_chapter_index: 1,
+      last_completed_block_index: 0,
+      error_code: null,
+      error: null,
+      input_tokens: 0,
+      output_tokens: 0,
+      lease_expires_at: null,
+      paused: false,
+      stop_request: null,
+      skipped_blocks: 2,
+      dropped_items: 1,
+      created_at: "2026-11-10T00:00:00Z",
+    };
+    const withoutCounts: Partial<typeof job> = { ...job };
+    delete withoutCounts.skipped_blocks;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(job)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(withoutCounts)));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(retrySkippedExtractionBlocks("b/1", "j/1")).resolves.toMatchObject({
+      skipped_blocks: 2,
+    });
+    await expect(retrySkippedExtractionBlocks("b/1", "j/1")).rejects.toThrow("invalid response");
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "/api/books/b%2F1/extraction-jobs/j%2F1/retry-skipped",
+      { method: "POST" },
     );
   });
 
@@ -266,6 +311,8 @@ describe("notes API client", () => {
       lease_expires_at: null,
       paused: false,
       stop_request: null,
+      skipped_blocks: 0,
+      dropped_items: 0,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi.fn().mockResolvedValue(
@@ -306,6 +353,8 @@ describe("notes API client", () => {
       lease_expires_at: null,
       paused: false,
       stop_request: null,
+      skipped_blocks: 0,
+      dropped_items: 0,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi
@@ -339,6 +388,8 @@ describe("notes API client", () => {
       lease_expires_at: null,
       paused: false,
       stop_request: null,
+      skipped_blocks: 0,
+      dropped_items: 0,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi.fn().mockResolvedValue(

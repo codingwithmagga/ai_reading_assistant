@@ -423,9 +423,13 @@ def _validate_job(
         if any(paragraph is None or paragraph.chapter_id != chapter.id for paragraph in block):
             raise BackupBookError("backup_job_inconsistent")
         try:
-            ChapterExtraction.model_validate_json(checkpoint.result_json)
+            extraction = ChapterExtraction.model_validate_json(checkpoint.result_json)
         except ValidationError as error:
             raise BackupBookError("backup_job_inconsistent") from error
+        if checkpoint.skipped and any(
+            (extraction.entities, extraction.aliases, extraction.facts, extraction.relationships)
+        ):
+            raise BackupBookError("backup_job_inconsistent")
         next_position = end
         next_block += 1
     last = checkpoints[-1] if checkpoints else None

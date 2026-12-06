@@ -7,11 +7,12 @@ that no worker holds are changed directly.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.extraction_jobs import (
     CANCELLED_ERROR_CODE,
+    ExtractionJobAlreadyActiveError,
     ExtractionJobBusyError,
     ExtractionJobNotFoundError,
 )
@@ -118,6 +119,41 @@ def resume_job(session: Session, job: Job) -> Job:
     )
 
 
+def retry_skipped_blocks(session: Session, job: Job) -> Job:
+    """Queue a finished job again so that it re-extracts only its skipped blocks.
+
+    The blocks are processed in reading order with the entities known before each block,
+    and the job keeps its other checkpoints and notes.
+    """
+    if job.status != "completed":
+        raise ExtractionJobStateError(
+            "extraction_job_not_retryable",
+            "Übersprungene Abschnitte lassen sich erst nach Abschluss der Extraktion wiederholen.",
+        )
+    if job.skipped_blocks == 0:
+        raise ExtractionJobStateError(
+            "extraction_job_no_skipped_blocks",
+            "Die Extraktion hat keine übersprungenen Abschnitte.",
+        )
+    active_job = session.scalar(
+        select(Job.id).where(
+            Job.book_id == job.book_id,
+            Job.type == "extraction",
+            Job.status.in_(("pending", "running")),
+        )
+    )
+    if active_job is not None:
+        raise ExtractionJobAlreadyActiveError("Für dieses Buch läuft bereits ein Extraktionsjob.")
+    job.status = "pending"
+    job.retry_skipped = True
+    book = session.get(Book, job.book_id)
+    if book is not None:
+        book.status = "parsed"
+    session.commit()
+    session.refresh(job)
+    return job
+
+
 def cancel_job(session: Session, job: Job, *, keep_notes: bool) -> None:
     """Cancel a job; a running one ends after its current block."""
     if _held_by_worker(job):
@@ -154,6 +190,7 @@ def _end_cancelled(session: Session, job: Job, *, keep_notes: bool) -> Job | Non
     """End a job that no worker holds. Returns None if the job was removed."""
     has_progress = job.last_completed_chapter_index is not None
     job.paused = False
+    job.retry_skipped = False
     if not has_progress:
         # Nothing was extracted, so there is nothing to keep or discard.
         _park_book(session, job)

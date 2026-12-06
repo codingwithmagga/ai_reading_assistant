@@ -61,6 +61,16 @@ export function resumeExtractionJob(bookId: string, jobId: string): Promise<Extr
   return requestJson(jobActionPath(bookId, jobId, "resume"), isExtractionJob, { method: "POST" });
 }
 
+/** Queues a completed job again to re-extract only the blocks it skipped. */
+export function retrySkippedExtractionBlocks(
+  bookId: string,
+  jobId: string,
+): Promise<ExtractionJob> {
+  return requestJson(jobActionPath(bookId, jobId, "retry-skipped"), isExtractionJob, {
+    method: "POST",
+  });
+}
+
 /** Cancels a job; a running one ends after its current block. */
 export async function cancelExtractionJob(
   bookId: string,

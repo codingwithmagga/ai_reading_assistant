@@ -153,6 +153,10 @@ export const translations = {
     cancelKeepNotes: "Notizen behalten",
     cancelDiscardNotes: "Notizen verwerfen",
     cancelBack: "Zurück",
+    extractionSkippedBlocks: "{count} Abschnitte übersprungen",
+    retrySkippedBlocks: "Übersprungene Abschnitte wiederholen",
+    extractionJobNotRetryable: "Übersprungene Abschnitte lassen sich erst nach Abschluss der Extraktion wiederholen.",
+    extractionJobNoSkippedBlocks: "Die Extraktion hat keine übersprungenen Abschnitte.",
     extractionPaused: "Pausiert",
     extractionPausing: "Wird pausiert …",
     extractionCancelling: "Wird abgebrochen …",
@@ -404,6 +408,10 @@ export const translations = {
     cancelKeepNotes: "Keep notes",
     cancelDiscardNotes: "Discard notes",
     cancelBack: "Back",
+    extractionSkippedBlocks: "{count} text blocks skipped",
+    retrySkippedBlocks: "Retry skipped blocks",
+    extractionJobNotRetryable: "Skipped blocks can only be retried once the extraction has finished.",
+    extractionJobNoSkippedBlocks: "The extraction has no skipped blocks.",
     extractionPaused: "Paused",
     extractionPausing: "Pausing …",
     extractionCancelling: "Cancelling …",
@@ -569,6 +577,10 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
         return copy.extractionJobNotPausable;
       case "extraction_job_not_paused":
         return copy.extractionJobNotPaused;
+      case "extraction_job_not_retryable":
+        return copy.extractionJobNotRetryable;
+      case "extraction_job_no_skipped_blocks":
+        return copy.extractionJobNoSkippedBlocks;
       case "extraction_job_not_cancellable":
         return copy.extractionJobNotCancellable;
       case "extraction_job_cancelling":
