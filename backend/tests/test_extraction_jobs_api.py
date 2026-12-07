@@ -1,4 +1,5 @@
 import logging
+import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -616,3 +617,42 @@ def test_backup_is_refused_while_a_job_is_paused(
 
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "backup_jobs_active"
+
+
+def test_startup_resumes_a_job_whose_live_lease_belongs_to_an_earlier_process(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.main import app
+
+    monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
+    book_id = _upload_book(client, "restarted")
+    job_id = client.post(f"/books/{book_id}/extraction-jobs").json()["id"]
+    with Session(client.app.state.test_engine) as session:
+        job = session.get(Job, job_id)
+        book = session.get(Book, book_id)
+        assert job is not None
+        assert book is not None
+        # The container was recreated while this job ran: the lease is still valid,
+        # but the worker that held it is gone.
+        job.status = "running"
+        job.worker_id = "worker-of-the-previous-process"
+        job.lease_expires_at = datetime.now(UTC) + timedelta(minutes=10)
+        book.status = "extracting"
+        session.commit()
+
+    started: list[str] = []
+    job_started = threading.Event()
+
+    def run_job(started_job_id: str) -> None:
+        started.append(started_job_id)
+        job_started.set()
+
+    monkeypatch.setattr("app.books.run_extraction_job_background", run_job)
+    with TestClient(app):
+        assert job_started.wait(timeout=5)
+
+    assert started == [job_id]
+    with Session(client.app.state.test_engine) as session:
+        job = session.get(Job, job_id)
+        assert job is not None
+        assert (job.status, job.worker_id, job.lease_expires_at) == ("pending", None, None)
