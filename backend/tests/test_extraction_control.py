@@ -159,16 +159,22 @@ def test_cancelling_a_running_job_can_discard_the_notes(session: Session) -> Non
     assert book.status == "parsed"
 
 
-def test_cancel_during_the_last_block_lets_the_job_complete(session: Session) -> None:
+def test_cancel_during_the_last_block_stops_before_the_summary_step(session: Session) -> None:
     book = _create_parsed_book(session)
     job = create_extraction_job(session, book.id)
     extractor = ControlledExtractor(
         {3: lambda: cancel_job(session, session.get(Job, job.id), keep_notes=True)}
     )
 
-    completed = _run(session, job, extractor)
+    cancelled = _run(session, job, extractor)
 
-    assert (completed.status, completed.stop_request) == ("completed", None)
+    # All blocks are stored, but the last chapter's summary step is still open.
+    assert (cancelled.status, cancelled.error_code) == ("error", CANCELLED_ERROR_CODE)
+    assert _checkpoints(session, job.id) == 3
+    continued = _run(session, create_extraction_job(session, book.id), FakeExtractor())
+    assert (continued.id, continued.status, continued.stop_request) == (
+        job.id, "completed", None
+    )
 
 
 def test_actions_are_refused_for_finished_jobs(session: Session) -> None:

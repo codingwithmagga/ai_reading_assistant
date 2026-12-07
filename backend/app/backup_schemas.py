@@ -64,6 +64,22 @@ class BackupRelationship(BackupModel):
     position: Position
 
 
+class BackupSummary(BackupModel):
+    # None for the story recap.
+    entity_id: Identifier | None
+    chapter_index: Position
+    position: Position
+    text: Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
+
+
+class BackupSummaryCheckpoint(BackupModel):
+    chapter_index: Position
+    skipped: bool
+    input_tokens: Position
+    output_tokens: Position
+    created_at: datetime
+
+
 class BackupCheckpoint(BackupModel):
     chapter_index: Position
     block_index: Position
@@ -111,6 +127,10 @@ class BackupBook(BackupModel):
     entities: list[BackupEntity]
     facts: list[BackupFact]
     relationships: list[BackupRelationship]
+    # Backups made before summaries existed lack both fields: the next extraction run
+    # builds them.
+    summaries: list[BackupSummary] = Field(default_factory=list)
+    summary_checkpoints: list[BackupSummaryCheckpoint] = Field(default_factory=list)
     jobs: list[BackupJob]
 
 

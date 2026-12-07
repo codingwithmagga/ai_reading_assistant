@@ -132,6 +132,8 @@ class JobResponse(BaseModel):
     stop_request: str | None
     skipped_blocks: int
     dropped_items: int
+    # Counted for the whole book, because summaries chain across jobs.
+    skipped_summaries: int
     created_at: datetime
 
     @field_validator("lease_expires_at", "created_at")

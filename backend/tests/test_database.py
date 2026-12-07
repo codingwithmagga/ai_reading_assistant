@@ -43,7 +43,13 @@ def test_migration_creates_schema_on_empty_database(
             "facts",
             "relationships",
             "extraction_checkpoints",
+            "entity_summaries",
+            "summary_checkpoints",
         } <= set(inspector.get_table_names())
+        assert {index["name"] for index in inspector.get_indexes("entity_summaries")} >= {
+            "uq_entity_summaries_story_chapter",
+            "ix_entity_summaries_book_position",
+        }
         assert "current_position" in {
             column["name"] for column in inspector.get_columns("books")
         }

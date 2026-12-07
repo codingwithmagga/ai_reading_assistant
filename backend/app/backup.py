@@ -16,6 +16,8 @@ from app.backup_schemas import (
     BackupJob,
     BackupRelationship,
     BackupSeries,
+    BackupSummary,
+    BackupSummaryCheckpoint,
     LibraryBackup,
     RestoreResponse,
 )
@@ -28,6 +30,7 @@ from app.models import (
     Chapter,
     Entity,
     EntityAlias,
+    EntitySummary,
     ExtractionCheckpoint,
     Fact,
     Job,
@@ -35,6 +38,7 @@ from app.models import (
     Relationship,
     Series,
     SeriesVolume,
+    SummaryCheckpoint,
 )
 
 logger = logging.getLogger(__name__)
@@ -136,6 +140,14 @@ def _export_book(session: Session, book: Book) -> BackupBook:
     facts = list(session.scalars(select(Fact).where(Fact.book_id == book.id)))
     relations = list(session.scalars(select(Relationship).where(Relationship.book_id == book.id)))
     jobs = list(session.scalars(select(Job).where(Job.book_id == book.id)))
+    chapter_indexes = {
+        chapter.id: chapter.index
+        for chapter in session.scalars(select(Chapter).where(Chapter.book_id == book.id))
+    }
+    summaries = session.scalars(select(EntitySummary).where(EntitySummary.book_id == book.id))
+    summary_checkpoints = session.scalars(
+        select(SummaryCheckpoint).where(SummaryCheckpoint.book_id == book.id)
+    )
     return BackupBook(
         source_hash=book.source_hash,
         title=book.title,
@@ -160,6 +172,25 @@ def _export_book(session: Session, book: Book) -> BackupBook:
             for fact in facts
         ],
         relationships=[BackupRelationship.model_validate(relation) for relation in relations],
+        summaries=[
+            BackupSummary(
+                entity_id=summary.entity_id,
+                chapter_index=chapter_indexes[summary.chapter_id],
+                position=summary.position,
+                text=summary.text,
+            )
+            for summary in summaries
+        ],
+        summary_checkpoints=[
+            BackupSummaryCheckpoint(
+                chapter_index=chapter_indexes[checkpoint.chapter_id],
+                skipped=checkpoint.skipped,
+                input_tokens=checkpoint.input_tokens,
+                output_tokens=checkpoint.output_tokens,
+                created_at=checkpoint.created_at,
+            )
+            for checkpoint in summary_checkpoints
+        ],
         jobs=[BackupJob.model_validate(job) for job in jobs],
     )
 
@@ -172,6 +203,8 @@ def _is_empty_parsing_failure(session: Session, data: BackupBook, book: Book) ->
         and not data.entities
         and not data.facts
         and not data.relationships
+        and not data.summaries
+        and not data.summary_checkpoints
         and bool(data.jobs)
         and all(
             job.type == "parsing"
@@ -312,10 +345,37 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
             or relation.position < max(first.first_position, second.first_position)
         ):
             raise BackupBookError("backup_notes_mismatch")
+    _validate_summaries(data, chapters, entities)
     for job in data.jobs:
         _validate_job(job, chapters, paragraphs)
         if job.type == "extraction" and job.status == "error":
             _validate_resume_settings(job, chapters, paragraphs)
+
+
+def _validate_summaries(
+    data: BackupBook, chapters: dict[int, Chapter], entities: dict[str, BackupEntity]
+) -> None:
+    """A summary sits at its chapter's end, belongs to a known entity (or the story), and
+    its chapter has a summary checkpoint, so nothing is shown before it was known."""
+    checkpoint_chapters = [item.chapter_index for item in data.summary_checkpoints]
+    if len(set(checkpoint_chapters)) != len(checkpoint_chapters) or any(
+        index not in chapters for index in checkpoint_chapters
+    ):
+        raise BackupBookError("backup_notes_mismatch")
+    keys = [(item.entity_id, item.chapter_index) for item in data.summaries]
+    if len(set(keys)) != len(keys):
+        raise BackupBookError("backup_notes_mismatch")
+    for summary in data.summaries:
+        chapter = chapters.get(summary.chapter_index)
+        entity = entities.get(summary.entity_id) if summary.entity_id is not None else None
+        if (
+            chapter is None
+            or summary.chapter_index not in checkpoint_chapters
+            or summary.position != chapter.end_position
+            or (summary.entity_id is not None and entity is None)
+            or (entity is not None and entity.first_position > summary.position)
+        ):
+            raise BackupBookError("backup_notes_mismatch")
 
 
 def _validate_resume_settings(
@@ -450,6 +510,8 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
         chapter.index: chapter.id
         for chapter in session.scalars(select(Chapter).where(Chapter.book_id == book.id))
     }
+    session.execute(delete(EntitySummary).where(EntitySummary.book_id == book.id))
+    session.execute(delete(SummaryCheckpoint).where(SummaryCheckpoint.book_id == book.id))
     session.execute(delete(Entity).where(Entity.book_id == book.id))
     session.execute(delete(Job).where(Job.book_id == book.id))
     session.flush()
@@ -482,6 +544,24 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
             Relationship(book_id=book.id, entity_a_id=entity_map[item.entity_a_id].id,
                          entity_b_id=entity_map[item.entity_b_id].id,
                          label=item.label, position=item.position)
+        )
+    for item in data.summaries:
+        session.add(
+            EntitySummary(
+                book_id=book.id,
+                entity_id=None if item.entity_id is None else entity_map[item.entity_id].id,
+                chapter_id=chapter_ids[item.chapter_index],
+                position=item.position,
+                text=item.text,
+            )
+        )
+    for item in data.summary_checkpoints:
+        session.add(
+            SummaryCheckpoint(
+                book_id=book.id,
+                chapter_id=chapter_ids[item.chapter_index],
+                **item.model_dump(exclude={"chapter_index"}),
+            )
         )
     for item in data.jobs:
         values = item.model_dump(exclude={"extraction_checkpoints"})

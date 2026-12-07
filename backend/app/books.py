@@ -471,7 +471,8 @@ def retry_skipped_extraction_blocks(
     background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
 ) -> Job:
-    """Queue the job again to re-extract only the blocks it skipped."""
+    """Queue the job again to re-extract only the blocks it skipped and to repeat skipped
+    summary steps."""
     if session.get_bind().dialect.name == "sqlite":
         _lock_library(session)
     _require_book(session, book_id)

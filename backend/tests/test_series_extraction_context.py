@@ -21,6 +21,7 @@ from app.models import (
     Series,
     SeriesVolume,
 )
+from tests.summary_fakes import RecordingSummarizer
 from tests.test_extraction_jobs import QueuedExtractor, _settings
 
 
@@ -265,7 +266,13 @@ def test_extraction_job_gives_earlier_volumes_as_context_and_stores_in_this_book
     )
     job = create_extraction_job(session, second.id)
 
-    completed = process_extraction_job(session, job.id, extractor=extractor, settings=_settings())
+    completed = process_extraction_job(
+        session,
+        job.id,
+        extractor=extractor,
+        settings=_settings(),
+        summarizer=RecordingSummarizer(),
+    )
 
     assert completed.status == "completed"
     offered = extractor.calls[0]["known_entities"]

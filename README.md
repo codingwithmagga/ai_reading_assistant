@@ -187,6 +187,13 @@ persons ranked by already extracted fact count. The limits are
 `EXTRACTION_CONTEXT_MAIN_ENTITY_LIMIT` (default 8). Selection never includes an
 entity or alias introduced after the block's first paragraph.
 
+After each chapter, a further call merges each entity's previous summary with
+its new facts into a running summary (and does the same for the story recap).
+It receives only stored facts and summaries, never book text. The limits are
+`SUMMARY_MAX_WORDS` (default 400, per summary) and `SUMMARY_ENTITY_LIMIT`
+(default 20 entities per call). Summaries add API charges for each chapter with
+new facts.
+
 Query endpoints enforce the reading position on the server. For example, the
 recap returns supported event facts and characters introduced through position
 42:

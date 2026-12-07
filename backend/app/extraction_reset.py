@@ -16,6 +16,7 @@ from app.models import (
     Job,
     Relationship,
 )
+from app.summaries import discard_summaries_from
 
 
 @dataclass(frozen=True)
@@ -36,8 +37,10 @@ def discard_extraction_range(
     """Delete extracted notes, jobs, and checkpoints of a chapter range.
 
     The range grows to cover every extraction job that overlaps it, because a job's
-    checkpoints must stay contiguous and cannot be trimmed. Book text and the reading
-    position are never touched.
+    checkpoints must stay contiguous and cannot be trimmed. Summaries are discarded from
+    the range start to the end of the book, because later ones build on earlier ones; the
+    next extraction run rebuilds them. Book text and the reading position are never
+    touched.
     """
     book = session.get(Book, book_id)
     if book is None:
@@ -89,6 +92,7 @@ def discard_extraction_range(
         if _overlaps(job, discarded):
             session.delete(job)
 
+    discard_summaries_from(session, book_id, start_position)
     in_range = (Fact.position >= start_position, Fact.position <= end_position)
     session.execute(delete(Fact).where(Fact.book_id == book_id, *in_range))
     session.execute(

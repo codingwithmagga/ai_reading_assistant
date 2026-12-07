@@ -222,6 +222,46 @@ longer matches the book).
   are moved back to this block's position.
 - Logs name only chapter and block indexes, never book text or model output.
 
+### Rolling summaries
+
+After the last block of a chapter, the extraction job runs one summarization
+step for that chapter (`app/summaries.py`, `app/summarizer.py`). It never
+sees book text: for each entity with facts newer than its latest summary from an
+earlier chapter, the call gets that previous summary, the entity's name, type,
+and aliases known by the chapter end, and the new facts (text, kind, chapter).
+The story recap gets the previous recap and the new `event` facts. Entities are
+identified by short references (`e0`, `e1`, …) that the server maps back, and
+the answer must contain exactly one summary per supplied entity.
+
+- Storage: `entity_summaries` (`entity_id` NULL = story recap) at the chapter's
+  end position; only chapters with new facts produce a row. A
+  `summary_checkpoints` row per chapter marks that its step ran. Both belong to
+  the book, not to a job, because summaries chain across the chapters of all
+  jobs.
+- Spoilers: a summary's input contains only facts with
+  `position <= chapter end`, and a summary is stored at the chapter end, so a
+  query at position `p` may use the latest summary with `position <= p`.
+- Batching: more than `SUMMARY_ENTITY_LIMIT` entities split a chapter into
+  several calls; the story recap goes with the first. `SUMMARY_MAX_WORDS` is
+  passed as the length limit.
+- Failures: an answer that stays invalid after `OPENAI_MAX_ATTEMPTS`
+  (`InvalidSummaryOutputError`) marks the chapter's checkpoint as skipped and
+  the job continues; because input is "everything newer than the latest
+  summary", the next chapter catches up on the skipped chapter's facts.
+  Infrastructure errors end the job like extraction errors, and a stop request
+  is honored before each summary step. The job reports `skipped_summaries`,
+  counted for the whole book.
+- Rebuilding: re-extraction (`discard_extraction_range`) deletes summaries and
+  summary checkpoints from the first discarded chapter to the end of the book,
+  because later summaries build on earlier ones. Every run summarizes all fully
+  extracted chapters without a checkpoint, including chapters after its own
+  range. A retry run (`retry-skipped`) repeats skipped summary steps and, if it
+  retries skipped blocks, rebuilds summaries from the first retried block's
+  chapter on.
+- Not yet: summaries are not returned by the reading API (plan step 3); length
+  tiers by importance and series context are a later step (see
+  `docs/SUMMARY_REWORK_PLAN.md`).
+
 ## API changes
 
 Keep API request and response schemas explicit. Validate incoming requests and

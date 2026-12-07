@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.extraction_jobs import process_extraction_job, recover_interrupted_extraction_jobs
 from app.models import Book, Chapter, ExtractionCheckpoint, Job, Paragraph
 from tests.api_helpers import build_test_epub
+from tests.summary_fakes import RecordingSummarizer
 from tests.test_extraction_jobs import FakeExtractor as QueueFakeExtractor
 
 
@@ -302,7 +303,12 @@ def test_queue_runs_pending_jobs_one_at_a_time_in_creation_order(
                 )
             )
             started.append(job_id)
-            process_extraction_job(session, job_id, extractor=QueueFakeExtractor())
+            process_extraction_job(
+                session,
+                job_id,
+                extractor=QueueFakeExtractor(),
+                summarizer=RecordingSummarizer(),
+            )
 
     monkeypatch.setattr("app.books.run_extraction_job_background", lambda job_id: None)
     job_ids = [

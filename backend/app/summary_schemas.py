@@ -1,0 +1,77 @@
+"""Input and output of the per-chapter summarization call.
+
+The call never sees book text: it gets previous summaries and stored facts, each
+identified by a short reference that the server maps back to an entity.
+"""
+
+from typing import Annotated
+
+from pydantic import Field, StringConstraints
+
+from app.extraction_schemas import EntityType, FactKind, StrictModel
+
+EntityReference = Annotated[
+    str,
+    StringConstraints(pattern=r"^e[0-9]{1,6}$", min_length=2, max_length=7),
+]
+SummaryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class SummaryFact(StrictModel):
+    text: str
+    kind: FactKind
+    chapter_index: int
+
+
+class StoryEvent(StrictModel):
+    entity_name: str
+    text: str
+    chapter_index: int
+
+
+class EntitySummaryInput(StrictModel):
+    reference: EntityReference
+    canonical_name: str
+    entity_type: EntityType
+    aliases: list[str]
+    previous_summary: str | None
+    new_facts: list[SummaryFact] = Field(min_length=1)
+
+
+class StorySummaryInput(StrictModel):
+    previous_summary: str | None
+    new_events: list[StoryEvent] = Field(min_length=1)
+
+
+class EntitySummaryOutput(StrictModel):
+    entity_ref: EntityReference
+    summary: SummaryText
+
+
+class ChapterSummaries(StrictModel):
+    entities: list[EntitySummaryOutput] = Field(max_length=500)
+    story_summary: SummaryText | None
+
+
+def validate_summary_references(
+    result: ChapterSummaries,
+    entities: list[EntitySummaryInput],
+    story: StorySummaryInput | None,
+) -> ChapterSummaries:
+    """Require exactly one summary per supplied entity, and a story recap only if asked."""
+    expected = [entity.reference for entity in entities]
+    returned = [item.entity_ref for item in result.entities]
+    if len(set(returned)) != len(returned):
+        raise ValueError("entities: each entity_ref may appear only once.")
+    if set(returned) != set(expected):
+        missing = sorted(set(expected) - set(returned))
+        unknown = sorted(set(returned) - set(expected))
+        raise ValueError(
+            f"entities: return one summary for each supplied entity; missing={missing}, "
+            f"unknown={unknown}."
+        )
+    if (story is None) != (result.story_summary is None):
+        raise ValueError(
+            "story_summary: required when story is supplied, otherwise it must be null."
+        )
+    return result

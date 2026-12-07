@@ -23,6 +23,13 @@ from app.openai_extractor import (
     InvalidExtractionOutputError,
     OpenAIChapterExtractor,
 )
+from app.summaries import (
+    discard_skipped_summaries,
+    discard_summaries_from,
+    pending_summary_chapters,
+    summarize_chapter,
+)
+from app.summarizer import ChapterSummarizer, OpenAIChapterSummarizer
 
 logger = logging.getLogger(__name__)
 
@@ -298,6 +305,7 @@ def process_extraction_job(
     job_id: str,
     *,
     extractor: ChapterExtractor | None = None,
+    summarizer: ChapterSummarizer | None = None,
     settings: Settings | None = None,
 ) -> Job:
     job = session.get(Job, job_id)
@@ -321,6 +329,7 @@ def process_extraction_job(
 
     effective_settings = settings or get_settings()
     worker = extractor or OpenAIChapterExtractor(effective_settings)
+    summary_worker = summarizer or OpenAIChapterSummarizer(effective_settings)
     chapters = list(
         session.scalars(
             select(Chapter).where(Chapter.book_id == book.id).order_by(Chapter.index, Chapter.id)
@@ -377,6 +386,7 @@ def process_extraction_job(
             book,
             chapters,
             worker,
+            summary_worker,
             effective_settings,
             worker_id,
         )
@@ -479,6 +489,7 @@ def _process_chapters(
     book: Book,
     chapters: Sequence[Chapter],
     extractor: ChapterExtractor,
+    summarizer: ChapterSummarizer,
     settings: Settings,
     worker_id: str,
 ) -> None:
@@ -522,6 +533,11 @@ def _process_chapters(
     }
     if not set(checkpoint_map) <= expected_checkpoint_keys:
         raise ValueError("Der Job enthält Checkpoints außerhalb der Kapitelblöcke.")
+
+    if job.retry_skipped:
+        _prepare_summary_retry(session, job, book, chapters, existing_checkpoints)
+        _renew_lease(session, job, worker_id, settings)
+        session.commit()
 
     completed_blocks = 0
     for chapter in chapters:
@@ -636,6 +652,68 @@ def _process_chapters(
                     "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
                 )
             session.commit()
+        _summarize_pending_chapters(session, job, book, summarizer, settings, worker_id, chapter)
+    # Chapters after this job's range were extracted earlier, but their summaries may have
+    # been discarded because they build on chapters this job extracted again.
+    _summarize_pending_chapters(session, job, book, summarizer, settings, worker_id, None)
+
+
+def _prepare_summary_retry(
+    session: Session,
+    job: Job,
+    book: Book,
+    chapters: Sequence[Chapter],
+    checkpoints: Sequence[ExtractionCheckpoint],
+) -> None:
+    """A retry run tries skipped summaries again, and a re-extracted block adds facts that
+    every summary from its chapter on must include."""
+    discard_skipped_summaries(session, book.id)
+    skipped_indexes = [c.chapter_index for c in checkpoints if c.skipped]
+    if skipped_indexes:
+        first = next(c for c in chapters if c.index == min(skipped_indexes))
+        discard_summaries_from(session, book.id, first.start_position)
+
+
+def _summarize_pending_chapters(
+    session: Session,
+    job: Job,
+    book: Book,
+    summarizer: ChapterSummarizer,
+    settings: Settings,
+    worker_id: str,
+    up_to: Chapter | None,
+) -> None:
+    pending = pending_summary_chapters(
+        session,
+        book.id,
+        current_job_id=job.id,
+        max_chapter_index=None if up_to is None else up_to.index,
+    )
+    for chapter in pending:
+        stop_request = session.scalar(select(Job.stop_request).where(Job.id == job.id))
+        if stop_request is not None:
+            raise ExtractionStopped(stop_request)
+        _renew_lease(session, job, worker_id, settings)
+        session.commit()
+        outcome = summarize_chapter(session, book.id, chapter, summarizer, settings)
+        job.input_tokens += outcome.input_tokens
+        job.output_tokens += outcome.output_tokens
+        claim = session.execute(
+            update(Job)
+            .where(*_lease_held(job, worker_id))
+            .values(
+                input_tokens=job.input_tokens,
+                output_tokens=job.output_tokens,
+                lease_expires_at=datetime.now(UTC) + timedelta(seconds=_lease_seconds(settings)),
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if claim.rowcount != 1:
+            session.rollback()
+            raise ExtractionJobBusyError(
+                "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
+            )
+        session.commit()
 
 
 def _lease_held(job: Job, worker_id: str) -> tuple:

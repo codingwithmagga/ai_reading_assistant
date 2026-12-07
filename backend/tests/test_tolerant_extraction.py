@@ -39,6 +39,7 @@ from app.openai_extractor import (
     ResponsesAPI,
 )
 from tests.api_helpers import build_test_epub
+from tests.summary_fakes import RecordingSummarizer
 from tests.test_extraction_jobs import _create_parsed_book, _run
 from tests.test_openai_extractor import FakeResponses
 
@@ -193,8 +194,9 @@ def test_invalid_model_answer_skips_the_block_and_the_job_continues(session: Ses
         (1, 0, False),
     ]
     assert ChapterExtraction.model_validate_json(checkpoints[0].result_json) == EMPTY
-    assert completed.input_tokens == 20 + 8 + 8
-    assert completed.output_tokens == 6 + 4 + 4
+    # Plus one summary call for the chapter with the fact.
+    assert completed.input_tokens == 20 + 8 + 8 + 7
+    assert completed.output_tokens == 6 + 4 + 4 + 3
     assert len(session.scalars(select(Fact).where(Fact.book_id == book.id)).all()) == 1
 
 
@@ -210,7 +212,13 @@ def test_answer_that_stays_invalid_after_all_attempts_is_skipped(session: Sessio
     responses = FakeResponses(["{}", "{}"])
     worker = OpenAIChapterExtractor(settings, client=cast(ResponsesAPI, responses))
 
-    completed = process_extraction_job(session, job.id, extractor=worker, settings=settings)
+    completed = process_extraction_job(
+        session,
+        job.id,
+        extractor=worker,
+        settings=settings,
+        summarizer=RecordingSummarizer(),
+    )
 
     assert completed.status == "completed"
     assert completed.skipped_blocks == 1
@@ -273,7 +281,7 @@ def test_retry_skipped_blocks_extracts_only_those_with_earlier_context(
         "Marta",
     ]
     assert finished.skipped_blocks == 1
-    assert finished.input_tokens == tokens_before + 8 + 20
+    assert finished.input_tokens == tokens_before + 8 + 20 + 7
     assert [c.skipped for c in finished.extraction_checkpoints] == [False, False, True]
     assert len(session.scalars(select(Fact).where(Fact.book_id == book.id)).all()) == 1
     assert finished.last_completed_chapter_index == 1
@@ -328,7 +336,13 @@ def test_duplicate_canonical_names_in_one_answer_do_not_abort_the_job(session: S
     responses = FakeResponses([answer])
     worker = OpenAIChapterExtractor(settings, client=cast(ResponsesAPI, responses))
 
-    completed = process_extraction_job(session, job.id, extractor=worker, settings=settings)
+    completed = process_extraction_job(
+        session,
+        job.id,
+        extractor=worker,
+        settings=settings,
+        summarizer=RecordingSummarizer(),
+    )
 
     assert completed.status == "completed"
     assert completed.skipped_blocks == 0
@@ -359,7 +373,12 @@ def _run_api_job(client: TestClient, monkeypatch: pytest.MonkeyPatch, extractor)
     def run_job(job_id: str) -> None:
         queued.append(job_id)
         with Session(client.app.state.test_engine) as session:
-            process_extraction_job(session, job_id, extractor=extractor)
+            process_extraction_job(
+                session,
+                job_id,
+                extractor=extractor,
+                summarizer=RecordingSummarizer(),
+            )
 
     monkeypatch.setattr("app.books.run_extraction_job_background", run_job)
     job_id = client.post(f"/books/{book_id}/extraction-jobs").json()["id"]

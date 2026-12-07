@@ -59,20 +59,30 @@ export function ExtractionStatus({
               </Typography>
             </div>
           )}
-          {extraction.skippedBlocks > 0 && (
+          {extraction.skippedBlocks + extraction.skippedSummaries > 0 && (
             <div className="extraction-skipped">
-              <Typography variant="body2" color="text.secondary">
-                {copy.extractionSkippedBlocks.replace(
-                  "{count}",
-                  String(extraction.skippedBlocks),
-                )}
-              </Typography>
+              {extraction.skippedBlocks > 0 && (
+                <Typography variant="body2" color="text.secondary">
+                  {copy.extractionSkippedBlocks.replace(
+                    "{count}",
+                    String(extraction.skippedBlocks),
+                  )}
+                </Typography>
+              )}
+              {extraction.skippedSummaries > 0 && (
+                <Typography variant="body2" color="text.secondary">
+                  {copy.extractionSkippedSummaries.replace(
+                    "{count}",
+                    String(extraction.skippedSummaries),
+                  )}
+                </Typography>
+              )}
               <Button
                 size="small"
                 disabled={!extraction.canRetrySkipped}
                 onClick={() => void extraction.retrySkipped()}
               >
-                {copy.retrySkippedBlocks}
+                {copy.retrySkipped}
               </Button>
             </div>
           )}

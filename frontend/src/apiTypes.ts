@@ -49,6 +49,8 @@ export interface ExtractionJob {
   skipped_blocks: number;
   /** Items of model answers that could not be stored. */
   dropped_items: number;
+  /** Chapters of the book whose summary answer stayed invalid; counted for the whole book. */
+  skipped_summaries: number;
   created_at: string;
 }
 
