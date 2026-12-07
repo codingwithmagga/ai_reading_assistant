@@ -392,7 +392,7 @@ def test_running_job_with_live_lease_is_not_started_twice(session: Session) -> N
         _run(session, job, FakeExtractor())
 
 
-def test_recover_interrupted_extraction_jobs_requeues_stale_and_pending(
+def test_recover_interrupted_extraction_jobs_requeues_stale_earlier_process_and_pending(
     session: Session,
 ) -> None:
     book = _create_parsed_book(session)
@@ -405,27 +405,29 @@ def test_recover_interrupted_extraction_jobs_requeues_stale_and_pending(
     stale.worker_id = "old-worker"
     book.status = "extracting"
 
-    live_book = Book(title="Live", source_hash="d" * 64, status="parsed")
-    live = Chapter(
-        book=live_book,
+    # A restart interrupted this worker: its lease is still valid, but the worker
+    # belonged to an earlier process and nothing processes the job anymore.
+    restarted_book = Book(title="Restarted", source_hash="d" * 64, status="extracting")
+    restarted = Chapter(
+        book=restarted_book,
         index=0,
         start_position=0,
         end_position=0,
-        title="Live",
+        title="Restarted",
     )
-    live_book.paragraphs.append(
-        Paragraph(chapter=live, position=0, text="Live text.")
+    restarted_book.paragraphs.append(
+        Paragraph(chapter=restarted, position=0, text="Restarted text.")
     )
-    live_job = Job(
-        book_id=live_book.id,
+    restarted_job = Job(
+        book_id=restarted_book.id,
         type="extraction",
         status="running",
         progress=10,
         lease_expires_at=datetime.now(UTC) + timedelta(minutes=5),
-        worker_id="live-worker",
+        worker_id="earlier-process-worker",
     )
-    live_book.jobs.append(live_job)
-    session.add(live_book)
+    restarted_book.jobs.append(restarted_job)
+    session.add(restarted_book)
 
     pending_book = Book(title="Pending", source_hash="e" * 64, status="parsed")
     pending = Chapter(
@@ -450,10 +452,11 @@ def test_recover_interrupted_extraction_jobs_requeues_stale_and_pending(
 
     recovered = recover_interrupted_extraction_jobs(session)
 
-    assert {job.id for job in recovered} == {stale.id, pending_job.id}
+    assert {job.id for job in recovered} == {stale.id, restarted_job.id, pending_job.id}
     session.refresh(stale)
     session.refresh(book)
-    session.refresh(live_job)
+    session.refresh(restarted_job)
+    session.refresh(restarted_book)
     assert stale.status == "pending"
     assert stale.lease_expires_at is None
     assert stale.worker_id is None
@@ -461,8 +464,35 @@ def test_recover_interrupted_extraction_jobs_requeues_stale_and_pending(
     assert stale.last_completed_chapter_index == 0
     assert stale.last_completed_block_index == 0
     assert book.status == "parsed"
-    assert live_job.status == "running"
-    assert live_job.worker_id == "live-worker"
+    assert restarted_job.status == "pending"
+    assert restarted_job.lease_expires_at is None
+    assert restarted_job.worker_id is None
+    assert restarted_job.progress == 10
+    assert restarted_book.status == "parsed"
+
+
+def test_recover_keeps_a_job_held_by_a_live_worker_of_this_process(session: Session) -> None:
+    book = _create_parsed_book(session)
+    job = create_extraction_job(session, book.id)
+    job_id = job.id
+    recovered_while_running: list[list[str]] = []
+
+    class RecoveringExtractor(FakeExtractor):
+        def extract_with_usage(self, **kwargs: object) -> ExtractionResponse:
+            with Session(session.get_bind()) as other_session:
+                recovered = recover_interrupted_extraction_jobs(other_session)
+                recovered_while_running.append([recovered_job.id for recovered_job in recovered])
+                running = other_session.get(Job, job_id)
+                assert running is not None
+                assert running.status == "running"
+                assert running.worker_id is not None
+            return super().extract_with_usage(**kwargs)
+
+    completed = _run(session, job, RecoveringExtractor())
+
+    assert recovered_while_running
+    assert all(job_id not in ids for ids in recovered_while_running)
+    assert completed.status == "completed"
 
 
 def test_long_chapter_is_split_into_bounded_contiguous_text_blocks(session: Session) -> None:

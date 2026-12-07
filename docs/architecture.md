@@ -311,6 +311,16 @@ is long enough for the configured timeout and retry budget; it must not be
 shortened to hide long-running requests. An expired or missing lease is stale
 and may be requeued. A live lease blocks a second worker.
 
+The backend runs as a single process (one uvicorn process without `--workers`,
+one in-process queue runner), and each worker gets a fresh `worker_id` per run
+that is registered in memory while the worker runs. During startup a running job
+counts as stale when its lease expired or when its `worker_id` does not belong
+to a live worker of this process: such a lease was left behind by an earlier
+process, for example when `docker compose up --build` recreated the container
+mid-job, so the job resumes right away instead of after the lease expires.
+Running several backend processes against the same database is therefore not
+supported; a starting process would take over the jobs of the others.
+
 The application checks pending and stale extraction jobs during startup and
 requeues them for automatic resume. Processing still claims jobs atomically,
 each block is persisted together with its checkpoint, and a worker that loses
