@@ -314,11 +314,14 @@ describe("notes API client", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: 1 }), { status: 202 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(reExtractBook("book/one")).resolves.toEqual(job);
+    await expect(reExtractBook("book/one", 2, 4)).resolves.toEqual(job);
     expect(fetchMock).toHaveBeenCalledWith("/api/books/book%2Fone/re-extraction", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ min_chapter_index: 2, max_chapter_index: 4 }),
     });
     await expect(reExtractBook("book/one")).rejects.toThrow();
+    expect(() => reExtractBook("book/one", 3, 1)).toThrow(RangeError);
   });
 
   it("validates job-list responses and rejects invalid chapter limits", async () => {

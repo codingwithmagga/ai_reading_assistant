@@ -9,6 +9,7 @@ import {
 } from "@mui/material";
 import { Book } from "./api";
 import { Copy } from "./i18n";
+import { ChapterRangeFields } from "./ChapterRangeFields";
 import { ErrorNotice } from "./ErrorNotice";
 import { useExtraction } from "./useExtraction";
 
@@ -62,43 +63,18 @@ export function ExtractionDialog({
                 {resumeFrom}
               </Typography>
             </>
-          ) : (
-            <>
-              <label htmlFor={`extraction-start-${book.id}`}>
-                {copy.extractionFrom}
-              </label>
-              <select
-                id={`extraction-start-${book.id}`}
-                value={chapterStart}
-                onChange={(event) => changeChapterStart(event.target.value)}
-                disabled={starting}
-              >
-                {chapters?.map((chapter) => (
-                  <option key={chapter.id} value={chapter.index}>
-                    {chapter.title ?? `${copy.chapter} ${chapter.index + 1}`}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
-          <label htmlFor={`extraction-limit-${book.id}`}>
-            {copy.extractionThrough}
-          </label>
-          <select
-            id={`extraction-limit-${book.id}`}
-            value={chapterLimit}
-            onChange={(event) => setChapterLimit(event.target.value)}
+          ) : null}
+          <ChapterRangeFields
+            idPrefix={`extraction-${book.id}`}
+            copy={copy}
+            chapters={chapters}
+            start={chapterStart}
+            limit={chapterLimit}
+            onStartChange={changeChapterStart}
+            onLimitChange={setChapterLimit}
             disabled={starting}
-          >
-            <option value="all">{copy.allChapters}</option>
-            {chapters
-              ?.filter((chapter) => chapter.index >= Number(chapterStart))
-              .map((chapter) => (
-                <option key={chapter.id} value={chapter.index}>
-                  {chapter.title ?? `${copy.chapter} ${chapter.index + 1}`}
-                </option>
-              ))}
-          </select>
+            showStart={resumeFrom === null}
+          />
           <Typography variant="body2" color="text.secondary">
             {copy.extractionRangeWarning}
           </Typography>
