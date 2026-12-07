@@ -42,6 +42,8 @@ const extractionJob: api.ExtractionJob = {
   lease_expires_at: null,
   paused: false,
   stop_request: null,
+  skipped_blocks: 0,
+  dropped_items: 0,
 };
 
 let systemThemeListener: ((event: MediaQueryListEvent) => void) | undefined;
@@ -1040,6 +1042,41 @@ describe("App", () => {
         expect(api.resumeExtractionJob).toHaveBeenCalledWith(book.id, "job-1"),
       );
       expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+    });
+
+    it("shows skipped blocks of a finished extraction and retries only those", async () => {
+      const completed = {
+        ...extractionJob,
+        status: "completed" as const,
+        progress: 100,
+        skipped_blocks: 2,
+      };
+      vi.mocked(api.getBookJobs).mockResolvedValue([completed]);
+      vi.spyOn(api, "retrySkippedExtractionBlocks").mockResolvedValue({
+        ...completed,
+        status: "pending",
+      });
+      render(<App />);
+
+      expect(await screen.findByText("2 Abschnitte übersprungen")).toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Übersprungene Abschnitte wiederholen" }),
+      );
+
+      await waitFor(() =>
+        expect(api.retrySkippedExtractionBlocks).toHaveBeenCalledWith(book.id, "job-1"),
+      );
+      expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+    });
+
+    it("shows no skipped-block notice when nothing was skipped", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...extractionJob, status: "completed", progress: 100 },
+      ]);
+      render(<App />);
+
+      expect(await screen.findByText(/Abgeschlossen/)).toBeInTheDocument();
+      expect(screen.queryByText(/übersprungen/)).not.toBeInTheDocument();
     });
 
     it.each([

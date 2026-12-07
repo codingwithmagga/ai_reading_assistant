@@ -102,6 +102,8 @@ export function isExtractionJob(value: unknown): value is ExtractionJob {
     typeof value.paused === "boolean" &&
     (value.stop_request === null || value.stop_request === "pause" ||
       value.stop_request === "cancel_keep" || value.stop_request === "cancel_discard") &&
+    isNonNegativeInteger(value.skipped_blocks) &&
+    isNonNegativeInteger(value.dropped_items) &&
     isString(value.created_at);
 }
 export function isChapter(value: unknown): value is Chapter & Record<string, unknown> {

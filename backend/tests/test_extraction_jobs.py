@@ -778,9 +778,10 @@ def test_ambiguous_prior_alias_is_not_auto_merged(session: Session) -> None:
     )
     extractor = QueuedExtractor([empty_extraction, fact_extraction, empty_extraction])
 
-    with pytest.raises(ValueError, match="mehrdeutig"):
-        _run(session, job, extractor)
+    completed = _run(session, job, extractor)
 
+    assert completed.status == "completed"
+    assert completed.dropped_items == 1
     assert session.scalar(select(Fact.id).where(Fact.book_id == book.id)) is None
     assert len(extractor.calls[1]["known_entities"]) == 2
 

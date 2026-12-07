@@ -72,6 +72,9 @@ class BackupCheckpoint(BackupModel):
     result_json: str
     input_tokens: Position
     output_tokens: Position
+    # Backups made before skipped blocks existed lack both fields.
+    skipped: bool = False
+    dropped_items: Position = 0
     created_at: datetime
 
 

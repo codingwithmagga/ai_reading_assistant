@@ -130,6 +130,8 @@ class JobResponse(BaseModel):
     lease_expires_at: datetime | None
     paused: bool
     stop_request: str | None
+    skipped_blocks: int
+    dropped_items: int
     created_at: datetime
 
     @field_validator("lease_expires_at", "created_at")

@@ -198,19 +198,28 @@ def test_chapter_extraction_rejects_invalid_or_unexpected_fields(payload: dict) 
         ChapterExtraction.model_validate(payload)
 
 
-def test_chapter_extraction_rejects_duplicate_entity_names() -> None:
-    with pytest.raises(ValidationError, match="eindeutig"):
-        ChapterExtraction.model_validate(
-            {
-                "entities": [
-                    {"canonical_name": "Marta", "entity_type": "person", "first_mention_ref": "p0"},
-                    {"canonical_name": "marta", "entity_type": "person", "first_mention_ref": "p0"},
-                ],
-                "aliases": [],
-                "facts": [],
-                "relationships": [],
-            }
-        )
+def test_normalization_merges_duplicate_entity_names_keeping_the_earliest_mention() -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {"canonical_name": "Marta", "entity_type": "person", "first_mention_ref": "p1"},
+                {"canonical_name": "marta", "entity_type": "group", "first_mention_ref": "p0"},
+                {"canonical_name": "Dorf", "entity_type": "place", "first_mention_ref": "p0"},
+            ],
+            "aliases": [],
+            "facts": [],
+            "relationships": [],
+        }
+    )
+
+    normalized = normalize_extraction(
+        result, [ChapterParagraph(reference="p0", text="marta im Dorf")], []
+    )
+
+    assert [(e.canonical_name, e.entity_type.value) for e in normalized.entities] == [
+        ("marta", "group"),
+        ("Dorf", "place"),
+    ]
 
 
 def test_reference_validation_repairs_unknown_entity_reference() -> None:

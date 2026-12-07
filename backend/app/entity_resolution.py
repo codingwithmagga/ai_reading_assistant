@@ -28,6 +28,10 @@ from app.series_scope import ScopedEntity, link_entities, list_scoped_entities, 
 logger = logging.getLogger(__name__)
 
 
+class AmbiguousReferenceError(ValueError):
+    """A name or alias matches several entities at the requested position."""
+
+
 @dataclass
 class _ContextEntry:
     """One entry of the extraction context: an entity, linked across volumes."""
@@ -168,11 +172,14 @@ def persist_block_extraction(
     paragraphs: list[Paragraph],
     extraction: ChapterExtraction,
     known_entities: Sequence[KnownEntity] = (),
-) -> None:
-    """Store a validated extraction.
+) -> int:
+    """Store a validated extraction and return how many items had to be dropped.
 
     `known_entities` is the context the model was given. Entities of it that only exist
     in earlier volumes of a series are created in this book at their first use here.
+    An item that names an ambiguous or unknown entity, or an alias of another entity, is
+    dropped and counted; the rest of the block is kept. Structural problems (a chapter
+    or paragraphs that do not belong together) still raise.
     """
     if not paragraphs:
         raise ValueError("Eine Extraktion benötigt mindestens einen Absatz.")
@@ -188,6 +195,18 @@ def persist_block_extraction(
         raise ValueError("Ein Absatz der Extraktion liegt außerhalb des aktuellen Kapitels.")
 
     resolver = _EntityResolver(session, book.id, known_entities)
+    dropped_items = 0
+
+    def resolve_or_drop(name: str, position: int) -> Entity | None:
+        nonlocal dropped_items
+        try:
+            entity = resolver.find_or_inherit(name, position)
+        except AmbiguousReferenceError:
+            entity = None
+        if entity is None:
+            dropped_items += 1
+        return entity
+
     def reference_position(reference: str) -> int | None:
         for index, paragraph in enumerate(paragraphs):
             if reference == f"p{index}":
@@ -250,7 +269,11 @@ def persist_block_extraction(
         entity_position = first_evidence_position(item.canonical_name)
         if entity_position is None:
             continue
-        entity = resolver.find(item.canonical_name, entity_position)
+        try:
+            entity = resolver.find(item.canonical_name, entity_position)
+        except AmbiguousReferenceError:
+            dropped_items += 1
+            continue
         if entity is not None:
             if entity.type != item.entity_type.value:
                 # The first classification wins; one inconsistent model answer must not
@@ -286,17 +309,23 @@ def persist_block_extraction(
             alias_position = first_evidence_position(item.entity_name)
         if alias_position is None:
             continue
-        entity = resolver.find_or_inherit(item.entity_name, alias_position)
+        entity = resolve_or_drop(item.entity_name, alias_position)
         if entity is None:
             continue
-        alias_owner = resolver.find(item.alias, alias_position)
+        try:
+            alias_owner = resolver.find(item.alias, alias_position)
+            existing_alias = resolver.find_alias(item.alias, alias_position)
+        except AmbiguousReferenceError:
+            dropped_items += 1
+            continue
         if alias_owner is not None and alias_owner.id != entity.id:
+            dropped_items += 1
             continue
         if normalize_entity_name(item.alias) == normalize_entity_name(entity.canonical_name):
             continue
-        existing_alias = resolver.find_alias(item.alias, alias_position)
         if existing_alias is not None and existing_alias.entity_id != entity.id:
-            raise ValueError(f"Der Alias {item.alias!r} ist an dieser Stelle mehrdeutig.")
+            dropped_items += 1
+            continue
 
         stored_alias = next(
             (
@@ -335,7 +364,7 @@ def persist_block_extraction(
         )
         if fact_position is None:
             continue
-        entity = resolver.find_or_inherit(item.entity_name, fact_position)
+        entity = resolve_or_drop(item.entity_name, fact_position)
         if entity is None:
             continue
         fact_key = (entity.id, fact_position, item.kind.value, item.text)
@@ -365,8 +394,8 @@ def persist_block_extraction(
         position = relationship_position(item.entity_a_name, item.entity_b_name)
         if position is None:
             continue
-        entity_a = resolver.find_or_inherit(item.entity_a_name, position)
-        entity_b = resolver.find_or_inherit(item.entity_b_name, position)
+        entity_a = resolve_or_drop(item.entity_a_name, position)
+        entity_b = resolve_or_drop(item.entity_b_name, position)
         if entity_a is None or entity_b is None:
             continue
         relationship_key = (
@@ -389,6 +418,7 @@ def persist_block_extraction(
         existing_relationships.add(relationship_key)
 
     session.flush()
+    return dropped_items
 
 
 class _EntityResolver:
@@ -439,7 +469,9 @@ class _EntityResolver:
             if alias.first_position <= position and entity.first_position <= position:
                 candidates[entity.id] = entity
         if len(candidates) > 1:
-            raise ValueError(f"Die Entitätsreferenz {name!r} ist an dieser Stelle mehrdeutig.")
+            raise AmbiguousReferenceError(
+                f"Die Entitätsreferenz {name!r} ist an dieser Stelle mehrdeutig."
+            )
         return next(iter(candidates.values()), None)
 
     def find_or_inherit(self, name: str, position: int) -> Entity | None:
@@ -502,16 +534,10 @@ class _EntityResolver:
             if entity.first_position <= position
         )
         if len(entity_ids) > 1:
-            raise ValueError(f"Der Alias {alias_text!r} ist an dieser Stelle mehrdeutig.")
-        return candidates[0] if candidates else None
-
-    def require(self, name: str, position: int) -> Entity:
-        entity = self.find(name, position)
-        if entity is None:
-            raise ValueError(
-                f"Die Entitätsreferenz {name!r} ist an dieser Stelle nicht im erlaubten Kontext."
+            raise AmbiguousReferenceError(
+                f"Der Alias {alias_text!r} ist an dieser Stelle mehrdeutig."
             )
-        return entity
+        return candidates[0] if candidates else None
 
 
 def _entity_id(book_id: str, entity_type: EntityType, canonical_name: str) -> str:

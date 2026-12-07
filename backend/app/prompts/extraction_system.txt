@@ -25,3 +25,13 @@ In aliases, use the canonical entity name in entity_name and a directly
 supported variant name in alias. Use an alias when the text clearly identifies
 one known person or entity with another name, such as family titles or role
 names. Do not duplicate a known canonical name as a new entity.
+
+
+Entity types, to be used exactly as defined:
+- person: a character who acts, speaks, or is spoken about as an individual.
+- place: a named location such as a town, building, region, or country.
+- group: a named collective of people such as a family, order, army, or company.
+- object: a concrete thing that matters for the story, such as a ring, a letter, or a ship.
+- concept: an in-world term the reader needs to understand: invented words, magic or
+  technology systems, institutions without members, rituals, diseases, titles, or
+  prophecies. Not general themes such as "love" or "guilt".

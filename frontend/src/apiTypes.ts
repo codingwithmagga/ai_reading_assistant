@@ -45,6 +45,10 @@ export interface ExtractionJob {
   /** A paused job stays "pending" but is skipped by the queue. */
   paused: boolean;
   stop_request: ExtractionStopRequest | null;
+  /** Text blocks whose model answer stayed invalid; they produced no notes. */
+  skipped_blocks: number;
+  /** Items of model answers that could not be stored. */
+  dropped_items: number;
   created_at: string;
 }
 

@@ -56,7 +56,9 @@ Useful integration-test coverage in this project includes:
 - Extraction job processing, persistence, and resume behavior using a fake
   extractor; test the API-to-database flow where these boundaries need to be
   verified together (`test_extraction_jobs.py` and
-  `test_workflow_integration.py`).
+  `test_workflow_integration.py`). Tolerant extraction (dropped items, skipped
+  blocks, retry of skipped blocks, backup of skipped checkpoints) is covered in
+  `test_tolerant_extraction.py`.
 - Entity, alias, fact, relationship, lookup, recap, and notes-export endpoints
   with real database data and spoiler-boundary positions
   (`test_lookup_api.py`).

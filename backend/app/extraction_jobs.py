@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from math import floor
@@ -22,6 +23,11 @@ from app.openai_extractor import (
     InvalidExtractionOutputError,
     OpenAIChapterExtractor,
 )
+
+logger = logging.getLogger(__name__)
+
+# Stored for a skipped block: it carries no notes.
+_EMPTY_EXTRACTION = ChapterExtraction(entities=[], aliases=[], facts=[], relationships=[])
 
 
 class ExtractionJobAlreadyActiveError(RuntimeError):
@@ -389,6 +395,7 @@ def process_extraction_job(
                 status="completed",
                 progress=100,
                 stop_request=None,
+                retry_skipped=False,
                 lease_expires_at=None,
                 worker_id=None,
             )
@@ -401,6 +408,7 @@ def process_extraction_job(
             )
         job.status = "completed"
         job.progress = 100
+        job.retry_skipped = False
         job.lease_expires_at = None
         job.worker_id = None
         book.status = (
@@ -521,121 +529,134 @@ def _process_chapters(
             checkpoint_key = (chapter.index, block_index)
             checkpoint = checkpoint_map.get(checkpoint_key)
 
-            if checkpoint is None:
-                stop_request = session.scalar(select(Job.stop_request).where(Job.id == job.id))
-                if stop_request is not None:
-                    raise ExtractionStopped(stop_request)
-                later_checkpoints = [
-                    item for key, item in checkpoint_map.items() if key > checkpoint_key
-                ]
-                if later_checkpoints:
-                    raise ValueError(
-                        "Ein späterer Checkpoint liegt vor einem fehlenden Kapitelblock."
-                    )
+            if checkpoint is not None and (
+                checkpoint.first_paragraph_position != block[0].position
+                or checkpoint.paragraph_count != len(block)
+            ):
+                raise ValueError("Ein Checkpoint passt nicht mehr zu den Buchabsätzen.")
+            retrying = checkpoint is not None and checkpoint.skipped and job.retry_skipped
+            if checkpoint is not None and not retrying:
+                completed_blocks += 1
+                ChapterExtraction.model_validate_json(checkpoint.result_json)
+                continue
 
-                request_paragraphs = [
-                    ChapterParagraph(reference=f"p{index}", text=paragraph.text)
-                    for index, paragraph in enumerate(block)
-                ]
-                lease_expires_at = datetime.now(UTC) + timedelta(
-                    seconds=_lease_seconds(settings)
-                )
-                lease_renewal = session.execute(
-                    update(Job)
-                    .where(
-                        Job.id == job.id,
-                        Job.status == "running",
-                        Job.worker_id == worker_id,
-                        or_(
-                            Job.lease_expires_at.is_(None),
-                            Job.lease_expires_at > datetime.now(UTC),
-                        ),
-                    )
-                    .values(lease_expires_at=lease_expires_at)
-                    .execution_options(synchronize_session=False)
-                )
-                if lease_renewal.rowcount != 1:
-                    session.rollback()
-                    raise ExtractionJobBusyError(
-                        "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
-                    )
-                session.commit()
-                known_entities = known_entities_at_position(
-                    session,
-                    book.id,
-                    block[0].position - 1,
-                    block_text=" ".join(paragraph.text for paragraph in block),
-                    entity_limit=settings.extraction_context_entity_limit,
-                    main_entity_limit=settings.extraction_context_main_entity_limit,
-                )
+            stop_request = session.scalar(select(Job.stop_request).where(Job.id == job.id))
+            if stop_request is not None:
+                raise ExtractionStopped(stop_request)
+            if checkpoint is None and any(key > checkpoint_key for key in checkpoint_map):
+                raise ValueError("Ein späterer Checkpoint liegt vor einem fehlenden Kapitelblock.")
+
+            _renew_lease(session, job, worker_id, settings)
+            session.commit()
+            known_entities = known_entities_at_position(
+                session,
+                book.id,
+                block[0].position - 1,
+                block_text=" ".join(paragraph.text for paragraph in block),
+                entity_limit=settings.extraction_context_entity_limit,
+                main_entity_limit=settings.extraction_context_main_entity_limit,
+            )
+            try:
                 response = extractor.extract_with_usage(
                     chapter_title=chapter.title,
-                    paragraphs=request_paragraphs,
+                    paragraphs=[
+                        ChapterParagraph(reference=f"p{index}", text=paragraph.text)
+                        for index, paragraph in enumerate(block)
+                    ],
                     known_entities=known_entities,
                 )
-                persist_block_extraction(
+            except InvalidExtractionOutputError as error:
+                # The answer stays unusable; the block yields no notes and the job goes on.
+                # Chapter and block numbers are safe to log, the book text is not.
+                logger.warning(
+                    "Extraction block skipped: chapter=%s block=%s",
+                    chapter.index,
+                    block_index,
+                )
+                skipped = True
+                extraction = _EMPTY_EXTRACTION
+                dropped_items = 0
+                input_tokens, output_tokens = error.input_tokens, error.output_tokens
+            else:
+                skipped = False
+                extraction = response.extraction
+                dropped_items = persist_block_extraction(
                     session,
                     book=book,
                     chapter=chapter,
                     paragraphs=block,
-                    extraction=response.extraction,
+                    extraction=extraction,
                     known_entities=known_entities,
                 )
+                input_tokens, output_tokens = response.input_tokens, response.output_tokens
+
+            if checkpoint is None:
                 checkpoint = ExtractionCheckpoint(
                     job_id=job.id,
                     chapter_index=chapter.index,
                     block_index=block_index,
                     first_paragraph_position=block[0].position,
                     paragraph_count=len(block),
-                    result_json=response.extraction.model_dump_json(),
-                    input_tokens=response.input_tokens,
-                    output_tokens=response.output_tokens,
+                    result_json=extraction.model_dump_json(),
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    skipped=skipped,
+                    dropped_items=dropped_items,
                 )
                 session.add(checkpoint)
                 job.last_completed_chapter_index = chapter.index
                 job.last_completed_block_index = block_index
-                job.input_tokens += response.input_tokens
-                job.output_tokens += response.output_tokens
                 completed_blocks += 1
                 job.progress = floor(completed_blocks * 100 / total_blocks)
-                renewed_at_completion = datetime.now(UTC) + timedelta(
-                    seconds=_lease_seconds(settings)
-                )
-                checkpoint_claim = session.execute(
-                    update(Job)
-                    .where(
-                        Job.id == job.id,
-                        Job.status == "running",
-                        Job.worker_id == worker_id,
-                        or_(
-                            Job.lease_expires_at.is_(None),
-                            Job.lease_expires_at > datetime.now(UTC),
-                        ),
-                    )
-                    .values(
-                        progress=job.progress,
-                        last_completed_chapter_index=job.last_completed_chapter_index,
-                        last_completed_block_index=job.last_completed_block_index,
-                        input_tokens=job.input_tokens,
-                        output_tokens=job.output_tokens,
-                        lease_expires_at=renewed_at_completion,
-                    )
-                    .execution_options(synchronize_session=False)
-                )
-                if checkpoint_claim.rowcount != 1:
-                    session.rollback()
-                    raise ExtractionJobBusyError(
-                        "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
-                    )
-                session.commit()
             else:
-                if checkpoint.first_paragraph_position != block[
-                    0
-                ].position or checkpoint.paragraph_count != len(block):
-                    raise ValueError("Ein Checkpoint passt nicht mehr zu den Buchabsätzen.")
-                completed_blocks += 1
+                checkpoint.result_json = extraction.model_dump_json()
+                checkpoint.input_tokens += input_tokens
+                checkpoint.output_tokens += output_tokens
+                checkpoint.skipped = skipped
+                checkpoint.dropped_items = dropped_items
+            job.input_tokens += input_tokens
+            job.output_tokens += output_tokens
+            checkpoint_claim = session.execute(
+                update(Job)
+                .where(*_lease_held(job, worker_id))
+                .values(
+                    progress=job.progress,
+                    last_completed_chapter_index=job.last_completed_chapter_index,
+                    last_completed_block_index=job.last_completed_block_index,
+                    input_tokens=job.input_tokens,
+                    output_tokens=job.output_tokens,
+                    lease_expires_at=datetime.now(UTC)
+                    + timedelta(seconds=_lease_seconds(settings)),
+                )
+                .execution_options(synchronize_session=False)
+            )
+            if checkpoint_claim.rowcount != 1:
+                session.rollback()
+                raise ExtractionJobBusyError(
+                    "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
+                )
+            session.commit()
 
-            ChapterExtraction.model_validate_json(checkpoint.result_json)
+
+def _lease_held(job: Job, worker_id: str) -> tuple:
+    return (
+        Job.id == job.id,
+        Job.status == "running",
+        Job.worker_id == worker_id,
+        or_(Job.lease_expires_at.is_(None), Job.lease_expires_at > datetime.now(UTC)),
+    )
+
+
+def _renew_lease(session: Session, job: Job, worker_id: str, settings: Settings) -> None:
+    renewal = session.execute(
+        update(Job)
+        .where(*_lease_held(job, worker_id))
+        .values(lease_expires_at=datetime.now(UTC) + timedelta(seconds=_lease_seconds(settings)))
+        .execution_options(synchronize_session=False)
+    )
+    if renewal.rowcount != 1:
+        session.rollback()
+        raise ExtractionJobBusyError("Ein anderer Worker besitzt die Lease dieses Extraktionsjobs.")
 
 
 def _make_blocks(paragraphs: Sequence[Paragraph], settings: Settings) -> list[list[Paragraph]]:

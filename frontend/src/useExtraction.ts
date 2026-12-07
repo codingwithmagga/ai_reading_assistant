@@ -9,6 +9,7 @@ import {
   pauseExtractionJob,
   reExtractBook,
   resumeExtractionJob,
+  retrySkippedExtractionBlocks,
   startExtractionJob,
 } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
@@ -209,6 +210,10 @@ export function useExtraction(book: Book, copy: Copy) {
   const resume = () =>
     job && runJobAction(async () => setJob(await resumeExtractionJob(book.id, job.id)));
 
+  const retrySkipped = () =>
+    job &&
+    runJobAction(async () => setJob(await retrySkippedExtractionBlocks(book.id, job.id)));
+
   async function cancel(keepNotes: boolean) {
     setCancelDialogOpen(false);
     if (!job) {
@@ -297,6 +302,10 @@ export function useExtraction(book: Book, copy: Copy) {
     canCancel: !loading && !starting && (isActive || paused) && !cancelRequested,
     pause,
     resume,
+    skippedBlocks: job?.skipped_blocks ?? 0,
+    canRetrySkipped:
+      !loading && !starting && job?.status === "completed" && job.skipped_blocks > 0,
+    retrySkipped,
     cancel,
     cancelDialogOpen,
     openCancelDialog: () => setCancelDialogOpen(true),

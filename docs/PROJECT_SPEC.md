@@ -168,8 +168,8 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
      accept positions invented by the model. Reject invalid references.
    - Before persistence, validate that entities and aliases are available by
      each fact, alias, and relationship's paragraph. Retry invalid model
-     output with reference-specific feedback, and fail after the configured
-     attempts. The persistence layer independently enforces the same boundary.
+     output with reference-specific feedback, and skip the block after the
+     configured attempts (see below). The persistence layer independently enforces the same boundary.
 3. **Progress and resumption:** Save job status per chapter so interrupted
    runs can resume. Users can select an inclusive start and end section to
    exclude front or back matter from extraction without changing reader text.
@@ -183,6 +183,11 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    is requeued from the last completed checkpoint. Live leases remain protected
    against concurrent workers, and the UI offers an explicit resume action once
    a running lease is expired.
+   Invalid single items (ambiguous or unknown entity or alias references) are
+   dropped and counted; duplicate entity names within one answer are merged. A
+   text block whose answer stays invalid after all attempts is skipped (no notes
+   for it) and the job continues; the job reports `skipped_blocks` and
+   `dropped_items`, and the book card offers retrying only the skipped blocks.
 4. **Quality checks:** Schema validation, retry invalid JSON, and track token
    costs per book.
 
@@ -300,6 +305,11 @@ block-setting compatibility checks.
   Errors: `job_not_found` (404), `extraction_job_not_pausable`,
   `extraction_job_not_paused`, `extraction_job_not_cancellable`,
   `extraction_job_cancelling` (409).
+- `POST /books/{id}/extraction-jobs/{job_id}/retry-skipped` (HTTP 202: queue a
+  completed job to re-extract only its skipped blocks; the job response
+  includes `skipped_blocks` and `dropped_items`). Errors: `job_not_found`
+  (404), `extraction_job_not_retryable`, `extraction_job_no_skipped_blocks`,
+  `extraction_job_active` (409).
 - `GET /books/{id}/chapters`
 - `GET /books/{id}/content/{chapter_id}` (chapter metadata and ordered
   paragraphs; paragraphs include plain text plus bounded safe rich-text

@@ -1,4 +1,4 @@
-import { LinearProgress, Typography } from "@mui/material";
+import { Button, LinearProgress, Typography } from "@mui/material";
 import { Copy, getExtractionErrorMessage } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
 import { StatusNotice } from "./StatusNotice";
@@ -57,6 +57,23 @@ export function ExtractionStatus({
               <Typography variant="body2" component="span">
                 {job.progress}%
               </Typography>
+            </div>
+          )}
+          {extraction.skippedBlocks > 0 && (
+            <div className="extraction-skipped">
+              <Typography variant="body2" color="text.secondary">
+                {copy.extractionSkippedBlocks.replace(
+                  "{count}",
+                  String(extraction.skippedBlocks),
+                )}
+              </Typography>
+              <Button
+                size="small"
+                disabled={!extraction.canRetrySkipped}
+                onClick={() => void extraction.retrySkipped()}
+              >
+                {copy.retrySkippedBlocks}
+              </Button>
             </div>
           )}
           {job.status === "error" && !cancelled && (
