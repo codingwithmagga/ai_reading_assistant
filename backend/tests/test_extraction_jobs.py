@@ -40,6 +40,7 @@ from app.openai_extractor import (
     OpenAIChapterExtractor,
     ResponsesAPI,
 )
+from tests.summary_fakes import RecordingSummarizer
 from tests.test_openai_extractor import FakeResponses
 
 
@@ -201,6 +202,7 @@ def _run(
         job.id,
         extractor=extractor,
         settings=settings or _settings(),
+        summarizer=RecordingSummarizer(),
     )
 
 
@@ -223,7 +225,13 @@ def test_job_drops_unresolved_entity_facts_without_retry(session: Session) -> No
         openai_max_attempts=2,
     )
     worker = OpenAIChapterExtractor(settings, client=cast(ResponsesAPI, responses))
-    completed = process_extraction_job(session, job.id, extractor=worker, settings=settings)
+    completed = process_extraction_job(
+        session,
+        job.id,
+        extractor=worker,
+        settings=settings,
+        summarizer=RecordingSummarizer(),
+    )
 
     assert completed.status == "completed"
     assert session.scalar(select(Fact.id).where(Fact.book_id == book.id)) is None

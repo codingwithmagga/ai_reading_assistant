@@ -16,6 +16,7 @@ from app.extraction_schemas import (
 from app.models import Book
 from app.openai_extractor import ExtractionResponse
 from tests.api_helpers import build_test_epub
+from tests.summary_fakes import RecordingSummarizer
 
 
 class FakeExtractor:
@@ -78,7 +79,12 @@ def test_upload_extract_and_query_flow_uses_database_positions_and_spoiler_filte
 
     def run_job(job_id: str) -> None:
         with Session(client.app.state.test_engine) as session:
-            process_extraction_job(session, job_id, extractor=FakeExtractor())
+            process_extraction_job(
+                session,
+                job_id,
+                extractor=FakeExtractor(),
+                summarizer=RecordingSummarizer(),
+            )
 
     monkeypatch.setattr("app.books.run_extraction_job_background", run_job)
     started = client.post(f"/books/{book_id}/extraction-jobs")
@@ -89,8 +95,9 @@ def test_upload_extract_and_query_flow_uses_database_positions_and_spoiler_filte
     assert jobs.status_code == 200
     extraction_job = next(job for job in jobs.json() if job["id"] == job_id)
     assert extraction_job["status"] == "completed"
-    assert extraction_job["input_tokens"] == 12
-    assert extraction_job["output_tokens"] == 6
+    # Extraction plus one summary call (7 in, 3 out).
+    assert extraction_job["input_tokens"] == 12 + 7
+    assert extraction_job["output_tokens"] == 6 + 3
 
     with Session(client.app.state.test_engine) as session:
         book = session.get(Book, book_id)

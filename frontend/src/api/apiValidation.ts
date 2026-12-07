@@ -104,6 +104,7 @@ export function isExtractionJob(value: unknown): value is ExtractionJob {
       value.stop_request === "cancel_keep" || value.stop_request === "cancel_discard") &&
     isNonNegativeInteger(value.skipped_blocks) &&
     isNonNegativeInteger(value.dropped_items) &&
+    isNonNegativeInteger(value.skipped_summaries) &&
     isString(value.created_at);
 }
 export function isChapter(value: unknown): value is Chapter & Record<string, unknown> {

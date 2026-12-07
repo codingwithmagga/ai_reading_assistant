@@ -132,6 +132,7 @@ describe("notes API client", () => {
       stop_request: null,
       skipped_blocks: 0,
       dropped_items: 0,
+      skipped_summaries: 0,
       created_at: "2026-11-10T00:00:00Z",
     };
     const fetchMock = vi
@@ -191,19 +192,24 @@ describe("notes API client", () => {
       stop_request: null,
       skipped_blocks: 2,
       dropped_items: 1,
+      skipped_summaries: 0,
       created_at: "2026-11-10T00:00:00Z",
     };
     const withoutCounts: Partial<typeof job> = { ...job };
     delete withoutCounts.skipped_blocks;
+    const withoutSummaryCount: Partial<typeof job> = { ...job };
+    delete withoutSummaryCount.skipped_summaries;
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(job)))
-      .mockResolvedValueOnce(new Response(JSON.stringify(withoutCounts)));
+      .mockResolvedValueOnce(new Response(JSON.stringify(withoutCounts)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(withoutSummaryCount)));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(retrySkippedExtractionBlocks("b/1", "j/1")).resolves.toMatchObject({
       skipped_blocks: 2,
     });
+    await expect(retrySkippedExtractionBlocks("b/1", "j/1")).rejects.toThrow("invalid response");
     await expect(retrySkippedExtractionBlocks("b/1", "j/1")).rejects.toThrow("invalid response");
 
     expect(fetchMock).toHaveBeenNthCalledWith(
@@ -313,6 +319,7 @@ describe("notes API client", () => {
       stop_request: null,
       skipped_blocks: 0,
       dropped_items: 0,
+      skipped_summaries: 0,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi.fn().mockResolvedValue(
@@ -355,6 +362,7 @@ describe("notes API client", () => {
       stop_request: null,
       skipped_blocks: 0,
       dropped_items: 0,
+      skipped_summaries: 0,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi
@@ -393,6 +401,7 @@ describe("notes API client", () => {
       stop_request: null,
       skipped_blocks: 0,
       dropped_items: 0,
+      skipped_summaries: 0,
       created_at: "2026-11-11T00:00:00Z",
     };
     const fetchMock = vi.fn().mockResolvedValue(

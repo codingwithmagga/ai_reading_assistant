@@ -23,6 +23,7 @@ from app.models import (
 )
 from app.openai_extractor import ExtractionResponse
 from tests.api_helpers import build_test_epub
+from tests.summary_fakes import RecordingSummarizer
 from tests.test_workflow_integration import FakeExtractor
 
 
@@ -48,7 +49,12 @@ def test_backup_roundtrip_preserves_resume_and_spoiler_boundary(
 
     def run_job(job_id: str) -> None:
         with Session(client.app.state.test_engine) as session:
-            process_extraction_job(session, job_id, extractor=FakeExtractor())
+            process_extraction_job(
+                session,
+                job_id,
+                extractor=FakeExtractor(),
+                summarizer=RecordingSummarizer(),
+            )
 
     monkeypatch.setattr("app.books.run_extraction_job_background", run_job)
     assert client.post(f"/books/{book_id}/extraction-jobs").status_code == 202
@@ -92,7 +98,7 @@ def test_backup_roundtrip_preserves_resume_and_spoiler_boundary(
     with Session(client.app.state.test_engine) as session:
         job = session.scalar(select(Job).where(Job.book_id == book_id, Job.type == "extraction"))
         assert job.status == "completed"
-        assert (job.input_tokens, job.output_tokens) == (12, 6)
+        assert (job.input_tokens, job.output_tokens) == (12 + 7, 6 + 3)
         assert len(list(session.scalars(select(ExtractionCheckpoint)))) == 1
 
 
@@ -119,7 +125,12 @@ def test_backup_roundtrip_preserves_bounded_extraction_range(client: TestClient)
             )
         session.commit()
         job = create_extraction_job(session, book_id, min_chapter_index=1, max_chapter_index=1)
-        process_extraction_job(session, job.id, extractor=EmptyExtractor())
+        process_extraction_job(
+            session,
+            job.id,
+            extractor=EmptyExtractor(),
+            summarizer=RecordingSummarizer(),
+        )
 
     response = client.get("/backup")
     assert response.status_code == 200, response.text
@@ -271,7 +282,13 @@ def test_restore_failed_job_resumes_from_checkpoint(
     with Session(client.app.state.test_engine) as session:
         job = create_extraction_job(session, book_id)
         with pytest.raises(ValueError, match="interrupted"):
-            process_extraction_job(session, job.id, extractor=Extractor(), settings=settings)
+            process_extraction_job(
+                session,
+                job.id,
+                extractor=Extractor(),
+                settings=settings,
+                summarizer=RecordingSummarizer(),
+            )
     monkeypatch.setattr("app.backup.get_settings", lambda: settings)
     backup = client.get("/backup").json()
     assert restore(client, backup).status_code == 200
@@ -280,7 +297,13 @@ def test_restore_failed_job_resumes_from_checkpoint(
     assert client.get(f"/books/{book_id}/content/{chapter_id}").status_code == 200
     with Session(client.app.state.test_engine) as session:
         resumed = create_extraction_job(session, book_id)
-        process_extraction_job(session, resumed.id, extractor=Extractor(), settings=settings)
+        process_extraction_job(
+            session,
+            resumed.id,
+            extractor=Extractor(),
+            settings=settings,
+            summarizer=RecordingSummarizer(),
+        )
         assert resumed.status == "completed"
         assert resumed.input_tokens == 3
     assert calls == [
@@ -379,7 +402,7 @@ def test_resume_settings_mismatch_is_rejected(client: TestClient, monkeypatch: p
         with pytest.raises(ValueError):
             process_extraction_job(
                 session, job.id, extractor=InterruptedExtractor(), settings=original_settings
-            )
+            , summarizer=RecordingSummarizer())
     monkeypatch.setattr("app.backup.get_settings", lambda: original_settings)
     response = client.get("/backup")
     assert response.status_code == 200
@@ -423,7 +446,12 @@ def test_extraction_whitespace_evidence_and_completed_job_survive_settings_chang
 
     with Session(client.app.state.test_engine) as session:
         job = create_extraction_job(session, book_id)
-        process_extraction_job(session, job.id, extractor=WhitespaceExtractor())
+        process_extraction_job(
+            session,
+            job.id,
+            extractor=WhitespaceExtractor(),
+            summarizer=RecordingSummarizer(),
+        )
     changed_settings = get_settings().model_copy(update={"extraction_max_paragraphs_per_block": 1})
     monkeypatch.setattr("app.backup.get_settings", lambda: changed_settings)
     backup = client.get("/backup")
@@ -443,7 +471,12 @@ def test_rejects_tampered_backup_without_replacement(
 
     def run_job(job_id: str) -> None:
         with Session(client.app.state.test_engine) as session:
-            process_extraction_job(session, job_id, extractor=FakeExtractor())
+            process_extraction_job(
+                session,
+                job_id,
+                extractor=FakeExtractor(),
+                summarizer=RecordingSummarizer(),
+            )
 
     monkeypatch.setattr("app.books.run_extraction_job_background", run_job)
     assert client.post(f"/books/{book_id}/extraction-jobs").status_code == 202

@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     extraction_max_block_characters: int = Field(default=20_000, ge=500, le=100_000)
     extraction_context_entity_limit: int = Field(default=30, ge=1, le=500)
     extraction_context_main_entity_limit: int = Field(default=8, ge=1, le=100)
+    summary_max_words: int = Field(default=400, ge=50, le=2_000)
+    summary_entity_limit: int = Field(default=20, ge=1, le=200)
     app_output_language: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=2, max_length=20)
     ] = "de"

@@ -133,6 +133,14 @@ class Book(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    summaries: Mapped[list["EntitySummary"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    summary_checkpoints: Mapped[list["SummaryCheckpoint"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
     @property
@@ -526,3 +534,82 @@ class Event(Base):
     book: Mapped[Book] = relationship(back_populates="events")
     chapter: Mapped[Chapter | None] = relationship()
     paragraph: Mapped[Paragraph | None] = relationship()
+
+
+class EntitySummary(Base):
+    """Running summary of an entity, or of the story when `entity_id` is NULL, as known at
+    the end of a chapter. Only chapters that brought new facts get a row."""
+
+    __tablename__ = "entity_summaries"
+    __table_args__ = (
+        CheckConstraint("position >= 0", name="ck_entity_summaries_position"),
+        UniqueConstraint("entity_id", "chapter_id", name="uq_entity_summaries_entity_chapter"),
+        Index(
+            "uq_entity_summaries_story_chapter",
+            "book_id",
+            "chapter_id",
+            unique=True,
+            sqlite_where=text("entity_id IS NULL"),
+            postgresql_where=text("entity_id IS NULL"),
+        ),
+        Index("ix_entity_summaries_book_position", "book_id", "position"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    book_id: Mapped[str] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    entity_id: Mapped[str | None] = mapped_column(
+        ForeignKey("entities.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    chapter_id: Mapped[str] = mapped_column(
+        ForeignKey("chapters.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    # End position of the chapter: the summary holds nothing the reader learns later.
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class SummaryCheckpoint(Base):
+    """Marks a chapter whose summarization step ran. It belongs to the book, not to a job,
+    because summaries chain across the chapters of every job."""
+
+    __tablename__ = "summary_checkpoints"
+    __table_args__ = (
+        CheckConstraint(
+            "input_tokens >= 0 AND output_tokens >= 0",
+            name="ck_summary_checkpoints_tokens_nonnegative",
+        ),
+        UniqueConstraint("chapter_id", name="uq_summary_checkpoints_chapter"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    book_id: Mapped[str] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    chapter_id: Mapped[str] = mapped_column(
+        ForeignKey("chapters.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    # The answer stayed invalid: the chapter has no (or only some) summaries, and the next
+    # chapter's step catches up on its facts.
+    skipped: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+# Summaries chain across jobs, so a job reports the skipped summaries of its whole book.
+Job.skipped_summaries = column_property(
+    select(func.count(SummaryCheckpoint.id))
+    .where(SummaryCheckpoint.book_id == Job.book_id, SummaryCheckpoint.skipped.is_(True))
+    .correlate_except(SummaryCheckpoint)
+    .scalar_subquery()
+)

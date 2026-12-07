@@ -226,7 +226,7 @@ def test_configured_api_key_and_timeout_are_used_by_openai_client(
             client_options.update(api_key=api_key, timeout=timeout)
             self.responses = responses
 
-    monkeypatch.setattr("app.openai_extractor.OpenAI", FakeOpenAI)
+    monkeypatch.setattr("app.openai_client.OpenAI", FakeOpenAI)
     settings = Settings(
         _env_file=None,
         openai_api_key="test-key",

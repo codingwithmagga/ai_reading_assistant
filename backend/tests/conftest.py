@@ -16,6 +16,15 @@ from app.models import Base
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
+@pytest.fixture(autouse=True)
+def no_openai_key(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Keep a developer's real key in `.env` out of tests, so no test reaches OpenAI."""
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
     database_path = (tmp_path / "books.db").as_posix()

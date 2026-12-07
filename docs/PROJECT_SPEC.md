@@ -190,6 +190,13 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    text block whose answer stays invalid after all attempts is skipped (no notes
    for it) and the job continues; the job reports `skipped_blocks` and
    `dropped_items`, and the book card offers retrying only the skipped blocks.
+   After the last block of each chapter, the job merges each entity's previous
+   summary with its new facts (and the story recap with the new events) into a
+   new summary stored at the chapter's end position. The summarization call
+   gets only stored facts and previous summaries, never book text or facts after
+   the chapter end. A summary answer that stays invalid is skipped (reported as
+   `skipped_summaries`, retryable with the skipped blocks) and the next chapter
+   catches up on its facts.
 4. **Quality checks:** Schema validation, retry invalid JSON, and track token
    costs per book.
 
@@ -308,8 +315,10 @@ block-setting compatibility checks.
   `extraction_job_not_paused`, `extraction_job_not_cancellable`,
   `extraction_job_cancelling` (409).
 - `POST /books/{id}/extraction-jobs/{job_id}/retry-skipped` (HTTP 202: queue a
-  completed job to re-extract only its skipped blocks; the job response
-  includes `skipped_blocks` and `dropped_items`). Errors: `job_not_found`
+  completed job to re-extract only its skipped blocks and repeat skipped
+  summary steps; the job response includes `skipped_blocks`, `dropped_items`,
+  and `skipped_summaries`, the last counted for the whole book). Errors:
+  `job_not_found`
   (404), `extraction_job_not_retryable`, `extraction_job_no_skipped_blocks`,
   `extraction_job_active` (409).
 - `GET /books/{id}/chapters`
@@ -328,8 +337,8 @@ block-setting compatibility checks.
 - `GET /backup` downloads a version-1 JSON library backup; `POST /backup`
   restores a multipart `file` and returns `{"restored": <book count>}`. Backup
   is unfiltered and may contain spoilers. It includes notes, evidence excerpts,
-  reading progress, series and volumes, and extraction jobs/checkpoints, but
-  not EPUB files or
+  reading progress, series and volumes, summaries with their summary
+  checkpoints, and extraction jobs/checkpoints, but not EPUB files or
   stored paragraph text. Empty failed-parsing records are omitted. A book that
   cannot be restored safely (`backup_unrestorable_book`,
   `backup_layout_mismatch`, `backup_checkpoint_incompatible`,

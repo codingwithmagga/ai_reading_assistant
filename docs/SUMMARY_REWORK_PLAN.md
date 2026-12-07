@@ -1,7 +1,8 @@
 # Summary Rework Plan
 
-Status: proposed, no step implemented. Findings describe the state on
-`origin/main` at commit `707f8ef`.
+Status: step 1 implemented (PR #136); step 2 implemented without the length
+tiers and series context, which follow as step 2b. Findings describe the state
+on `origin/main` at commit `707f8ef`.
 
 ## Goal and scope
 
@@ -148,6 +149,24 @@ Each step is a separate branch and pull request and leaves the app usable.
 - Re-extraction of a chapter range deletes summaries from the first affected
   chapter on and rebuilds them in the same job (later summaries depend on
   earlier ones).
+
+Implemented as step 2 (deviations from the plan above):
+
+- Summary bookkeeping belongs to the book (`summary_checkpoints`, one row per
+  chapter), not to a job, because summaries chain across jobs and a
+  re-extraction must rebuild chapters that another job extracted.
+- The input for chapter `n` is every fact newer than the entity's latest
+  summary before chapter `n`, so a skipped chapter is caught up by the next one
+  instead of being marked for a separate retry; `retry-skipped` also repeats
+  skipped summary steps.
+- The answer identifies entities by server-issued references (`e0`, …) rather
+  than names.
+
+### Step 2b – Summary length and series context
+
+- Length budget per entity from local importance (see "Summary length").
+- Series: earlier volumes' final summaries as already-known context, as
+  described in step 2.
 
 ### Step 3 – Summary-first API and UI
 

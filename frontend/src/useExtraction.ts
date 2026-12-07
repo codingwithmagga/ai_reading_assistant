@@ -303,8 +303,10 @@ export function useExtraction(book: Book, copy: Copy) {
     pause,
     resume,
     skippedBlocks: job?.skipped_blocks ?? 0,
+    skippedSummaries: job?.skipped_summaries ?? 0,
     canRetrySkipped:
-      !loading && !starting && job?.status === "completed" && job.skipped_blocks > 0,
+      !loading && !starting && job?.status === "completed" &&
+      job.skipped_blocks + job.skipped_summaries > 0,
     retrySkipped,
     cancel,
     cancelDialogOpen,
