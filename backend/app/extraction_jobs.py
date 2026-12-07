@@ -1,5 +1,7 @@
 import logging
-from collections.abc import Sequence
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from math import floor
 from typing import Protocol
@@ -72,17 +74,44 @@ class ChapterExtractor(Protocol):
     ) -> ExtractionResponse: ...
 
 
+# Worker ids of the extraction workers that are running in this process. The backend
+# runs as a single process, so a running job whose worker is not listed here was left
+# behind by an earlier process (for example a recreated container), even while its
+# lease has not expired yet.
+_live_worker_ids: set[str] = set()
+_live_worker_ids_lock = threading.Lock()
+
+
+@contextmanager
+def _live_worker(worker_id: str) -> Iterator[None]:
+    with _live_worker_ids_lock:
+        _live_worker_ids.add(worker_id)
+    try:
+        yield
+    finally:
+        with _live_worker_ids_lock:
+            _live_worker_ids.discard(worker_id)
+
+
+def _is_held_by_live_worker(job: Job, now: datetime) -> bool:
+    lease_expires_at = _as_utc(job.lease_expires_at)
+    if lease_expires_at is None or lease_expires_at <= now:
+        return False
+    with _live_worker_ids_lock:
+        return job.worker_id in _live_worker_ids
+
+
 def recover_interrupted_extraction_jobs(session: Session) -> list[Job]:
+    """Requeue running jobs whose worker is gone and return the runnable queue.
+
+    A worker is gone when its lease expired or when it does not run in this
+    process; a job held by a live worker of this process stays protected.
+    """
     now = datetime.now(UTC)
-    stale_jobs = list(
-        session.scalars(
-            select(Job).where(
-                Job.type == "extraction",
-                Job.status == "running",
-                or_(Job.lease_expires_at.is_(None), Job.lease_expires_at <= now),
-            )
-        )
+    running_jobs = session.scalars(
+        select(Job).where(Job.type == "extraction", Job.status == "running")
     )
+    stale_jobs = [job for job in running_jobs if not _is_held_by_live_worker(job, now)]
     for job in stale_jobs:
         job.status = "pending"
         job.lease_expires_at = None
@@ -341,136 +370,138 @@ def process_extraction_job(
 
     lease_expires_at = now + timedelta(seconds=_lease_seconds(effective_settings))
     worker_id = str(uuid4())
-    claim = session.execute(
-        update(Job)
-        .where(
-            Job.id == job.id,
-            Job.status.in_(("pending", "error", "running")),
-            Job.paused.is_(False),
-            or_(
-                Job.status != "running",
-                Job.lease_expires_at.is_(None),
-                Job.lease_expires_at <= now,
-            ),
-        )
-        .values(
-            status="running",
-            error=None,
-            error_code=None,
-            stop_request=None,
-            lease_expires_at=lease_expires_at,
-            worker_id=worker_id,
-        )
-        .execution_options(synchronize_session=False)
-    )
-    if claim.rowcount != 1:
-        session.rollback()
-        raise ExtractionJobBusyError("Der Extraktionsjob wird bereits verarbeitet.")
-    session.refresh(job)
-    book.status = "extracting"
-    session.commit()
-
-    try:
-        _process_chapters(
-            session,
-            job,
-            book,
-            chapters,
-            worker,
-            effective_settings,
-            worker_id,
-        )
-        completed_claim = session.execute(
+    # Registered before the claim, so recovery never mistakes this worker for a dead one.
+    with _live_worker(worker_id):
+        claim = session.execute(
             update(Job)
             .where(
                 Job.id == job.id,
-                Job.status == "running",
-                Job.worker_id == worker_id,
+                Job.status.in_(("pending", "error", "running")),
+                Job.paused.is_(False),
                 or_(
+                    Job.status != "running",
                     Job.lease_expires_at.is_(None),
-                    Job.lease_expires_at > datetime.now(UTC),
+                    Job.lease_expires_at <= now,
                 ),
             )
             .values(
-                status="completed",
-                progress=100,
+                status="running",
+                error=None,
+                error_code=None,
                 stop_request=None,
-                retry_skipped=False,
-                lease_expires_at=None,
-                worker_id=None,
+                lease_expires_at=lease_expires_at,
+                worker_id=worker_id,
             )
             .execution_options(synchronize_session=False)
         )
-        if completed_claim.rowcount != 1:
+        if claim.rowcount != 1:
             session.rollback()
-            raise ExtractionJobBusyError(
-                "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
-            )
-        job.status = "completed"
-        job.progress = 100
-        job.retry_skipped = False
-        job.lease_expires_at = None
-        job.worker_id = None
-        book.status = (
-            "ready"
-            if job.min_chapter_index == 0 and (
-                job.max_chapter_index is None or job.max_chapter_index >= last_chapter_index
-            )
-            else "parsed"
-        )
+            raise ExtractionJobBusyError("Der Extraktionsjob wird bereits verarbeitet.")
+        session.refresh(job)
+        book.status = "extracting"
         session.commit()
-    except ExtractionStopped as stop:
-        # Imported here because the control module builds on this one.
-        from app.extraction_control import finish_stopped_job
 
-        session.rollback()
-        return finish_stopped_job(session, job_id, worker_id, stop.action)
-    except Exception as error:
-        if isinstance(error, ExtractionJobBusyError):
-            session.rollback()
-            raise
-        session.rollback()
-        job = session.get(Job, job_id)
-        book = session.get(Book, job.book_id) if job is not None else None
-        if job is not None:
-            if isinstance(error, InvalidExtractionOutputError):
-                job.input_tokens += error.input_tokens
-                job.output_tokens += error.output_tokens
-            error_claim = session.execute(
+        try:
+            _process_chapters(
+                session,
+                job,
+                book,
+                chapters,
+                worker,
+                effective_settings,
+                worker_id,
+            )
+            completed_claim = session.execute(
                 update(Job)
                 .where(
                     Job.id == job.id,
                     Job.status == "running",
                     Job.worker_id == worker_id,
+                    or_(
+                        Job.lease_expires_at.is_(None),
+                        Job.lease_expires_at > datetime.now(UTC),
+                    ),
                 )
                 .values(
-                    status="error",
-                    error_code=type(error).__name__[:100],
-                    error=_safe_error_message(error),
+                    status="completed",
+                    progress=100,
+                    stop_request=None,
+                    retry_skipped=False,
                     lease_expires_at=None,
                     worker_id=None,
-                    input_tokens=job.input_tokens,
-                    output_tokens=job.output_tokens,
                 )
                 .execution_options(synchronize_session=False)
             )
-            if error_claim.rowcount != 1:
+            if completed_claim.rowcount != 1:
                 session.rollback()
                 raise ExtractionJobBusyError(
                     "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
-                ) from error
-            job.status = "error"
-            job.error_code = type(error).__name__[:100]
-            job.error = _safe_error_message(error)
+                )
+            job.status = "completed"
+            job.progress = 100
+            job.retry_skipped = False
             job.lease_expires_at = None
             job.worker_id = None
-            if book is not None:
-                book.status = "parsed"
+            book.status = (
+                "ready"
+                if job.min_chapter_index == 0 and (
+                    job.max_chapter_index is None or job.max_chapter_index >= last_chapter_index
+                )
+                else "parsed"
+            )
             session.commit()
-        raise
+        except ExtractionStopped as stop:
+            # Imported here because the control module builds on this one.
+            from app.extraction_control import finish_stopped_job
 
-    session.refresh(job)
-    return job
+            session.rollback()
+            return finish_stopped_job(session, job_id, worker_id, stop.action)
+        except Exception as error:
+            if isinstance(error, ExtractionJobBusyError):
+                session.rollback()
+                raise
+            session.rollback()
+            job = session.get(Job, job_id)
+            book = session.get(Book, job.book_id) if job is not None else None
+            if job is not None:
+                if isinstance(error, InvalidExtractionOutputError):
+                    job.input_tokens += error.input_tokens
+                    job.output_tokens += error.output_tokens
+                error_claim = session.execute(
+                    update(Job)
+                    .where(
+                        Job.id == job.id,
+                        Job.status == "running",
+                        Job.worker_id == worker_id,
+                    )
+                    .values(
+                        status="error",
+                        error_code=type(error).__name__[:100],
+                        error=_safe_error_message(error),
+                        lease_expires_at=None,
+                        worker_id=None,
+                        input_tokens=job.input_tokens,
+                        output_tokens=job.output_tokens,
+                    )
+                    .execution_options(synchronize_session=False)
+                )
+                if error_claim.rowcount != 1:
+                    session.rollback()
+                    raise ExtractionJobBusyError(
+                        "Ein anderer Worker besitzt die Lease dieses Extraktionsjobs."
+                    ) from error
+                job.status = "error"
+                job.error_code = type(error).__name__[:100]
+                job.error = _safe_error_message(error)
+                job.lease_expires_at = None
+                job.worker_id = None
+                if book is not None:
+                    book.status = "parsed"
+                session.commit()
+            raise
+
+        session.refresh(job)
+        return job
 
 
 def _process_chapters(

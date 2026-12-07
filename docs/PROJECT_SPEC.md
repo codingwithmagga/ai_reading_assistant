@@ -179,10 +179,12 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    be used as context. Show
    safe, localized extraction error categories and a job reference. Diagnostic
    logs must not include book text, model output, exception messages, or keys.
-   A crashed or restarted worker is detected through a stale lease and its job
-   is requeued from the last completed checkpoint. Live leases remain protected
-   against concurrent workers, and the UI offers an explicit resume action once
-   a running lease is expired.
+   A crashed or restarted worker is detected through a stale lease, or on
+   backend startup through a lease held by a worker of an earlier process, and
+   its job is requeued from the last completed checkpoint without waiting for
+   the lease to expire. Live leases of running workers remain protected against
+   concurrent workers, and the UI offers an explicit resume action once a
+   running lease is expired.
    Invalid single items (ambiguous or unknown entity or alias references) are
    dropped and counted; duplicate entity names within one answer are merged. A
    text block whose answer stays invalid after all attempts is skipped (no notes
