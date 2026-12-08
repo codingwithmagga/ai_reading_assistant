@@ -60,6 +60,7 @@ def _extractor(
     settings = Settings(
         _env_file=None,
         openai_model="gpt-test",
+        openai_summary_model="gpt-strong",
         openai_max_attempts=max_attempts,
         app_output_language="de",
     )

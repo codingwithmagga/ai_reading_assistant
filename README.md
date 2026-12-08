@@ -27,6 +27,9 @@ storage. This is not a guarantee of zero data retention or no other data
 processing; OpenAI's current retention, abuse-monitoring, and data-handling
 terms apply. The model, output
 language, timeout, and number of validation attempts are configurable in `.env`.
+`OPENAI_SUMMARY_MODEL` optionally sets a separate model for the rolling
+summaries; it receives only stored facts and previous summaries, so a stronger
+model there costs few tokens. When it is empty, `OPENAI_MODEL` is used.
 The AI output language defaults to German and can be changed with
 `APP_OUTPUT_LANGUAGE` (for example, `APP_OUTPUT_LANGUAGE=en`). The interface
 also defaults to German; switch to English on the settings page (gear icon in

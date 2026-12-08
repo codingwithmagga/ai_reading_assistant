@@ -253,7 +253,8 @@ block-setting compatibility checks.
   `story_summaries` the same way for the story recap. A chapter's summary sits
   at the chapter's last paragraph, so inside a chapter the previous chapter's
   summary is returned. The model that writes summaries receives only already
-  stored facts and previous summaries.
+  stored facts and previous summaries; it can be configured separately
+  (`OPENAI_SUMMARY_MODEL`, falling back to `OPENAI_MODEL`).
 - UI: persons, lookup results, and "What has happened so far" show the
   summaries first, then the notes of the current book after its summary ("New
   since the summary"), and keep all facts or events with source excerpts in a

@@ -68,10 +68,12 @@ class RetryingResponsesClient:
         self,
         settings: Settings,
         *,
+        model: str,
         client: ResponsesAPI | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._settings = settings
+        self._model = model
         self._client = client
         self._sleep = sleep
 
@@ -86,7 +88,7 @@ class RetryingResponsesClient:
         while True:
             try:
                 return self._get_client().create(
-                    model=self._settings.openai_model, input=input, text=text, store=False
+                    model=self._model, input=input, text=text, store=False
                 )
             except RateLimitError:
                 wait_seconds = next(rate_limit_waits, None)

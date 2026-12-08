@@ -88,7 +88,12 @@ class OpenAIChapterSummarizer:
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._settings = settings or get_settings()
-        self._responses = RetryingResponsesClient(self._settings, client=client, sleep=sleep)
+        self._responses = RetryingResponsesClient(
+            self._settings,
+            model=self._settings.openai_summary_model or self._settings.openai_model,
+            client=client,
+            sleep=sleep,
+        )
 
     def summarize_with_usage(
         self,
