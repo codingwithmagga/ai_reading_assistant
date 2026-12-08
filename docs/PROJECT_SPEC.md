@@ -246,8 +246,20 @@ block-setting compatibility checks.
   `object`, and `concept`. Aliases are also included only up to their
   `first_position`. Ordering: first position, canonical name, ID; aliases:
   first position, name, ID.
-- Optional model-generated short summaries are deferred. If added later, the
-  model must receive only already filtered facts.
+- Summaries: `entities` items, `lookup` matches, and `recap` characters carry
+  `summaries`, the latest summary with `position <= position` of each linked
+  entry (text, position, chapter ID/index/title, volume labels; earlier
+  volumes first, each with its final summary). `recap` carries
+  `story_summaries` the same way for the story recap. A chapter's summary sits
+  at the chapter's last paragraph, so inside a chapter the previous chapter's
+  summary is returned. The model that writes summaries receives only already
+  stored facts and previous summaries.
+- UI: persons, lookup results, and "What has happened so far" show the
+  summaries first, then the notes of the current book after its summary ("New
+  since the summary"), and keep all facts or events with source excerpts in a
+  collapsed "Show text evidence" block. Entries without a summary keep the
+  plain fact list. A collapsed person shows the first sentence of its
+  summary.
 - Also provide "What has happened so far" as a chronological list of supported
   `event` facts up to the position, each with chapter and source excerpt, plus
   a spoiler-filtered list of characters seen so far. The MVP uses no

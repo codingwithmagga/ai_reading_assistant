@@ -513,9 +513,24 @@ body {
   margin-top: var(--space-1-5);
 }
 
-.source-excerpt summary {
+.source-excerpt summary,
+.evidence > summary {
   cursor: pointer;
   font-weight: 600;
+}
+
+.evidence {
+  margin-top: var(--space-2);
+}
+
+.summary + .summary {
+  margin-top: var(--space-1-5);
+}
+
+/* Takes a line of its own below the title and position. */
+.note-section-preview {
+  flex-basis: 100%;
+  color: var(--color-muted);
 }
 
 .source-excerpt blockquote,

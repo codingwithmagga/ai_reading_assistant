@@ -258,9 +258,13 @@ the answer must contain exactly one summary per supplied entity.
   range. A retry run (`retry-skipped`) repeats skipped summary steps and, if it
   retries skipped blocks, rebuilds summaries from the first retried block's
   chapter on.
-- Not yet: summaries are not returned by the reading API (plan step 3); length
-  tiers by importance and series context are a later step (see
-  `docs/SUMMARY_REWORK_PLAN.md`).
+- Reading: `entities`, `lookup`, and `recap` return the latest summary with
+  `position <= scope limit` per linked entry and volume (`latest_entity_summaries`,
+  `latest_story_summary` in `app/lookup.py`), so the scope rules of series
+  apply unchanged. The frontend derives "new since the summary" from the
+  already filtered facts it receives (`frontend/src/summaries.ts`).
+- Not yet: length tiers by importance and series context in the summarization
+  input are a later step (see `docs/SUMMARY_REWORK_PLAN.md`).
 
 ## API changes
 

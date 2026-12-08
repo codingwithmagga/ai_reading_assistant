@@ -62,13 +62,14 @@ beforeEach(() => {
     current_position: 2,
   });
   vi.spyOn(api, "getBookEntities").mockResolvedValue([
-    { ...liora, aliases: [{ alias: "the traveler", first_position: 1 }] },
+    { ...liora, aliases: [{ alias: "the traveler", first_position: 1 }], summaries: [] },
     {
       id: "entity-2",
       type: "place",
       canonical_name: "Harbor",
       first_position: 1,
       aliases: [],
+      summaries: [],
     },
   ]);
   vi.spyOn(api, "getChapterOverview").mockResolvedValue({
@@ -94,7 +95,7 @@ beforeEach(() => {
     async (_, query, position) => ({
       query,
       position,
-      matches: [{ entity: liora, aliases: [], facts: [], relationships: [] }],
+      matches: [{ entity: liora, aliases: [], summaries: [], facts: [], relationships: [] }],
     }),
   );
 });
@@ -234,6 +235,7 @@ describe("Lookup search field", () => {
         canonical_name: "Paragraph 4. Inn",
         first_position: 1,
         aliases: [],
+        summaries: [],
       },
     ]);
     await openReader();

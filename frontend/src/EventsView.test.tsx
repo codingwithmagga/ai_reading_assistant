@@ -24,6 +24,7 @@ function stubRecap(chapterTitle: string | null) {
         entity: { id: "marta", type: "person", canonical_name: "Marta", first_position: 0 },
       }],
       characters: [],
+      story_summaries: [],
     } : []), { headers: { "Content-Type": "application/json" } }),
   );
   vi.stubGlobal("fetch", fetchMock);

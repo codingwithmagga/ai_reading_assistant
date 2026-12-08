@@ -112,6 +112,7 @@ const recap: api.RecapResponse = {
     recapEvent("event-3", "Liora opens the door.", 4, 1),
   ],
   characters: [],
+  story_summaries: [],
 };
 
 beforeEach(() => {
@@ -139,8 +140,8 @@ beforeEach(() => {
     current_position: 4,
   });
   vi.spyOn(api, "getBookEntities").mockResolvedValue([
-    { ...liora, aliases: [{ alias: "the traveler", first_position: 1 }] },
-    { ...mara, aliases: [] },
+    { ...liora, aliases: [{ alias: "the traveler", first_position: 1 }], summaries: [] },
+    { ...mara, aliases: [], summaries: [] },
   ]);
   vi.spyOn(api, "getChapterOverview").mockResolvedValue(overview);
   vi.spyOn(api, "getBookRecap").mockResolvedValue(recap);
@@ -255,6 +256,7 @@ describe("Content views", () => {
         {
           entity: mara,
           aliases: [],
+          summaries: [],
           facts: [
             {
               ...fact("fact-2", "Mara keeps watch.", 3, mara),
@@ -288,6 +290,7 @@ describe("Content views", () => {
         {
           entity: { ...liora, ...earlier },
           aliases: [{ alias: "the traveler", first_position: 1, ...earlier }],
+          summaries: [],
           facts: [
             {
               ...fact("fact-old", "Liora grew up in the north.", 6, liora),
@@ -439,7 +442,7 @@ describe("Content views", () => {
 
   it("lists persons of earlier volumes first, labelled with their volume", async () => {
     vi.mocked(api.getBookEntities).mockResolvedValue([
-      { ...mara, aliases: [] },
+      { ...mara, aliases: [], summaries: [] },
       {
         ...liora,
         first_position: 9,
@@ -447,6 +450,7 @@ describe("Content views", () => {
         book_title: "Band Eins",
         series_volume: 1,
         aliases: [],
+        summaries: [],
       },
     ]);
     await openView("Personen");
@@ -526,5 +530,130 @@ describe("Content views", () => {
     expect(
       screen.getByText(translations.de.loadingRecap),
     ).toHaveAttribute("role", "status");
+  });
+});
+
+describe("Summary-first notes", () => {
+  const chapterZeroSummary = (text: string): api.Summary => ({
+    text,
+    position: 2,
+    chapter_id: "chapter-0",
+    chapter_index: 0,
+    chapter_title: "Chapter 0",
+  });
+
+  async function search(term: string) {
+    await openView("Lesen");
+    fireEvent.click(screen.getByRole("button", { name: "Nachschlagen" }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Figur, Ort oder Begriff" }),
+      { target: { value: term } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Suchen" }));
+  }
+
+  it("persons: shows the summary first, new facts, and the evidence on demand", async () => {
+    vi.mocked(api.getBookEntities).mockResolvedValue([
+      {
+        ...liora,
+        aliases: [],
+        summaries: [chapterZeroSummary("Liora travels alone. She carries a key.")],
+      },
+      { ...mara, aliases: [], summaries: [] },
+    ]);
+    vi.mocked(api.getChapterOverview).mockResolvedValue({
+      ...overview,
+      chapters: [
+        overview.chapters[0],
+        {
+          ...overview.chapters[1],
+          facts: [
+            ...overview.chapters[1].facts,
+            fact("fact-3", "Liora opens the door.", 4, liora),
+          ],
+        },
+      ],
+    });
+    await openView("Personen");
+
+    // The collapsed list previews the first sentence.
+    expect(await screen.findByText("Liora travels alone.")).toBeVisible();
+    fireEvent.click(await section(/^Liora/));
+
+    expect(screen.getByText("Liora travels alone. She carries a key.")).toBeVisible();
+    expect(screen.getByText("Stand: Ende von Chapter 0")).toBeVisible();
+    expect(screen.getByText("Neu seit der Zusammenfassung")).toBeVisible();
+    // New facts are listed directly and again, collapsed, with all the evidence.
+    const [newFact, evidenceCopy] = screen.getAllByText("Liora opens the door.");
+    expect(newFact).toBeVisible();
+    expect(evidenceCopy).not.toBeVisible();
+    expect(screen.getByText("Liora finds a key.")).not.toBeVisible();
+
+    fireEvent.click(screen.getByText("Textbelege anzeigen (2)"));
+
+    expect(screen.getByText("Liora finds a key.")).toBeVisible();
+  });
+
+  it("persons: keeps the fact list for a person without a summary", async () => {
+    await openView("Personen");
+    fireEvent.click(await section(/^Mara/));
+
+    expect(screen.getByText("Mara keeps watch.")).toBeVisible();
+    expect(screen.queryByText(/Textbelege anzeigen/)).not.toBeInTheDocument();
+  });
+
+  it("events: shows the story so far, then the events since", async () => {
+    vi.mocked(api.getBookRecap).mockResolvedValue({
+      ...recap,
+      story_summaries: [chapterZeroSummary("Liora left her home.")],
+    });
+    await openView("Ereignisse");
+
+    expect(await screen.findByText("Liora left her home.")).toBeVisible();
+    expect(screen.getByText("Neu seit der Zusammenfassung")).toBeVisible();
+    expect(screen.getAllByText("Liora meets Mara.", { exact: false })[0]).toBeVisible();
+    expect(screen.getAllByText("Liora opens the door.", { exact: false })[0]).toBeVisible();
+    expect(screen.queryByText("Liora leaves home.", { exact: false })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Textbelege anzeigen (3)"));
+    fireEvent.click(await section(/^Chapter 0/));
+
+    expect(screen.getByText("Liora leaves home.", { exact: false })).toBeVisible();
+  });
+
+  it("lookup: labels the summary of an earlier volume and hides the facts", async () => {
+    const earlier = { book_id: "book-0", book_title: "Band Eins", series_volume: 1 };
+    vi.spyOn(api, "lookupBookEntity").mockResolvedValue({
+      query: "Liora",
+      position: 4,
+      matches: [
+        {
+          entity: liora,
+          aliases: [],
+          summaries: [
+            { ...chapterZeroSummary("Liora grew up in the north."), ...earlier },
+            chapterZeroSummary("Liora found a key."),
+          ],
+          facts: [
+            {
+              ...fact("fact-1", "Liora finds a key.", 1, liora),
+              chapter_id: "chapter-0",
+              chapter_index: 0,
+              chapter_title: "Chapter 0",
+            },
+          ],
+          relationships: [],
+        },
+      ],
+    });
+    await search("Liora");
+
+    const earlierSummary = (await screen.findByText("Liora grew up in the north.")).closest(
+      ".summary",
+    )!;
+    expect(earlierSummary).toHaveTextContent("Band 1 (Band Eins)");
+    expect(screen.getByText("Liora found a key.")).toBeVisible();
+    expect(screen.getByText("Seitdem nichts Neues.")).toBeVisible();
+    expect(screen.getByText("Liora finds a key.")).not.toBeVisible();
   });
 });

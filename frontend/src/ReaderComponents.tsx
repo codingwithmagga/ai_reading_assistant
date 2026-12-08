@@ -4,11 +4,14 @@ import {
   ChapterContent,
   EntityListItem,
   EntityLookupResponse,
+  LookupFact,
   RichTextSegment,
 } from "./api";
 import { Copy, getEntityTypeLabel } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
 import { LookupSearchField } from "./LookupSearchField";
+import { EvidenceDetails, SinceSummary, SummaryList } from "./noteBlocks";
+import { notesSinceSummary } from "./summaries";
 import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
 
 function RichTextSegmentView({ segment }: { segment: RichTextSegment }) {
@@ -191,37 +194,42 @@ export function NotesPanel({
                     .join(", ")}
                 </p>
               )}
-              <h4>{copy.facts}</h4>
-              {match.facts.length > 0 ? (
-                <ul className="fact-list">
-                  {match.facts.map((fact) => (
-                    <li key={fact.id}>
-                      <p>{fact.text}</p>
-                      <p className="fact-metadata">
-                        {copy.factKinds[fact.kind]} · {copy.chapterLabel}{" "}
-                        {fact.chapter_title || fact.chapter_index + 1} ·{" "}
-                        {positionText(copy, fact, fact.position)}
-                      </p>
-                      <details className="source-excerpt">
-                        <summary>{copy.source}</summary>
-                        <blockquote>{fact.source_excerpt}</blockquote>
-                        {!isFromEarlierVolume(fact) && (
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            onClick={() =>
-                              onJumpToSource(fact.chapter_id, fact.position)
-                            }
-                          >
-                            {copy.jumpToSource}
-                          </Button>
-                        )}
-                      </details>
-                    </li>
-                  ))}
-                </ul>
+              {match.summaries.length > 0 ? (
+                <>
+                  <SummaryList copy={copy} summaries={match.summaries} />
+                  <SinceSummary
+                    copy={copy}
+                    empty={notesSinceSummary(match.facts, match.summaries).length === 0}
+                  >
+                    <LookupFactList
+                      copy={copy}
+                      facts={notesSinceSummary(match.facts, match.summaries)}
+                      onJumpToSource={onJumpToSource}
+                    />
+                  </SinceSummary>
+                  {match.facts.length > 0 && (
+                    <EvidenceDetails copy={copy} count={match.facts.length}>
+                      <LookupFactList
+                        copy={copy}
+                        facts={match.facts}
+                        onJumpToSource={onJumpToSource}
+                      />
+                    </EvidenceDetails>
+                  )}
+                </>
               ) : (
-                <p>{copy.noFacts}</p>
+                <>
+                  <h4>{copy.facts}</h4>
+                  {match.facts.length > 0 ? (
+                    <LookupFactList
+                      copy={copy}
+                      facts={match.facts}
+                      onJumpToSource={onJumpToSource}
+                    />
+                  ) : (
+                    <p>{copy.noFacts}</p>
+                  )}
+                </>
               )}
               {match.relationships.length > 0 && (
                 <>
@@ -243,5 +251,43 @@ export function NotesPanel({
         </div>
       )}
     </div>
+  );
+}
+
+function LookupFactList({
+  copy,
+  facts,
+  onJumpToSource,
+}: {
+  copy: Copy;
+  facts: LookupFact[];
+  onJumpToSource: (chapterId: string, position: number) => void;
+}) {
+  return (
+    <ul className="fact-list">
+      {facts.map((fact) => (
+        <li key={fact.id}>
+          <p>{fact.text}</p>
+          <p className="fact-metadata">
+            {copy.factKinds[fact.kind]} · {copy.chapterLabel}{" "}
+            {fact.chapter_title || fact.chapter_index + 1} ·{" "}
+            {positionText(copy, fact, fact.position)}
+          </p>
+          <details className="source-excerpt">
+            <summary>{copy.source}</summary>
+            <blockquote>{fact.source_excerpt}</blockquote>
+            {!isFromEarlierVolume(fact) && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => onJumpToSource(fact.chapter_id, fact.position)}
+              >
+                {copy.jumpToSource}
+              </Button>
+            )}
+          </details>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -4,10 +4,14 @@ import { Copy } from "./i18n";
 import {
   CollapsibleSection,
   ContentView,
+  EvidenceDetails,
   NoteFact,
   NotesLoadError,
   RelationshipList,
+  SinceSummary,
+  SummaryList,
 } from "./noteBlocks";
+import { currentSummary, firstSentence, notesSinceSummary } from "./summaries";
 import { ExpandedSections } from "./useExpandedSections";
 import { positionText, volumeText } from "./volumeLabels";
 
@@ -63,6 +67,7 @@ export function DiscoveredPersons({
           canonical_name: fact.entity.canonical_name,
           first_position: fact.entity.first_position,
           aliases: [],
+          summaries: [],
         });
       }
     }
@@ -105,12 +110,38 @@ export function DiscoveredPersons({
               left.fact.position - right.fact.position ||
               left.fact.id.localeCompare(right.fact.id),
           );
+        const renderFacts = (items: typeof facts) => (
+          <ul className="note-list">
+            {items.map(({ fact, chapter }) => (
+              <NoteFact
+                key={fact.id}
+                copy={copy}
+                text={fact.text}
+                kind={fact.kind}
+                position={fact.position}
+                volume={fact}
+                sourceExcerpt={fact.source_excerpt}
+                onJumpToSource={() => onJumpToSource(chapter.id, fact.position)}
+              />
+            ))}
+          </ul>
+        );
+        const latest =
+          currentSummary(person.summaries) ?? person.summaries[person.summaries.length - 1];
+        const newFacts = new Set(
+          notesSinceSummary(
+            facts.map((item) => item.fact),
+            person.summaries,
+          ),
+        );
+        const sinceSummary = facts.filter((item) => newFacts.has(item.fact));
         return (
           <CollapsibleSection
             key={person.id}
             id={`person-${person.id}`}
             title={person.canonical_name}
             meta={positionText(copy, person, person.first_position)}
+            preview={latest && firstSentence(latest.text)}
             initiallyExpanded={false}
             sections={sections}
           >
@@ -129,28 +160,29 @@ export function DiscoveredPersons({
                 </ul>
               </>
             )}
-            <Typography component="h3" variant="subtitle1">
-              {copy.personFacts}
-            </Typography>
-            {facts.length === 0 ? (
-              <Typography color="text.secondary">{copy.noPersonFacts}</Typography>
+            {person.summaries.length > 0 ? (
+              <>
+                <SummaryList copy={copy} summaries={person.summaries} />
+                <SinceSummary copy={copy} empty={sinceSummary.length === 0}>
+                  {renderFacts(sinceSummary)}
+                </SinceSummary>
+                {facts.length > 0 && (
+                  <EvidenceDetails copy={copy} count={facts.length}>
+                    {renderFacts(facts)}
+                  </EvidenceDetails>
+                )}
+              </>
             ) : (
-              <ul className="note-list">
-                {facts.map(({ fact, chapter }) => (
-                  <NoteFact
-                    key={fact.id}
-                    copy={copy}
-                    text={fact.text}
-                    kind={fact.kind}
-                    position={fact.position}
-                    volume={fact}
-                    sourceExcerpt={fact.source_excerpt}
-                    onJumpToSource={() =>
-                      onJumpToSource(chapter.id, fact.position)
-                    }
-                  />
-                ))}
-              </ul>
+              <>
+                <Typography component="h3" variant="subtitle1">
+                  {copy.personFacts}
+                </Typography>
+                {facts.length === 0 ? (
+                  <Typography color="text.secondary">{copy.noPersonFacts}</Typography>
+                ) : (
+                  renderFacts(facts)
+                )}
+              </>
             )}
           </CollapsibleSection>
         );

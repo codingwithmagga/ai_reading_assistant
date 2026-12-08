@@ -118,12 +118,23 @@ export interface EntityAlias extends VolumeLabel {
   first_position: number;
 }
 
+/** A running summary as known at the end of its chapter. */
+export interface Summary extends VolumeLabel {
+  text: string;
+  position: number;
+  chapter_id: string;
+  chapter_index: number;
+  chapter_title: string | null;
+}
+
 export interface EntityListItem extends VolumeLabel {
   id: string;
   type: EntityType;
   canonical_name: string;
   first_position: number;
   aliases: EntityAlias[];
+  /** Latest visible summary of each linked entry, earlier volumes first. */
+  summaries: Summary[];
 }
 
 export interface LookupEntitySummary extends VolumeLabel {
@@ -155,6 +166,7 @@ export interface LookupRelationship extends VolumeLabel {
 export interface EntityLookupMatch {
   entity: LookupEntitySummary;
   aliases: EntityAlias[];
+  summaries: Summary[];
   facts: LookupFact[];
   relationships: LookupRelationship[];
 }
@@ -178,6 +190,8 @@ export interface RecapEvent extends VolumeLabel {
 
 export interface RecapResponse {
   position: number;
+  /** Latest visible story summary of each volume, earlier volumes first. */
+  story_summaries: Summary[];
   events: RecapEvent[];
   characters: EntityListItem[];
 }

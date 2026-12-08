@@ -120,6 +120,7 @@ beforeEach(() => {
       {
         entity,
         aliases: [],
+        summaries: [],
         facts: [
           {
             ...sourceFact,

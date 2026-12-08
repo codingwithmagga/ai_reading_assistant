@@ -127,6 +127,7 @@ beforeEach(() => {
           first_position: 0,
         },
         aliases: [],
+        summaries: [],
         facts: [
           {
             id: "fact-1",

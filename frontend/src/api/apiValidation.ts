@@ -15,6 +15,7 @@ import type {
   VolumeLabel,
   EntityListItem,
   LookupEntitySummary,
+  Summary,
   LookupFact,
   LookupRelationship,
   EntityLookupMatch,
@@ -153,11 +154,18 @@ function isEntityAlias(value: unknown): value is EntityAlias {
   return isRecord(value) && isString(value.alias) &&
     isNonNegativeInteger(value.first_position) && hasValidVolumeLabel(value);
 }
+function isSummary(value: unknown): value is Summary {
+  return isRecord(value) && isString(value.text) &&
+    isNonNegativeInteger(value.position) && isString(value.chapter_id) &&
+    isNonNegativeInteger(value.chapter_index) &&
+    isNullableString(value.chapter_title) && hasValidVolumeLabel(value);
+}
 export function isEntityListItem(value: unknown): value is EntityListItem {
   return isRecord(value) && isString(value.id) && isEntityType(value.type) &&
     isString(value.canonical_name) &&
     isNonNegativeInteger(value.first_position) && hasValidVolumeLabel(value) &&
-    isArrayOf(value.aliases, isEntityAlias);
+    isArrayOf(value.aliases, isEntityAlias) &&
+    isArrayOf(value.summaries, isSummary);
 }
 function isLookupEntitySummary(value: unknown): value is LookupEntitySummary {
   return isRecord(value) && isString(value.id) && isEntityType(value.type) &&
@@ -180,6 +188,7 @@ function isLookupRelationship(value: unknown): value is LookupRelationship {
 function isEntityLookupMatch(value: unknown): value is EntityLookupMatch {
   return isRecord(value) && isLookupEntitySummary(value.entity) &&
     isArrayOf(value.aliases, isEntityAlias) &&
+    isArrayOf(value.summaries, isSummary) &&
     isArrayOf(value.facts, isLookupFact) &&
     isArrayOf(value.relationships, isLookupRelationship);
 }
@@ -197,6 +206,7 @@ function isRecapEvent(value: unknown): value is RecapEvent {
 }
 export function isRecapResponse(value: unknown): value is RecapResponse {
   return isRecord(value) && isNonNegativeInteger(value.position) &&
+    isArrayOf(value.story_summaries, isSummary) &&
     isArrayOf(value.events, isRecapEvent) &&
     isArrayOf(value.characters, isEntityListItem);
 }
