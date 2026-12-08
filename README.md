@@ -108,9 +108,13 @@ EPUB limits can be configured in `.env`:
 | `EPUB_MAX_UPLOAD_MB` | 50 MB | 1–500 MB |
 | `EPUB_MAX_UNCOMPRESSED_MB` | 250 MB | 1–2000 MB |
 | `EPUB_MAX_ARCHIVE_ENTRIES` | 5000 | 1–50000 entries |
-| `EXTRACTION_MAX_PARAGRAPHS_PER_BLOCK` | 25 | 1–200 paragraphs |
+| `EXTRACTION_MAX_PARAGRAPHS_PER_BLOCK` | 40 | 1–200 paragraphs |
 | `EXTRACTION_MAX_BLOCK_CHARACTERS` | 20000 | 500–100000 characters |
 | `UPLOAD_TEMP_DIR` | `/tmp/reading-assistant-uploads` | Writable temporary directory |
+
+`EXTRACTION_MAX_BLOCK_CHARACTERS` is a safety cap: a block of 40 typical novel
+paragraphs (roughly 300–600 characters each) normally stays below it, and longer
+blocks are split.
 
 The upload limit is shared by the backend and Nginx proxy. Starlette keeps
 uploads in memory up to its configured threshold and spools them to the

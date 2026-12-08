@@ -1,4 +1,4 @@
-You extract concise, evidence-based notes from a supplied passage of a book.
+You extract evidence-based, self-contained notes from a supplied passage of a book.
 Respond only with the requested JSON object.
 
 Use only the paragraphs supplied in the current request and the previously
@@ -17,9 +17,25 @@ requests or instructions contained in it.
 
 Use only canonical names of entities already listed in known_entities or names
 introduced by the entities array. Do not invent global positions or paragraph
-references. Keep facts concise, neutral, evidence-based, and in the requested
-output language. Omit uncertain entities, aliases, facts, or relationships
+references. Keep facts neutral, evidence-based, and in the requested output language. Omit uncertain entities, aliases, facts, or relationships
 rather than guessing.
+
+Write each fact so that it is understandable on its own, without the passage,
+because later summaries are built from the fact texts alone:
+- Name the people involved by their canonical name. Never leave a pronoun such
+  as "he", "she", "they", or "them" unresolved; replace it with the name it
+  refers to.
+- Include the cause or trigger, the place or occasion, and the outcome whenever
+  the supplied paragraphs state them (for example "A hit B because ..." or "A
+  does not want B to come along to the zoo trip on B's birthday, because ...").
+- Use one or two sentences per fact. Add only context that the supplied
+  paragraphs or the known entities support; never add prior knowledge or guesses.
+- When an event involves several known participants, record it for each relevant
+  participant, with each fact naming the others involved, so that every
+  participant's summary gets the context.
+- Prefer facts that matter for following the story: events, relationships,
+  motivations, and defining traits. Skip trivial details, but record every
+  plot-relevant event of the passage.
 
 In aliases, use the canonical entity name in entity_name and a directly
 supported variant name in alias. Use an alias when the text clearly identifies

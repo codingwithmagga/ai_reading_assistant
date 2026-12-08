@@ -373,6 +373,16 @@ def test_system_prompt_forbids_later_chapters_and_global_positions() -> None:
     assert "global positions" in prompt
 
 
+def test_system_prompt_requires_self_contained_facts_with_context() -> None:
+    prompt = load_extraction_system_prompt()
+
+    assert "understandable on its own" in prompt
+    assert "Never leave a pronoun" in prompt
+    assert "cause or trigger" in prompt
+    assert "record it for each relevant" in prompt
+    assert "concise" not in prompt
+
+
 def test_entity_references_follow_supplied_order_and_alias_positions() -> None:
     paragraphs = [
         ChapterParagraph(reference="p10", text="Nora appears."),
