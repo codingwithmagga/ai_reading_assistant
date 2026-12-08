@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     openai_rate_limit_max_wait_seconds: float = Field(default=60, ge=0, le=300)
     openai_connection_attempts: int = Field(default=3, ge=1, le=5)
     openai_connection_initial_wait_seconds: float = Field(default=5, ge=0, le=60)
-    extraction_max_paragraphs_per_block: int = Field(default=10, ge=1, le=200)
+    extraction_max_paragraphs_per_block: int = Field(default=40, ge=1, le=200)
     extraction_max_block_characters: int = Field(default=20_000, ge=500, le=100_000)
     extraction_context_entity_limit: int = Field(default=30, ge=1, le=500)
     extraction_context_main_entity_limit: int = Field(default=8, ge=1, le=100)

@@ -49,7 +49,10 @@ def build_chapter_input(
             "facts": [
                 {
                     "entity_name": "canonical name",
-                    "text": "short, supported fact",
+                    "text": (
+                        "self-contained, supported fact in one or two sentences, naming the "
+                        "people involved and the cause, place, or outcome when stated"
+                    ),
                     "source_excerpt": "verbatim excerpt of at most 200 characters",
                     "kind": "description|relationship|event|motivation",
                 }
