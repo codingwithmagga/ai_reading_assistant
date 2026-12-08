@@ -61,7 +61,10 @@ def build_chapter_input(
                 {
                     "entity_a_name": "canonical name",
                     "entity_b_name": "canonical name",
-                    "label": "supported relationship",
+                    "label": (
+                        "lasting bond from entity_a to entity_b in at most three words, "
+                        "such as uncle of, friend of, teacher of"
+                    ),
                 }
             ],
         },

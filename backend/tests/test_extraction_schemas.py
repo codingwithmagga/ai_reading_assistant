@@ -383,6 +383,28 @@ def test_system_prompt_requires_self_contained_facts_with_context() -> None:
     assert "concise" not in prompt
 
 
+def test_system_prompt_limits_relationships_to_lasting_bonds() -> None:
+    prompt = load_extraction_system_prompt()
+
+    assert "lasting bond" in prompt
+    assert "teacher of" in prompt
+    assert "at most three words" in prompt
+    assert "never an action or event" in prompt
+
+
+def test_chapter_input_describes_relationship_label_as_short_bond() -> None:
+    request = build_chapter_input(
+        chapter_title=None,
+        paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
+        known_entities=[],
+    )
+    payload = json.loads(request)
+
+    label_hint = payload["required_output_shape"]["relationships"][0]["label"]
+    assert "lasting bond" in label_hint
+    assert "at most three words" in label_hint
+
+
 def test_entity_references_follow_supplied_order_and_alias_positions() -> None:
     paragraphs = [
         ChapterParagraph(reference="p10", text="Nora appears."),
