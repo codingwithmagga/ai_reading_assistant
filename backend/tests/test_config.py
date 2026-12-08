@@ -42,6 +42,7 @@ def test_settings_parse_openai_configuration_from_environment(
 ) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret")
     monkeypatch.setenv("OPENAI_MODEL", "gpt-test")
+    monkeypatch.setenv("OPENAI_SUMMARY_MODEL", "gpt-strong")
     monkeypatch.setenv("OPENAI_MAX_ATTEMPTS", "4")
     monkeypatch.setenv("OPENAI_TIMEOUT_SECONDS", "45")
     monkeypatch.setenv("OPENAI_RATE_LIMIT_ATTEMPTS", "4")
@@ -56,12 +57,22 @@ def test_settings_parse_openai_configuration_from_environment(
     assert settings.openai_api_key is not None
     assert settings.openai_api_key.get_secret_value() == "test-secret"
     assert settings.openai_model == "gpt-test"
+    assert settings.openai_summary_model == "gpt-strong"
     assert settings.openai_max_attempts == 4
     assert settings.openai_timeout_seconds == 45
     assert settings.rate_limit_waits() == [3, 6, 10]
     assert settings.extraction_max_paragraphs_per_block == 10
     assert settings.extraction_max_block_characters == 10000
     assert settings.app_output_language == "en"
+
+
+@pytest.mark.parametrize("value", ["", "  "])
+def test_settings_treat_an_empty_summary_model_as_unset(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("OPENAI_SUMMARY_MODEL", value)
+
+    assert Settings(_env_file=None).openai_summary_model is None
 
 
 @pytest.mark.parametrize(

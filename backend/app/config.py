@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     openai_model: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
     ] = "gpt-4o-mini"
+    # Summaries read only stored facts, so a stronger model costs few tokens here.
+    openai_summary_model: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=100)
+    ] | None = None
     openai_max_attempts: int = Field(default=3, ge=1, le=5)
     openai_timeout_seconds: float = Field(default=60, gt=0, le=300)
     openai_rate_limit_attempts: int = Field(default=5, ge=1, le=10)
@@ -53,6 +57,11 @@ class Settings(BaseSettings):
             self.openai_connection_initial_wait_seconds * 2**retry
             for retry in range(self.openai_connection_attempts - 1)
         ]
+
+    @field_validator("openai_summary_model")
+    @classmethod
+    def empty_summary_model_means_unset(cls, model: str | None) -> str | None:
+        return model or None
 
     @field_validator("database_url")
     @classmethod

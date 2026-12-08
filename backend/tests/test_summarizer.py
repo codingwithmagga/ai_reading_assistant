@@ -6,7 +6,11 @@ import pytest
 from app.config import Settings
 from app.extraction_schemas import EntityType, FactKind
 from app.openai_client import ResponsesAPI
-from app.summarizer import InvalidSummaryOutputError, OpenAIChapterSummarizer
+from app.summarizer import (
+    InvalidSummaryOutputError,
+    OpenAIChapterSummarizer,
+    load_summary_system_prompt,
+)
 from app.summary_schemas import (
     EntitySummaryInput,
     StoryEvent,
@@ -35,10 +39,13 @@ VALID = json.dumps(
 )
 
 
-def _summarizer(responses: FakeResponses, *, max_attempts: int = 2) -> OpenAIChapterSummarizer:
+def _summarizer(
+    responses: FakeResponses, *, max_attempts: int = 2, summary_model: str | None = None
+) -> OpenAIChapterSummarizer:
     settings = Settings(
         _env_file=None,
         openai_model="gpt-test",
+        openai_summary_model=summary_model,
         openai_max_attempts=max_attempts,
         app_output_language="en",
         summary_max_words=120,
@@ -68,6 +75,22 @@ def test_request_carries_previous_summary_facts_language_and_word_limit() -> Non
     assert payload["entities"][0]["previous_summary"] == "Marta führt die Schenke."
     assert payload["entities"][0]["new_facts"][0]["text"] == "Marta reicht Tee."
     assert payload["story"]["new_events"][0]["entity_name"] == "Marta"
+
+
+def test_request_uses_the_summary_model_when_configured() -> None:
+    responses = FakeResponses([VALID])
+
+    _summarize(_summarizer(responses, summary_model="gpt-strong"))
+
+    assert responses.requests[0]["model"] == "gpt-strong"
+
+
+def test_system_prompt_asks_for_flowing_narration_without_speculation() -> None:
+    prompt = load_summary_system_prompt()
+
+    assert "flowing" in prompt
+    assert "plain, neutral prose" not in prompt
+    assert "Never add anything that is not" in prompt
 
 
 @pytest.mark.parametrize(
