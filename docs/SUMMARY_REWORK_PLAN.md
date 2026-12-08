@@ -1,7 +1,8 @@
 # Summary Rework Plan
 
 Status: step 1 implemented (PR #136); step 2 implemented without the length
-tiers and series context, which follow as step 2b. Findings describe the state
+tiers and series context, which follow as step 2b (PR #138); step 3
+implemented. Findings describe the state
 on `origin/main` at commit `707f8ef`.
 
 ## Goal and scope
@@ -71,6 +72,8 @@ pattern: it drops items it cannot verify and keeps the rest.
    summarization call receives the previous summary and the new facts of the
    chapter (text, kind, chapter). This keeps it cheap, keeps book text out of
    the call, and makes rebuilding possible without re-extraction.
+   Revised by step 7: facts alone lack context, so summaries also get the
+   stored chapter summary, which is written from book text during extraction.
 3. **One summarization call per chapter**, covering all entities with new
    facts in that chapter plus the story recap, with a structured JSON answer.
    Large chapters are split into several calls by a configurable entity limit.
@@ -182,6 +185,17 @@ Implemented as step 2 (deviations from the plan above):
 - Lookup panel: summary first, evidence collapsed.
 - German and English UI texts.
 
+Implemented as step 3 (deviations from the plan above):
+
+- Responses carry `summaries` (one per linked entry and volume, earlier volumes
+  first) instead of a single `summary`, so a series shows each volume's summary
+  labeled. The recap carries `story_summaries`.
+- No `current_chapter_facts` field: the frontend already receives the
+  position-filtered facts and shows those of the current book after its
+  summary as "Neu seit der Zusammenfassung". After a skipped summary step this
+  also covers the skipped chapter.
+- There is no places view yet; places get the pattern in lookup results.
+
 ### Step 4 – Merge entities
 
 - API `POST /books/{id}/entities/{target}/merge` with `source_entity_id`:
@@ -228,6 +242,29 @@ the reader decide instead of losing them silently.
 - Resolving an issue triggers a summary rebuild from the affected chapter.
 - UI: list of open issues per book (e.g. in the book card menu), each with
   the source excerpt and the possible actions.
+
+### Step 7 – Chapter summaries as context (issue #139)
+
+Built from facts alone, summaries contain unexplained jumps ("ein Schlag" without
+who or why), and there is no summary per chapter. Contextual facts and larger
+extraction blocks (branch `feature/MJS/contextual-facts`) reduce this first;
+this step closes the remaining gap.
+
+- Extraction answer gains `block_summary`: a short narration of the supplied
+  block, from that block only (the text is already sent for extraction).
+- After the last block of a chapter, the block narrations become one chapter
+  summary, stored at the chapter end position, so the inclusive spoiler rule
+  holds. Block narrations are never returned on their own.
+- The per-chapter summarization call receives the chapter summary as context;
+  the story recap is built from chapter summaries instead of loose `event`
+  facts.
+- UI: summary of each completed chapter (e.g. collapsible in the recap view),
+  German and English texts.
+- Rebuilding after a merge still needs no re-extraction, because chapter
+  summaries are stored. Backup/restore, re-extraction of a chapter range, and
+  retry-skipped cover the new data.
+- Tests: chain with a fake summarizer, spoiler boundary, re-extraction, backup
+  round trip.
 
 ### Deferred – Summaries for existing books
 

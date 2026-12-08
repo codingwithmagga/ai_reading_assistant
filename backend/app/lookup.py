@@ -2,7 +2,15 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.extraction_schemas import normalize_entity_name
-from app.models import Chapter, Entity, EntityAlias, Fact, Paragraph, Relationship
+from app.models import (
+    Chapter,
+    Entity,
+    EntityAlias,
+    EntitySummary,
+    Fact,
+    Paragraph,
+    Relationship,
+)
 
 
 class LookupPositionError(ValueError):
@@ -276,3 +284,52 @@ def list_chapter_overview_facts(
             )
         )
     )
+
+
+def latest_entity_summaries(
+    session: Session,
+    *,
+    book_id: str,
+    position: int,
+) -> dict[str, tuple[EntitySummary, Chapter]]:
+    """Each entity's latest summary with `position <= position`, keyed by entity id."""
+    latest = (
+        select(EntitySummary.entity_id, func.max(EntitySummary.position).label("position"))
+        .where(
+            EntitySummary.book_id == book_id,
+            EntitySummary.entity_id.is_not(None),
+            EntitySummary.position <= position,
+        )
+        .group_by(EntitySummary.entity_id)
+        .subquery()
+    )
+    rows = session.execute(
+        select(EntitySummary, Chapter)
+        .join(Chapter, Chapter.id == EntitySummary.chapter_id)
+        .join(
+            latest,
+            (latest.c.entity_id == EntitySummary.entity_id)
+            & (latest.c.position == EntitySummary.position),
+        )
+    )
+    return {summary.entity_id: (summary, chapter) for summary, chapter in rows}
+
+
+def latest_story_summary(
+    session: Session,
+    *,
+    book_id: str,
+    position: int,
+) -> tuple[EntitySummary, Chapter] | None:
+    row = session.execute(
+        select(EntitySummary, Chapter)
+        .join(Chapter, Chapter.id == EntitySummary.chapter_id)
+        .where(
+            EntitySummary.book_id == book_id,
+            EntitySummary.entity_id.is_(None),
+            EntitySummary.position <= position,
+        )
+        .order_by(EntitySummary.position.desc())
+        .limit(1)
+    ).first()
+    return None if row is None else (row[0], row[1])

@@ -1925,6 +1925,7 @@ describe("App", () => {
             first_position: 0,
           },
           aliases: [{ alias: "the traveler", first_position: 1 }],
+          summaries: [],
           facts: [
             {
               id: "fact-1",
@@ -2244,6 +2245,7 @@ describe("App", () => {
         canonical_name: "Liora",
         first_position: 0,
         aliases: [{ alias: "the traveler", first_position: 1 }],
+        summaries: [],
       },
     ]);
     vi.mocked(api.getChapterOverview).mockResolvedValue({
@@ -2365,6 +2367,7 @@ describe("App", () => {
         canonical_name: "Liora",
         first_position: 0,
         aliases: [{ alias: "the traveler", first_position: 1 }],
+        summaries: [],
       },
       {
         id: "mara",
@@ -2372,6 +2375,7 @@ describe("App", () => {
         canonical_name: "Mara",
         first_position: 1,
         aliases: [],
+        summaries: [],
       },
     ]);
     vi.mocked(api.getChapterOverview).mockResolvedValue({

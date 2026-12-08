@@ -1,0 +1,118 @@
+"""Summaries in the reading API: the latest summary at or before the reading position."""
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Chapter, Entity, EntitySummary
+from tests.api_helpers import create_lookup_book
+from tests.test_series_lookup_api import series_books  # noqa: F401  (fixture)
+
+
+def _add_summary(
+    client: TestClient, book_id: str, entity_name: str | None, chapter_index: int, text: str
+) -> None:
+    with Session(client.app.state.test_engine) as session:
+        chapter = session.scalar(
+            select(Chapter).where(Chapter.book_id == book_id, Chapter.index == chapter_index)
+        )
+        entity_id = None
+        if entity_name is not None:
+            entity_id = session.scalar(
+                select(Entity.id).where(
+                    Entity.book_id == book_id, Entity.canonical_name == entity_name
+                )
+            )
+        session.add(
+            EntitySummary(
+                book_id=book_id,
+                entity_id=entity_id,
+                chapter_id=chapter.id,
+                position=chapter.end_position,
+                text=text,
+            )
+        )
+        session.commit()
+
+
+def _summarized_book(client: TestClient) -> str:
+    """Chapter 0 covers positions 0–2, chapter 1 positions 3–5."""
+    book_id = create_lookup_book(client)
+    _add_summary(client, book_id, "Marta", 0, "Marta bis Kapitel 1.")
+    _add_summary(client, book_id, "Marta", 1, "Marta bis Kapitel 2.")
+    _add_summary(client, book_id, None, 0, "Handlung bis Kapitel 1.")
+    _add_summary(client, book_id, None, 1, "Handlung bis Kapitel 2.")
+    return book_id
+
+
+def _marta(client: TestClient, book_id: str, position: int) -> dict:
+    entities = client.get(f"/books/{book_id}/entities", params={"position": position}).json()
+    return next(entity for entity in entities if entity["canonical_name"] == "Marta")
+
+
+def test_entity_list_shows_the_latest_summary_up_to_the_position(client: TestClient) -> None:
+    book_id = _summarized_book(client)
+
+    # A chapter's summary becomes visible only at its last paragraph.
+    assert _marta(client, book_id, 1)["summaries"] == []
+    assert [s["text"] for s in _marta(client, book_id, 2)["summaries"]] == ["Marta bis Kapitel 1."]
+    assert [s["text"] for s in _marta(client, book_id, 4)["summaries"]] == ["Marta bis Kapitel 1."]
+    (latest,) = _marta(client, book_id, 5)["summaries"]
+    assert latest == {
+        "text": "Marta bis Kapitel 2.",
+        "position": 5,
+        "chapter_id": latest["chapter_id"],
+        "chapter_index": 1,
+        "chapter_title": "Später",
+        "book_id": None,
+        "book_title": None,
+        "series_volume": None,
+    }
+    lea = next(
+        entity
+        for entity in client.get(f"/books/{book_id}/entities", params={"position": 5}).json()
+        if entity["canonical_name"] == "Lea"
+    )
+    assert lea["summaries"] == []
+
+
+def test_lookup_and_recap_return_summaries_up_to_the_position(client: TestClient) -> None:
+    book_id = _summarized_book(client)
+
+    lookup = client.get(f"/books/{book_id}/lookup", params={"q": "Marta", "position": 4}).json()
+    recap = client.get(f"/books/{book_id}/recap", params={"position": 4}).json()
+
+    assert [s["text"] for s in lookup["matches"][0]["summaries"]] == ["Marta bis Kapitel 1."]
+    assert [s["text"] for s in recap["story_summaries"]] == ["Handlung bis Kapitel 1."]
+    assert [s["text"] for s in recap["characters"][0]["summaries"]] == ["Marta bis Kapitel 1."]
+    early = client.get(f"/books/{book_id}/recap", params={"position": 1}).json()
+    assert early["story_summaries"] == []
+
+
+def test_earlier_volumes_contribute_their_final_summary_labeled(
+    client: TestClient, series_books: dict[int, str]  # noqa: F811
+) -> None:
+    _add_summary(client, series_books[1], "Liora", 0, "Liora in Band 1.")
+    _add_summary(client, series_books[1], None, 0, "Handlung Band 1.")
+    _add_summary(client, series_books[2], "Liora", 0, "Liora in Band 2.")
+    _add_summary(client, series_books[4], "Liora", 0, "Spoiler Band 4")
+
+    early = client.get(f"/books/{series_books[2]}/entities", params={"position": 1}).json()
+    liora = next(e for e in early if e["canonical_name"] == "Liora" and e["type"] == "person")
+    assert [(s["text"], s["series_volume"]) for s in liora["summaries"]] == [
+        ("Liora in Band 1.", 1)
+    ]
+
+    end = client.get(f"/books/{series_books[2]}/entities", params={"position": 2}).json()
+    liora = next(e for e in end if e["canonical_name"] == "Liora" and e["type"] == "person")
+    assert [(s["text"], s["series_volume"]) for s in liora["summaries"]] == [
+        ("Liora in Band 1.", 1),
+        ("Liora in Band 2.", None),
+    ]
+    recap = client.get(f"/books/{series_books[2]}/recap", params={"position": 0}).json()
+    assert [(s["text"], s["series_volume"]) for s in recap["story_summaries"]] == [
+        ("Handlung Band 1.", 1)
+    ]
+    assert "Spoiler Band 4" not in str(
+        client.get(f"/books/{series_books[3]}/entities", params={"position": 5}).json()
+    )

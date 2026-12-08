@@ -165,6 +165,16 @@ class EntityAliasResponse(VolumeLabel):
     first_position: int
 
 
+class SummaryResponse(VolumeLabel):
+    """A running summary as known at the end of its chapter."""
+
+    text: str
+    position: int
+    chapter_id: str
+    chapter_index: int
+    chapter_title: str | None
+
+
 class EntityListItemResponse(VolumeLabel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -173,6 +183,8 @@ class EntityListItemResponse(VolumeLabel):
     canonical_name: str
     first_position: int
     aliases: list[EntityAliasResponse]
+    # The latest visible summary of each linked entry, earlier volumes first.
+    summaries: list[SummaryResponse]
 
 
 class LookupEntitySummaryResponse(VolumeLabel):
@@ -204,6 +216,7 @@ class LookupRelationshipResponse(VolumeLabel):
 class EntityLookupMatchResponse(BaseModel):
     entity: LookupEntitySummaryResponse
     aliases: list[EntityAliasResponse]
+    summaries: list[SummaryResponse]
     facts: list[LookupFactResponse]
     relationships: list[LookupRelationshipResponse]
 
@@ -227,6 +240,8 @@ class RecapEventResponse(VolumeLabel):
 
 class RecapResponse(BaseModel):
     position: int
+    # The latest visible story summary of each volume, earlier volumes first.
+    story_summaries: list[SummaryResponse]
     events: list[RecapEventResponse]
     characters: list[EntityListItemResponse]
 

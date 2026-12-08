@@ -507,6 +507,7 @@ describe("notes API client", () => {
             ...label,
           },
           aliases: [],
+          summaries: [],
           facts: [],
           relationships: [],
         },
@@ -533,7 +534,7 @@ describe("notes API client", () => {
   it("requests recap with an explicit position", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
-        JSON.stringify({ position: 0, events: [], characters: [] }),
+        JSON.stringify({ position: 0, story_summaries: [], events: [], characters: [] }),
         {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -667,6 +668,44 @@ describe("notes API client", () => {
       code: "invalid_reading_position",
       message: "Invalid position.",
     });
+  });
+
+  it("accepts recap summaries and rejects malformed ones", async () => {
+    const summary = {
+      text: "Liora left home.",
+      position: 2,
+      chapter_id: "c0",
+      chapter_index: 0,
+      chapter_title: null,
+      book_id: "b1",
+      book_title: "Band 1",
+      series_volume: 1,
+    };
+    const respond = (storySummary: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              position: 2,
+              story_summaries: [storySummary],
+              events: [],
+              characters: [],
+            }),
+          ),
+        ),
+      );
+
+    respond(summary);
+    await expect(getBookRecap("book-id", 2)).resolves.toMatchObject({
+      story_summaries: [{ text: "Liora left home.", series_volume: 1 }],
+    });
+    respond({ ...summary, chapter_id: undefined });
+    await expect(getBookRecap("book-id", 2)).rejects.toThrow("invalid response");
+    respond({ ...summary, position: -1 });
+    await expect(getBookRecap("book-id", 2)).rejects.toThrow("invalid response");
+    respond({ ...summary, series_volume: 0 });
+    await expect(getBookRecap("book-id", 2)).rejects.toThrow("invalid response");
   });
 
   it("rejects successful responses that do not match the book response type", async () => {

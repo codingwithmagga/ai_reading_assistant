@@ -11,11 +11,13 @@ from app.lookup import (
     get_entity_relationships,
     get_facts_for_entities,
     get_relationships_for_entities,
+    latest_entity_summaries,
+    latest_story_summary,
     list_chapter_overview_facts,
     list_recap_events,
     validate_reading_position,
 )
-from app.models import Book, Chapter, Entity, EntityAlias, Fact, Relationship
+from app.models import Book, Chapter, Entity, EntitySummary, Fact, Relationship
 from app.schemas import (
     ChapterOverviewChapterResponse,
     ChapterOverviewFactResponse,
@@ -31,6 +33,7 @@ from app.schemas import (
     NotesExportResponse,
     RecapEventResponse,
     RecapResponse,
+    SummaryResponse,
 )
 from app.series_scope import (
     ScopedEntity,
@@ -55,12 +58,14 @@ def list_book_entities(
 ) -> list[EntityListItemResponse]:
     book = _require_book(session, book_id)
     _validate_reading_position(session, book_id, position)
+    scopes = visible_scopes(session, book, position)
     items = list_scoped_entities(
         session,
-        visible_scopes(session, book, position),
+        scopes,
         entity_type=entity_type.value if entity_type is not None else None,
     )
-    return [_linked_list_item(group) for group in link_entities(items)]
+    summaries = _entity_summaries(session, scopes)
+    return [_linked_list_item(group, summaries) for group in link_entities(items)]
 
 
 @router.get(
@@ -100,7 +105,8 @@ def lookup_book_entity(
         for group in link_entities(list_scoped_entities(session, scopes))
         if any(member.entity.id in matched_ids for member in group)
     ]
-    matches = [_lookup_match(session, group) for group in groups]
+    summaries = _entity_summaries(session, scopes)
+    matches = [_lookup_match(session, group, summaries) for group in groups]
     return EntityLookupResponse(query=q, position=position, matches=matches)
 
 
@@ -193,10 +199,12 @@ def get_book_recap(
     scopes = visible_scopes(session, book, position)
     persons = list_scoped_entities(session, scopes, entity_type=EntityType.PERSON.value)
     primaries = _primary_summaries(link_entities(list_scoped_entities(session, scopes)))
+    summaries = _entity_summaries(session, scopes)
     return RecapResponse(
         position=position,
+        story_summaries=_story_summaries(session, scopes),
         events=_recap_events(session, scopes, primaries),
-        characters=[_linked_list_item(group) for group in link_entities(persons)],
+        characters=[_linked_list_item(group, summaries) for group in link_entities(persons)],
     )
 
 
@@ -292,20 +300,48 @@ def _entity_summary(entity: Entity) -> LookupEntitySummaryResponse:
     )
 
 
-def _entity_list_item(
-    entity: Entity,
-    aliases: list[EntityAlias],
-) -> EntityListItemResponse:
-    return EntityListItemResponse(
-        id=entity.id,
-        type=EntityType(entity.type),
-        canonical_name=entity.canonical_name,
-        first_position=entity.first_position,
-        aliases=[
-            EntityAliasResponse(alias=alias.alias, first_position=alias.first_position)
-            for alias in aliases
-        ],
+def _summary_response(
+    summary: EntitySummary, chapter: Chapter, scope: VolumeScope
+) -> SummaryResponse:
+    return SummaryResponse(
+        text=summary.text,
+        position=summary.position,
+        chapter_id=chapter.id,
+        chapter_index=chapter.index,
+        chapter_title=chapter.title,
+        **_label(scope),
     )
+
+
+def _entity_summaries(
+    session: Session, scopes: list[VolumeScope]
+) -> dict[str, SummaryResponse]:
+    """The latest summary at each scope's position limit, keyed by entity id."""
+    return {
+        entity_id: _summary_response(summary, chapter, scope)
+        for scope in scopes
+        for entity_id, (summary, chapter) in latest_entity_summaries(
+            session, book_id=scope.book_id, position=scope.max_position
+        ).items()
+    }
+
+
+def _story_summaries(session: Session, scopes: list[VolumeScope]) -> list[SummaryResponse]:
+    responses = []
+    for scope in scopes:
+        latest = latest_story_summary(
+            session, book_id=scope.book_id, position=scope.max_position
+        )
+        if latest is not None:
+            responses.append(_summary_response(*latest, scope))
+    return responses
+
+
+def _group_summaries(
+    group: list[ScopedEntity], summaries: dict[str, SummaryResponse]
+) -> list[SummaryResponse]:
+    # Members keep the scope order, so earlier volumes come first.
+    return [summaries[m.entity.id] for m in group if m.entity.id in summaries]
 
 
 def _label(scope: VolumeScope) -> dict[str, object]:
@@ -352,15 +388,20 @@ def _linked_summary(member: ScopedEntity) -> LookupEntitySummaryResponse:
     )
 
 
-def _linked_list_item(group: list[ScopedEntity]) -> EntityListItemResponse:
+def _linked_list_item(
+    group: list[ScopedEntity], summaries: dict[str, SummaryResponse]
+) -> EntityListItemResponse:
     summary = _linked_summary(group[0])
     return EntityListItemResponse(
         **summary.model_dump(),
         aliases=_linked_aliases(group),
+        summaries=_group_summaries(group, summaries),
     )
 
 
-def _lookup_match(session: Session, group: list[ScopedEntity]) -> EntityLookupMatchResponse:
+def _lookup_match(
+    session: Session, group: list[ScopedEntity], summaries: dict[str, SummaryResponse]
+) -> EntityLookupMatchResponse:
     facts = []
     relationships = []
     for member in group:
@@ -391,6 +432,7 @@ def _lookup_match(session: Session, group: list[ScopedEntity]) -> EntityLookupMa
     return EntityLookupMatchResponse(
         entity=_linked_summary(group[0]),
         aliases=_linked_aliases(group),
+        summaries=_group_summaries(group, summaries),
         facts=facts,
         relationships=relationships,
     )

@@ -112,6 +112,7 @@ beforeEach(() => {
         {
           entity: liora,
           aliases: [],
+          summaries: [],
           facts: [
             {
               id: "fact-1",

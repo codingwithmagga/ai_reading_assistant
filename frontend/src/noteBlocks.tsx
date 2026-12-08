@@ -6,11 +6,11 @@ import {
   Button,
   Typography,
 } from "@mui/material";
-import { FactKind, LookupRelationship, VolumeLabel } from "./api";
+import { FactKind, LookupRelationship, Summary, VolumeLabel } from "./api";
 import { ErrorNotice } from "./ErrorNotice";
 import { Copy } from "./i18n";
 import { ExpandedSections } from "./useExpandedSections";
-import { isFromEarlierVolume, positionText } from "./volumeLabels";
+import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
 
 /** Building blocks shared by the chapter, persons, and events views. */
 
@@ -64,6 +64,7 @@ export function CollapsibleSection({
   id,
   title,
   meta,
+  preview,
   initiallyExpanded,
   sections,
   children,
@@ -71,6 +72,8 @@ export function CollapsibleSection({
   id: string;
   title: string;
   meta?: string;
+  /** A short line shown under the title, such as the start of a summary. */
+  preview?: string;
   initiallyExpanded: boolean;
   sections: ExpandedSections;
   children: ReactNode;
@@ -98,6 +101,11 @@ export function CollapsibleSection({
         {meta && (
           <Typography component="span" variant="body2" color="text.secondary">
             {meta}
+          </Typography>
+        )}
+        {preview && (
+          <Typography component="span" variant="body2" className="note-section-preview">
+            {preview}
           </Typography>
         )}
       </AccordionSummary>
@@ -201,5 +209,69 @@ export function RelationshipList({
         );
       })}
     </ul>
+  );
+}
+
+/** The summaries of an entry or of the story; earlier volumes are labeled. */
+export function SummaryList({ copy, summaries }: { copy: Copy; summaries: Summary[] }) {
+  return (
+    <>
+      {summaries.map((summary) => {
+        const chapter =
+          summary.chapter_title || `${copy.chapter} ${summary.chapter_index + 1}`;
+        const until = copy.summaryUntil.replace("{chapter}", chapter);
+        const volume = volumeText(copy, summary);
+        return (
+          <div className="summary" key={`${summary.book_id ?? ""}-${summary.chapter_id}`}>
+            <p>{summary.text}</p>
+            <Typography component="p" variant="body2" color="text.secondary">
+              {volume ? `${volume} · ${until}` : until}
+            </Typography>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Heading and empty state for the notes learned after the current summary. */
+export function SinceSummary({
+  copy,
+  empty,
+  children,
+}: {
+  copy: Copy;
+  empty: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <Typography component="h3" variant="subtitle1">
+        {copy.newSinceSummary}
+      </Typography>
+      {empty ? (
+        <Typography color="text.secondary">{copy.nothingNewSinceSummary}</Typography>
+      ) : (
+        children
+      )}
+    </>
+  );
+}
+
+/** Facts with their source excerpts stay available, but collapsed. */
+export function EvidenceDetails({
+  copy,
+  count,
+  children,
+}: {
+  copy: Copy;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <details className="evidence">
+      <summary>{copy.showEvidence.replace("{count}", String(count))}</summary>
+      {children}
+    </details>
   );
 }
