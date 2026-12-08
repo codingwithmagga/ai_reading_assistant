@@ -160,6 +160,9 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
      names only, never text.
    - Validated JSON output (Pydantic schema): new entities, aliases, facts
      (with paragraph reference and short source excerpt), and relationships.
+     A relationship is a lasting bond (kinship, romance, friendship, enmity,
+     teacher/student, employer, membership) with a label of at most three
+     words; actions and events between entities are facts, not relationships.
    - Entity resolution: match new names against existing entities and aliases
      only by exact normalized canonical names or documented aliases. Shared
      individual words are not sufficient for a match. Ambiguous exact names and

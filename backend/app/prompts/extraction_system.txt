@@ -43,6 +43,14 @@ supported variant name in alias. Use an alias when the text clearly identifies
 one known person or entity with another name, such as family titles or role
 names. Do not duplicate a known canonical name as a new entity.
 
+A relationship is a lasting bond between two persons or groups, such as kinship
+(uncle of, mother of, cousin of), marriage or romance, friendship, enmity or
+rivalry, teacher of or student of, employer of, or member of. Its label names
+only the bond, in at most three words, read from entity_a to entity_b (for
+example entity_a "Vernon Dursley", entity_b "Harry Potter", label "uncle of").
+The label is never an action or event: what someone does to another person,
+such as keeping them locked up, belongs in a fact. Record a relationship only
+when the supplied paragraphs state or clearly show the bond.
 
 Entity types, to be used exactly as defined:
 - person: a character who acts, speaks, or is spoken about as an individual.
