@@ -21,6 +21,7 @@ def _volume_two(book, chapter) -> None:
     _entity(book, chapter, "Die Fremde", facts=(("Die Fremde heilt einen Jungen.", 1),))
     _entity(book, chapter, "Spätling", 2, facts=(("Der Spätling taucht auf.", 2),))
     _entity(book, chapter, "Bote", facts=(("Der Bote kommt.", 0),))
+    _entity(book, chapter, "Kaimauer", type="place", facts=(("Die Kaimauer bröckelt.", 1),))
 
 
 def _volume_three(book, chapter) -> None:
@@ -158,6 +159,36 @@ def test_merge_joins_differently_named_entries_in_every_read(
         "Mara heilt Kranke.",
         "Die Fremde heilt einen Jungen.",
     ]
+
+
+@pytest.mark.parametrize("type", ["place", "group", "object", "concept"])
+def test_entries_of_every_type_can_be_merged_and_split(
+    client: TestClient, books: dict[int, str], type: str
+) -> None:
+    with Session(client.app.state.test_engine) as session:
+        session.add_all(
+            [
+                Entity(book_id=books[1], type=type, canonical_name="Alt", first_position=0),
+                Entity(book_id=books[2], type=type, canonical_name="Neu", first_position=0),
+            ]
+        )
+        session.commit()
+    old = _entity_id(client, books[1], "Alt", type)
+    new = _entity_id(client, books[2], "Neu", type)
+
+    merged = _post(
+        client,
+        books[2],
+        {"kind": "merge", "entity_id": new, "other_entity_id": old, "position": 2},
+    )
+    assert merged.status_code == 201, merged.text
+    assert [("Alt", 1), ("Neu", None)] in _grouping(client, books[2], 2)
+
+    split = _post(client, books[2], {"kind": "split", "entity_id": new, "position": 2})
+    assert split.status_code == 201, split.text
+    grouping = _grouping(client, books[2], 2)
+    assert [("Alt", 1)] in grouping
+    assert [("Neu", None)] in grouping
 
 
 def test_merge_replaces_a_split_of_the_same_pair(

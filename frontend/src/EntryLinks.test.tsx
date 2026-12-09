@@ -58,7 +58,27 @@ function entry(members: api.LookupEntitySummary[]): api.EntityListItem {
   return { ...members[0], aliases: [], summaries: [], members };
 }
 
-const linkedEntries = [entry([lioraOne, lioraTwo]), entry([mara]), entry([fremde])];
+const hafenOne: api.LookupEntitySummary = {
+  id: "hafen-1",
+  type: "place",
+  canonical_name: "Hafen",
+  first_position: 0,
+  ...earlierLabel,
+};
+const kai: api.LookupEntitySummary = {
+  id: "kai-2",
+  type: "place",
+  canonical_name: "Die Kaimauer",
+  first_position: 0,
+};
+
+const linkedEntries = [
+  entry([lioraOne, lioraTwo]),
+  entry([mara]),
+  entry([fremde]),
+  entry([hafenOne]),
+  entry([kai]),
+];
 
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -176,5 +196,53 @@ describe("Entries across volumes", () => {
 
     expect(screen.queryByText("Einträge aus der Reihe")).not.toBeInTheDocument();
     expect(api.getEntityLinks).not.toHaveBeenCalled();
+  });
+});
+
+describe("Entries of every type in the lookup", () => {
+  function lookupMatch(position: number) {
+    return {
+      query: "Kaimauer",
+      position,
+      matches: [{ entity: kai, members: [kai], aliases: [], summaries: [], facts: [], relationships: [] }],
+    };
+  }
+
+  async function searchKai() {
+    render(<Reader book={seriesBook} copy={translations.de} onBack={() => {}} />);
+    await waitFor(() => expect(api.getBookEntities).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole("button", { name: "Nachschlagen" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Figur, Ort oder Begriff" }), {
+      target: { value: "Kaimauer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Suchen" }));
+    return screen.findByRole("heading", { name: "Die Kaimauer" });
+  }
+
+  it("merges a place with a place of another volume and reloads the lookup", async () => {
+    const lookup = vi
+      .spyOn(api, "lookupBookEntity")
+      .mockImplementation(async (_, __, position) => lookupMatch(position));
+    const merge = vi.spyOn(api, "mergeEntries").mockResolvedValue([]);
+    const result = within((await searchKai()).closest("article")!);
+    const select = result.getByLabelText("Zusammenführen mit");
+
+    // Only places are offered, never persons.
+    expect(
+      within(select).getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["Eintrag wählen…", "Hafen (Band 1 (Band Eins))"]);
+
+    fireEvent.change(select, { target: { value: "hafen-1" } });
+    fireEvent.click(result.getByRole("button", { name: "Zusammenführen" }));
+
+    await waitFor(() => expect(merge).toHaveBeenCalledWith("book-2", "kai-2", "hafen-1", 2));
+    await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers no corrections for a lookup at an earlier position than the notes", async () => {
+    vi.spyOn(api, "lookupBookEntity").mockResolvedValue(lookupMatch(0));
+    const result = within((await searchKai()).closest("article")!);
+
+    expect(result.queryByText("Einträge aus der Reihe")).not.toBeInTheDocument();
   });
 });

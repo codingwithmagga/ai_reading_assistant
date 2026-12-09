@@ -86,8 +86,14 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     position: activeNotesPosition,
     enabled: book.series_id != null,
     copy,
-    onChanged: notes.retryChapterOverview,
+    onChanged: () => {
+      notes.retryChapterOverview();
+      if (notes.lookupResponse) {
+        notes.retryLookup();
+      }
+    },
   });
+  const isSeriesBook = book.series_id != null;
   const progress = useReadingProgress({
     bookId: book.id,
     copy,
@@ -305,7 +311,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           loading={notes.chapterOverviewLoading}
           error={notes.lookupEntityError ?? notes.chapterOverviewError}
           sections={sections}
-          entityLinks={book.series_id != null ? entityLinks : undefined}
+          entityLinks={isSeriesBook ? entityLinks : undefined}
           onRetry={notes.retryChapterOverview}
           onErrorDismiss={notes.clearChapterOverviewError}
           onJumpToSource={showSource}
@@ -405,6 +411,12 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onLookupRetry={notes.retryLookup}
           onLookupSuggestionChosen={notes.searchSuggestion}
           onJumpToSource={showSource}
+          entityLinks={
+            // Corrections use the notes position; a lookup of selected text may be earlier.
+            isSeriesBook && notes.lookupResponse?.position === activeNotesPosition
+              ? entityLinks
+              : undefined
+          }
         />
       </LookupPanel>
       </div>

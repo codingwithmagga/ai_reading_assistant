@@ -245,12 +245,15 @@ known names, so facts about them are stored in the current book and linked to
 the earlier entries; earlier volumes are never sent as text. A volume extracted
 after a later one does not change the later volume's notes (issue #106).
 
-Automatic links can be corrected in the person view of a series book: each
-person lists the entries of the series it combines ("Einträge aus der Reihe" /
-"Entries from the series"), a member can be detached ("Abtrennen" / "Detach"),
-the person can be merged with a person of another volume ("Zusammenführen mit"
-/ "Merge with"), and every manual correction can be undone ("Rückgängig" /
-"Undo"). Corrections only use entries visible at the current reading position,
+Automatic links can be corrected for every kind of entry of a series book:
+persons in the person view, and persons, places, groups, objects, and concepts
+in the lookup results. Each entry lists the entries of the series it combines
+("Einträge aus der Reihe" / "Entries from the series"), a member can be
+detached ("Abtrennen" / "Detach"), the entry can be merged with an entry of the
+same kind from another volume ("Zusammenführen mit" / "Merge with"), and every
+manual correction can be undone ("Rückgängig" / "Undo"). A lookup of selected
+text at an earlier position offers no corrections. Corrections only use
+entries visible at the current reading position,
 are stored, are part of the backup, and apply to all notes views, the export,
 and the extraction context of later volumes (issue #107; API under
 `/api/books/BOOK_ID/entity-links`).

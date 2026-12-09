@@ -572,8 +572,8 @@ to `en`) to request another output language independently of the UI language.
   data-handling terms. Do not put EPUBs or secrets in the repository; keep the
   API key exclusively in `.env`.
 - **Character confusion and duplicates:** alias management and resolution;
-  across volumes of a series, entries can be merged and split manually in the
-  person view (issue #107).
+  across volumes of a series, entries of every type can be merged and split
+  manually in the person view and the lookup results (issue #107).
 - **Cost:** long books require many tokens. Mitigation: chapter-by-chapter
   processing, caching, token tracking, configurable model choice.
 - **EPUB diversity:** inconsistent structure (missing chapters, footnotes,

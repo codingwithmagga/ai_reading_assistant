@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 import { Button, Typography } from "@mui/material";
-import { EntityLink, EntityListItem, LookupEntitySummary } from "./api";
+import { EntityLink, LookupEntitySummary } from "./api";
 import { Copy } from "./i18n";
+import { LinkedEntry } from "./mergeCandidates";
 import { EntityLinksState } from "./useEntityLinks";
 import { volumeText } from "./volumeLabels";
 
@@ -25,12 +26,15 @@ export function EntryLinks({
   entry,
   candidates,
   state,
+  headingLevel = 3,
 }: {
   copy: Copy;
-  entry: EntityListItem;
+  entry: LinkedEntry;
   /** Other entries the user may merge this one with. */
-  candidates: EntityListItem[];
+  candidates: LinkedEntry[];
   state: EntityLinksState;
+  /** Level of the block heading; its subheading is one level lower. */
+  headingLevel?: 3 | 4;
 }) {
   const selectId = useId();
   const [choice, setChoice] = useState("");
@@ -43,7 +47,7 @@ export function EntryLinks({
 
   return (
     <div className="entry-links">
-      <Typography component="h3" variant="subtitle1">
+      <Typography component={headingLevel === 3 ? "h3" : "h4"} variant="subtitle1">
         {copy.linkedEntries}
       </Typography>
       {members.length > 1 ? (
@@ -67,7 +71,7 @@ export function EntryLinks({
       )}
       {corrections.length > 0 && (
         <>
-          <Typography component="h4" variant="subtitle2">
+          <Typography component={headingLevel === 3 ? "h4" : "h5"} variant="subtitle2">
             {copy.entityCorrections}
           </Typography>
           <ul>

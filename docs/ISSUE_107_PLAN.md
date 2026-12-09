@@ -90,15 +90,20 @@ before.
   (volume labels), a button to detach a member, a selection to merge it with
   another person that shares no volume with it, and the corrections that
   affect it with "Rückgängig".
-- After a change the notes and corrections are loaded again at the current
-  notes position.
+- Lookup results (every entity type: persons, places, groups, objects,
+  concepts): each match offers the same block; merge candidates are entries of
+  the same type from the entity list. The block is shown only when the lookup
+  ran at the notes position, because corrections are made and listed there; a
+  lookup of selected text at an earlier position shows none.
+- After a change the notes, the corrections, and an open lookup result are
+  loaded again at the current notes position.
 - Runtime validation of `members` and of the correction responses; UI text in
   German and English.
 
 ## Known gaps
 
-- Merge and split controls are offered in the persons view only; other entity
-  types use the API.
+- A lookup of selected text at a position before the notes position offers no
+  corrections; searching again at the notes position does.
 - Renaming an entity's canonical name by re-extraction makes its corrections
   dormant.
 - Links are order-dependent when splits conflict with chains of automatic links:
