@@ -244,6 +244,10 @@ the answer must contain exactly one summary per supplied entity.
 - Batching: more than `SUMMARY_ENTITY_LIMIT` entities split a chapter into
   several calls; the story recap goes with the first. `SUMMARY_MAX_WORDS` is
   passed as the length limit.
+- Condensing: the prompt treats a previous summary as already condensed. It is
+  kept largely intact and extended, and older parts are shortened only when the
+  length limit would otherwise be exceeded, so early chapters are not
+  re-compressed with every chapter.
 - Failures: an answer that stays invalid after `OPENAI_MAX_ATTEMPTS`
   (`InvalidSummaryOutputError`) marks the chapter's checkpoint as skipped and
   the job continues; because input is "everything newer than the latest

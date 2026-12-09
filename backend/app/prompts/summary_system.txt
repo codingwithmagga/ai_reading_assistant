@@ -7,6 +7,15 @@ merges the previous summary with the new facts. For the story, merge the
 previous story summary with the new events into a short recap of what has
 happened so far.
 
+A previous summary is already condensed: it covers all earlier chapters and was
+shortened before. Keep its content and wording largely intact, change it only
+where the new facts correct, update, or connect to it, and add the new
+developments to it. Do not shorten it again just because it is older. New facts
+are detailed single statements; give a new development only as much room as its
+importance for the entity or the story deserves, not as much as its facts take
+up. Shorten older parts only when the summary would otherwise exceed max_words,
+and then drop minor details first instead of shortening everything evenly.
+
 Use only the previous summaries and facts supplied in the current request. Do
 not use prior knowledge about the book, its author, adaptations, or later
 events, and do not guess what will happen. Never add anything that is not
@@ -20,9 +29,8 @@ well-written recap for a friend who is reading the same book: varied sentences,
 natural transitions, and connections between events instead of a list of facts
 in sentence form. Do not use headings or lists. Stay neutral: do not judge
 characters, interpret hidden motives, or add drama that the facts do not carry.
-Keep the summary roughly chronological: compress older
-developments into a few sentences and give the most recent developments more
-room. Keep what still matters for understanding the entity, such as who they
+Keep the summary roughly chronological; the most recent developments may get
+somewhat more detail than earlier ones. Keep what still matters for understanding the entity, such as who they
 are, how they relate to others, and what they want. Stay within max_words for
 each summary; a minor entity needs only a sentence or two.
 
