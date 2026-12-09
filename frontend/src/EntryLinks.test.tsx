@@ -1,0 +1,180 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as api from "./api";
+import { translations } from "./i18n";
+import { Reader } from "./Reader";
+
+const seriesBook: api.Book = {
+  id: "book-2",
+  title: "Band Zwei",
+  author: null,
+  language: "de",
+  created_at: "2026-11-10T00:00:00Z",
+  status: "parsed",
+  series_id: "series-1",
+  series_name: "Die Saga",
+  series_volume: 2,
+};
+
+const chapter = {
+  id: "chapter-0",
+  book_id: seriesBook.id,
+  index: 0,
+  title: "Kapitel 1",
+  start_position: 0,
+  end_position: 2,
+};
+
+const earlierLabel = { book_id: "book-1", book_title: "Band Eins", series_volume: 1 };
+const lioraOne: api.LookupEntitySummary = {
+  id: "liora-1",
+  type: "person",
+  canonical_name: "Liora",
+  first_position: 0,
+  ...earlierLabel,
+};
+const lioraTwo: api.LookupEntitySummary = {
+  id: "liora-2",
+  type: "person",
+  canonical_name: "Liora",
+  first_position: 0,
+};
+const mara: api.LookupEntitySummary = {
+  id: "mara-1",
+  type: "person",
+  canonical_name: "Mara",
+  first_position: 1,
+  ...earlierLabel,
+};
+const fremde: api.LookupEntitySummary = {
+  id: "fremde-2",
+  type: "person",
+  canonical_name: "Die Fremde",
+  first_position: 1,
+};
+
+function entry(members: api.LookupEntitySummary[]): api.EntityListItem {
+  return { ...members[0], aliases: [], summaries: [], members };
+}
+
+const linkedEntries = [entry([lioraOne, lioraTwo]), entry([mara]), entry([fremde])];
+
+beforeEach(() => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.spyOn(api, "getChapters").mockResolvedValue([chapter]);
+  vi.spyOn(api, "getReadingProgress").mockResolvedValue({
+    book_id: seriesBook.id,
+    current_position: 2,
+  });
+  vi.spyOn(api, "getChapterContent").mockResolvedValue({
+    ...chapter,
+    paragraphs: [0, 1, 2].map((position) => ({
+      id: `paragraph-${position}`,
+      chapter_id: chapter.id,
+      position,
+      text: `Absatz ${position}.`,
+    })),
+  });
+  vi.spyOn(api, "saveReadingProgress").mockResolvedValue({
+    book_id: seriesBook.id,
+    current_position: 2,
+  });
+  vi.spyOn(api, "getChapterOverview").mockResolvedValue({ position: 2, chapters: [] });
+  vi.spyOn(api, "getBookEntities").mockResolvedValue(linkedEntries);
+  vi.spyOn(api, "getEntityLinks").mockResolvedValue([]);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+});
+
+async function openPerson(name: RegExp, book: api.Book = seriesBook) {
+  render(<Reader book={book} copy={translations.de} onBack={() => {}} />);
+  fireEvent.click(await screen.findByRole("tab", { name: "Personen" }));
+  const header = await screen.findByRole("button", { name });
+  fireEvent.click(header);
+  return header.closest("section") ?? document.body;
+}
+
+describe("Entries across volumes", () => {
+  it("shows the linked members and detaches one at the notes position", async () => {
+    const detach = vi.spyOn(api, "detachEntry").mockResolvedValue([]);
+    const person = within(await openPerson(/^Liora/));
+
+    expect(person.getByText("Einträge aus der Reihe")).toBeVisible();
+    expect(person.getByText("Liora (Band 1 (Band Eins))", { exact: false })).toBeVisible();
+    expect(person.getByText("Liora (dieser Band)", { exact: false })).toBeVisible();
+
+    fireEvent.click(person.getByRole("button", { name: "Liora (dieser Band) abtrennen" }));
+
+    await waitFor(() => expect(detach).toHaveBeenCalledWith("book-2", "liora-2", 2));
+    // The notes and corrections are loaded again.
+    await waitFor(() => expect(api.getBookEntities).toHaveBeenCalledTimes(2));
+    expect(api.getEntityLinks).toHaveBeenCalledTimes(2);
+  });
+
+  it("merges with an entry of another volume only", async () => {
+    const merge = vi.spyOn(api, "mergeEntries").mockResolvedValue([]);
+    const person = within(await openPerson(/^Die Fremde/));
+    const select = person.getByLabelText("Zusammenführen mit");
+
+    // Liora also has an entry of this volume, so it cannot be merged with this one.
+    expect(
+      within(select).getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["Eintrag wählen…", "Mara (Band 1 (Band Eins))"]);
+    expect(person.getByRole("button", { name: "Zusammenführen" })).toBeDisabled();
+
+    fireEvent.change(select, { target: { value: "mara-1" } });
+    fireEvent.click(person.getByRole("button", { name: "Zusammenführen" }));
+
+    await waitFor(() => expect(merge).toHaveBeenCalledWith("book-2", "fremde-2", "mara-1", 2));
+  });
+
+  it("lists the corrections of an entry and undoes one", async () => {
+    vi.mocked(api.getBookEntities).mockResolvedValue([
+      entry([lioraOne]),
+      entry([lioraTwo]),
+      entry([mara, fremde]),
+    ]);
+    vi.mocked(api.getEntityLinks).mockResolvedValue([
+      { id: "split-1", kind: "split", entity_a: lioraOne, entity_b: lioraTwo },
+      { id: "merge-1", kind: "merge", entity_a: mara, entity_b: fremde },
+    ]);
+    const undo = vi.spyOn(api, "deleteEntityLink").mockResolvedValue();
+    const person = within(await openPerson(/^Mara/));
+
+    const text = "Zusammengeführt: Mara (Band 1 (Band Eins)) und Die Fremde (dieser Band)";
+    expect(await person.findByText(text, { exact: false })).toBeVisible();
+    expect(person.queryByText(/^Getrennt/)).not.toBeInTheDocument();
+
+    fireEvent.click(person.getByRole("button", { name: `Rückgängig machen – ${text}` }));
+
+    await waitFor(() => expect(undo).toHaveBeenCalledWith("book-2", "merge-1", 2));
+  });
+
+  it("shows a failed correction with its reason", async () => {
+    vi.spyOn(api, "detachEntry").mockRejectedValue(
+      new api.ApiError("", "entity_link_not_linked"),
+    );
+    const person = within(await openPerson(/^Liora/));
+
+    fireEvent.click(person.getByRole("button", { name: "Liora (dieser Band) abtrennen" }));
+
+    expect(
+      await screen.findByText(
+        "Der Eintrag konnte nicht abgetrennt werden. Der Eintrag ist mit keinem anderen verknüpft.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("offers no corrections for a book without series", async () => {
+    await openPerson(/^Liora/, { ...seriesBook, series_id: null, series_name: null, series_volume: null });
+
+    expect(screen.queryByText("Einträge aus der Reihe")).not.toBeInTheDocument();
+    expect(api.getEntityLinks).not.toHaveBeenCalled();
+  });
+});

@@ -450,3 +450,44 @@ def test_series_constraints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
             assert connection.exec_driver_sql("SELECT count(*) FROM books").scalar_one() == 2
     finally:
         engine.dispose()
+
+
+def test_entity_link_constraints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'links.db').as_posix()}"
+    migrate_database(database_url, monkeypatch)
+    engine = create_database_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            for book in ("a", "b"):
+                connection.execute(text(
+                    "INSERT INTO books (id, title, created_at, status, source_hash) "
+                    f"VALUES ('{book}', 'Test', '2026-01-01', 'parsed', 'hash-{book}')"
+                ))
+
+        def insert(identifier: str, kind: str, book_a: str, name_a: str, book_b: str) -> None:
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    "INSERT INTO entity_links (id, kind, entity_type, book_a_id, name_a, "
+                    "book_b_id, name_b, created_at) VALUES "
+                    f"('{identifier}', '{kind}', 'person', '{book_a}', '{name_a}', "
+                    f"'{book_b}', 'Mara', '2026-01-01')"
+                )
+
+        insert("ok", "merge", "a", "Liora", "b")
+        with pytest.raises(IntegrityError):
+            insert("duplicate", "split", "a", "Liora", "b")  # one correction per pair
+        with pytest.raises(IntegrityError):
+            insert("order", "merge", "b", "Liora", "a")  # pairs are stored in order
+        with pytest.raises(IntegrityError):
+            insert("same-book", "merge", "a", "Liora", "a")  # merges join two books
+        with pytest.raises(IntegrityError):
+            insert("kind", "join", "a", "Kai", "b")
+        insert("split-in-book", "split", "a", "Liora", "a")
+
+        with engine.begin() as connection:
+            connection.exec_driver_sql("DELETE FROM books WHERE id = 'b'")
+            assert connection.exec_driver_sql(
+                "SELECT id FROM entity_links"
+            ).scalars().all() == ["split-in-book"]
+    finally:
+        engine.dispose()

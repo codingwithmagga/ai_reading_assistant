@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -175,6 +175,13 @@ class SummaryResponse(VolumeLabel):
     chapter_title: str | None
 
 
+class LookupEntitySummaryResponse(VolumeLabel):
+    id: str
+    type: EntityType
+    canonical_name: str
+    first_position: int
+
+
 class EntityListItemResponse(VolumeLabel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -185,13 +192,8 @@ class EntityListItemResponse(VolumeLabel):
     aliases: list[EntityAliasResponse]
     # The latest visible summary of each linked entry, earlier volumes first.
     summaries: list[SummaryResponse]
-
-
-class LookupEntitySummaryResponse(VolumeLabel):
-    id: str
-    type: EntityType
-    canonical_name: str
-    first_position: int
+    # Every linked entity, earlier volumes first; a single entity is its own member.
+    members: list[LookupEntitySummaryResponse]
 
 
 class LookupFactResponse(VolumeLabel):
@@ -215,6 +217,7 @@ class LookupRelationshipResponse(VolumeLabel):
 
 class EntityLookupMatchResponse(BaseModel):
     entity: LookupEntitySummaryResponse
+    members: list[LookupEntitySummaryResponse]
     aliases: list[EntityAliasResponse]
     summaries: list[SummaryResponse]
     facts: list[LookupFactResponse]
@@ -304,3 +307,20 @@ class EventResponse(BaseModel):
 class EventsListResponse(BaseModel):
     events: list[EventResponse]
     total: int
+
+
+class EntityLinkCreate(BaseModel):
+    kind: Literal["merge", "split"]
+    entity_id: str
+    # The entry to merge with; not allowed for a split.
+    other_entity_id: str | None = None
+    position: Annotated[int, Field(strict=True, ge=0)]
+
+
+class EntityLinkResponse(BaseModel):
+    """A manual correction; both entities are visible at the requested position."""
+
+    id: str
+    kind: Literal["merge", "split"]
+    entity_a: LookupEntitySummaryResponse
+    entity_b: LookupEntitySummaryResponse

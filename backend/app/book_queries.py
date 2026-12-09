@@ -40,6 +40,7 @@ from app.series_scope import (
     VolumeScope,
     link_entities,
     list_scoped_entities,
+    scope_links,
     visible_scopes,
 )
 
@@ -56,8 +57,8 @@ def list_book_entities(
     entity_type: EntityType | None = Query(default=None, alias="type"),
     session: Session = Depends(get_session),
 ) -> list[EntityListItemResponse]:
-    book = _require_book(session, book_id)
-    _validate_reading_position(session, book_id, position)
+    book = require_book(session, book_id)
+    validate_book_position(session, book_id, position)
     scopes = visible_scopes(session, book, position)
     items = list_scoped_entities(
         session,
@@ -65,7 +66,8 @@ def list_book_entities(
         entity_type=entity_type.value if entity_type is not None else None,
     )
     summaries = _entity_summaries(session, scopes)
-    return [_linked_list_item(group, summaries) for group in link_entities(items)]
+    groups = link_entities(items, scope_links(session, scopes))
+    return [_linked_list_item(group, summaries) for group in groups]
 
 
 @router.get(
@@ -78,7 +80,7 @@ def lookup_book_entity(
     position: int = Query(),
     session: Session = Depends(get_session),
 ) -> EntityLookupResponse:
-    book = _require_book(session, book_id)
+    book = require_book(session, book_id)
     if not normalize_entity_name(q):
         raise HTTPException(
             status_code=422,
@@ -87,7 +89,7 @@ def lookup_book_entity(
                 "message": "Der Suchbegriff darf nicht leer sein.",
             },
         )
-    _validate_reading_position(session, book_id, position)
+    validate_book_position(session, book_id, position)
 
     scopes = visible_scopes(session, book, position)
     matched_ids = {
@@ -102,7 +104,9 @@ def lookup_book_entity(
     }
     groups = [
         group
-        for group in link_entities(list_scoped_entities(session, scopes))
+        for group in link_entities(
+            list_scoped_entities(session, scopes), scope_links(session, scopes)
+        )
         if any(member.entity.id in matched_ids for member in group)
     ]
     summaries = _entity_summaries(session, scopes)
@@ -119,12 +123,12 @@ def get_chapter_overview(
     position: int = Query(),
     session: Session = Depends(get_session),
 ) -> ChapterOverviewResponse:
-    book = _require_book(session, book_id)
-    _validate_reading_position(session, book_id, position)
+    book = require_book(session, book_id)
+    validate_book_position(session, book_id, position)
 
     scopes = visible_scopes(session, book, position)
     entities = list_scoped_entities(session, scopes)
-    primaries = _primary_summaries(link_entities(entities))
+    primaries = _primary_summaries(link_entities(entities, scope_links(session, scopes)))
 
     chapters: list[ChapterOverviewChapterResponse] = []
     for scope in scopes:
@@ -193,18 +197,19 @@ def get_book_recap(
     position: int = Query(),
     session: Session = Depends(get_session),
 ) -> RecapResponse:
-    book = _require_book(session, book_id)
-    _validate_reading_position(session, book_id, position)
+    book = require_book(session, book_id)
+    validate_book_position(session, book_id, position)
 
     scopes = visible_scopes(session, book, position)
+    links = scope_links(session, scopes)
     persons = list_scoped_entities(session, scopes, entity_type=EntityType.PERSON.value)
-    primaries = _primary_summaries(link_entities(list_scoped_entities(session, scopes)))
+    primaries = _primary_summaries(link_entities(list_scoped_entities(session, scopes), links))
     summaries = _entity_summaries(session, scopes)
     return RecapResponse(
         position=position,
         story_summaries=_story_summaries(session, scopes),
         events=_recap_events(session, scopes, primaries),
-        characters=[_linked_list_item(group, summaries) for group in link_entities(persons)],
+        characters=[_linked_list_item(group, summaries) for group in link_entities(persons, links)],
     )
 
 
@@ -217,12 +222,12 @@ def export_book_notes(
     position: int = Query(),
     session: Session = Depends(get_session),
 ) -> NotesExportResponse:
-    book = _require_book(session, book_id)
-    _validate_reading_position(session, book_id, position)
+    book = require_book(session, book_id)
+    validate_book_position(session, book_id, position)
 
     scopes = visible_scopes(session, book, position)
     entities = list_scoped_entities(session, scopes)
-    groups = link_entities(entities)
+    groups = link_entities(entities, scope_links(session, scopes))
     primaries = _primary_summaries(groups)
 
     facts_by_entity: dict[str, list[LookupFactResponse]] = {}
@@ -255,7 +260,7 @@ def export_book_notes(
         position=position,
         entities=[
             NotesExportEntityResponse(
-                **_linked_summary(group[0]).model_dump(),
+                **linked_summary(group[0]).model_dump(),
                 aliases=_linked_aliases(group),
                 facts=[
                     fact for member in group for fact in facts_by_entity[member.entity.id]
@@ -268,7 +273,7 @@ def export_book_notes(
     )
 
 
-def _validate_reading_position(session: Session, book_id: str, position: int) -> None:
+def validate_book_position(session: Session, book_id: str, position: int) -> None:
     try:
         validate_reading_position(session, book_id, position)
     except LookupPositionError as error:
@@ -281,7 +286,7 @@ def _validate_reading_position(session: Session, book_id: str, position: int) ->
         ) from error
 
 
-def _require_book(session: Session, book_id: str) -> Book:
+def require_book(session: Session, book_id: str) -> Book:
     book = session.get(Book, book_id)
     if book is None:
         raise HTTPException(
@@ -378,7 +383,7 @@ def _linked_aliases(group: list[ScopedEntity]) -> list[EntityAliasResponse]:
     return aliases
 
 
-def _linked_summary(member: ScopedEntity) -> LookupEntitySummaryResponse:
+def linked_summary(member: ScopedEntity) -> LookupEntitySummaryResponse:
     return LookupEntitySummaryResponse(
         id=member.entity.id,
         type=EntityType(member.entity.type),
@@ -391,11 +396,12 @@ def _linked_summary(member: ScopedEntity) -> LookupEntitySummaryResponse:
 def _linked_list_item(
     group: list[ScopedEntity], summaries: dict[str, SummaryResponse]
 ) -> EntityListItemResponse:
-    summary = _linked_summary(group[0])
+    summary = linked_summary(group[0])
     return EntityListItemResponse(
         **summary.model_dump(),
         aliases=_linked_aliases(group),
         summaries=_group_summaries(group, summaries),
+        members=[linked_summary(member) for member in group],
     )
 
 
@@ -430,7 +436,8 @@ def _lookup_match(
                 )
             )
     return EntityLookupMatchResponse(
-        entity=_linked_summary(group[0]),
+        entity=linked_summary(group[0]),
+        members=[linked_summary(member) for member in group],
         aliases=_linked_aliases(group),
         summaries=_group_summaries(group, summaries),
         facts=facts,
@@ -443,7 +450,7 @@ def _primary_summaries(
 ) -> dict[str, LookupEntitySummaryResponse]:
     """Every entity id mapped to the summary of the entry it is linked into."""
     return {
-        member.entity.id: _linked_summary(group[0]) for group in groups for member in group
+        member.entity.id: linked_summary(group[0]) for group in groups for member in group
     }
 
 

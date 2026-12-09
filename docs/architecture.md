@@ -38,8 +38,11 @@ to help contributors navigate the code.
   results.
 - `app/series_scope.py` computes the visible scope of a book (itself up to the
   reading position, earlier volumes of its series completely) and links
-  entities across volumes by unambiguous name or alias. Series-aware reads
-  query each scope book with the scope's position limit.
+  entities across volumes by unambiguous name or alias, applying the visible
+  manual corrections (`entity_links`) first. Series-aware reads query each
+  scope book with the scope's position limit.
+- `app/entity_links.py` lists, creates, and deletes manual merge and split
+  corrections inside the visible scope of a book at a position.
 - `app/backup.py` provides the explicitly unfiltered, private full-library
   backup and atomic restore, validating book hashes, layouts, and references;
   a backup skips books that cannot be restored and names them in a response

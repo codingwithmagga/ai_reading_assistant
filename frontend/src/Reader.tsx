@@ -14,6 +14,7 @@ import { Copy } from "./i18n";
 import { PositionDialog } from "./PositionDialog";
 import { ReaderHeader } from "./ReaderHeader";
 import { READER_PANEL_ID, ReaderViewId, readerTabId } from "./readerViews";
+import { useEntityLinks } from "./useEntityLinks";
 import { useReaderNotes } from "./useReaderNotes";
 import { ErrorNotice } from "./ErrorNotice";
 import { EventsView } from "./EventsView";
@@ -79,6 +80,13 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     bookId: book.id,
     position: activeNotesPosition,
     copy,
+  });
+  const entityLinks = useEntityLinks({
+    bookId: book.id,
+    position: activeNotesPosition,
+    enabled: book.series_id != null,
+    copy,
+    onChanged: notes.retryChapterOverview,
   });
   const progress = useReadingProgress({
     bookId: book.id,
@@ -297,6 +305,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           loading={notes.chapterOverviewLoading}
           error={notes.lookupEntityError ?? notes.chapterOverviewError}
           sections={sections}
+          entityLinks={book.series_id != null ? entityLinks : undefined}
           onRetry={notes.retryChapterOverview}
           onErrorDismiss={notes.clearChapterOverviewError}
           onJumpToSource={showSource}

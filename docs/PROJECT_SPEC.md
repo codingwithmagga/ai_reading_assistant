@@ -135,6 +135,12 @@ Monorepo structure:
   Deleting a series or a book removes the entry, never the other books. A
   separate table, because SQLite cannot add this to `books` without rebuilding
   it, which would cascade deletes into the notes.
+- `entity_links`: id, kind (`merge` or `split`), entity_type, book_a_id,
+  name_a, book_b_id, name_b, created_at. Manual corrections of linked entries
+  across volumes; entities are referenced by book, type, and canonical name so
+  corrections survive re-extraction and restore. A pair is stored in a fixed
+  order and carries one correction; deleting a book deletes its corrections
+  (see `ISSUE_107_PLAN.md`).
 
 Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
 `relationships`; `(book_id, canonical_name)` on `entities`; full-text search
@@ -232,7 +238,12 @@ block-setting compatibility checks.
   `position` and its validation concern the current book only. Entities of
   the same type that share an unambiguous normalized name or alias are shown
   as one entry (a key is ambiguous if more than one entity of the same book
-  carries it; links combine transitively). The entry belongs to its earliest
+  carries it; links combine transitively). Manual corrections (`entity_links`)
+  apply first when both entities are visible: a merge joins two entities, a
+  split keeps two entities out of one entry, also against chains of other
+  links; corrections naming an invisible entity are ignored. Entity list items
+  and lookup matches list every linked entity in `members`, with its volume
+  label. The entry belongs to its earliest
   volume; its aliases, facts, and relationships are listed volume by volume.
   Aliases, entity summaries, facts, and relationships gain optional
   `book_id`, `book_title`, and `series_volume`, set only for earlier volumes
@@ -306,8 +317,20 @@ block-setting compatibility checks.
   {series_id, volume}` places or moves a book; `DELETE /books/{id}/series`
   removes it from its series. Errors: `series_not_found`, `book_not_found`
   (HTTP 404), `series_name_taken` and `series_volume_taken` (HTTP 409); a volume
-  below 1 is a validation error (HTTP 422). Grouping books does not yet change
-  any notes response; see `ISSUE_106_PLAN.md`.
+  below 1 is a validation error (HTTP 422). How series change the notes
+  responses is described under lookup above and in `ISSUE_106_PLAN.md`.
+- `GET /books/{id}/entity-links?position=` lists the manual corrections whose
+  two entities are visible at the position. `POST /books/{id}/entity-links
+  {kind, entity_id, other_entity_id?, position}` merges the entries of two
+  entities (`merge`; entries that share a book are refused) or detaches an
+  entity from its entry (`split`, stored as one split per other member); it
+  returns the stored corrections. A merge deletes splits between the two
+  entries. `DELETE /books/{id}/entity-links/{link_id}?position=` undoes a
+  visible correction. Errors: `entity_link_entity_not_found` and
+  `entity_link_not_found` (HTTP 404, also for entities or corrections of later
+  volumes or positions), `entity_link_type_mismatch`, `entity_link_same_entry`,
+  `entity_link_same_book`, `entity_link_not_linked` (HTTP 409), and
+  `invalid_entity_link` (HTTP 422).
 - `GET /books/{id}/jobs` (processing progress)
 - `POST /books/{id}/extraction-jobs` (start or resume AI extraction; optional
   `min_chapter_index` defaults to 0, and `max_chapter_index` bounds work
@@ -353,7 +376,9 @@ block-setting compatibility checks.
 - `GET /backup` downloads a version-1 JSON library backup; `POST /backup`
   restores a multipart `file` and returns `{"restored": <book count>}`. Backup
   is unfiltered and may contain spoilers. It includes notes, evidence excerpts,
-  reading progress, series and volumes, summaries with their summary
+  reading progress, series and volumes, manual entry corrections whose two
+  books are in the backup (`entity_links`, books named by source hash),
+  summaries with their summary
   checkpoints, and extraction jobs/checkpoints, but not EPUB files or
   stored paragraph text. Empty failed-parsing records are omitted. A book that
   cannot be restored safely (`backup_unrestorable_book`,
@@ -374,7 +399,8 @@ block-setting compatibility checks.
   mismatched books and active jobs with HTTP 409, and oversized backups with
   HTTP 413. No partial restore is performed. Restore also replaces the series
   assignment of the restored books (series are created by name or reused; a
-  backup made before series existed leaves the books without one). A volume
+  backup made before series existed leaves the books without one) and the
+  manual entry corrections that involve a restored book. A volume
   number that a book outside the backup already holds is refused with
   `backup_series_conflict` (HTTP 409).
 - A parser update can change the chapter layout of a newly uploaded copy of an
@@ -546,7 +572,8 @@ to `en`) to request another output language independently of the UI language.
   data-handling terms. Do not put EPUBs or secrets in the repository; keep the
   API key exclusively in `.env`.
 - **Character confusion and duplicates:** alias management and resolution;
-  manual merging in the UI may be added later.
+  across volumes of a series, entries can be merged and split manually in the
+  person view (issue #107).
 - **Cost:** long books require many tokens. Mitigation: chapter-by-chapter
   processing, caching, token tracking, configurable model choice.
 - **EPUB diversity:** inconsistent structure (missing chapters, footnotes,

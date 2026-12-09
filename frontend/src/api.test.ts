@@ -25,10 +25,75 @@ import {
   reExtractBook,
   startExtractionJob,
   uploadBook,
+  getEntityLinks,
+  mergeEntries,
+  detachEntry,
+  deleteEntityLink,
 } from "./api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("entity links API client", () => {
+  const mara = { id: "m1", type: "person", canonical_name: "Mara", first_position: 0,
+    book_id: "b1", book_title: "Band 1", series_volume: 1 };
+  const fremde = { id: "f2", type: "person", canonical_name: "Die Fremde", first_position: 1,
+    book_id: null, book_title: null, series_volume: null };
+  const link = { id: "l/1", kind: "merge", entity_a: mara, entity_b: fremde };
+
+  it("lists, merges, detaches, and undoes corrections at a position", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([link])))
+      .mockResolvedValueOnce(new Response(JSON.stringify([link]), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 201 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getEntityLinks("b/2", 3)).resolves.toEqual([link]);
+    await expect(mergeEntries("b/2", "f2", "m1", 3)).resolves.toEqual([link]);
+    await expect(detachEntry("b/2", "f2", 3)).resolves.toEqual([]);
+    await expect(deleteEntityLink("b/2", "l/1", 3)).resolves.toBeUndefined();
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/books/b%2F2/entity-links?position=3",
+      "/api/books/b%2F2/entity-links",
+      "/api/books/b%2F2/entity-links",
+      "/api/books/b%2F2/entity-links/l%2F1?position=3",
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      kind: "merge", entity_id: "f2", other_entity_id: "m1", position: 3,
+    });
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+      kind: "split", entity_id: "f2", position: 3,
+    });
+  });
+
+  it("rejects malformed corrections and members and reports stable error codes", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ ...link, kind: "join" }])))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([{ ...mara, aliases: [], summaries: [], members: [{ id: 1 }] }]),
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ detail: { code: "entity_link_not_found", message: "Weg." } }),
+          { status: 404 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getEntityLinks("b2", 0)).rejects.toThrow("invalid response");
+    await expect(getBookEntities("b2", 0)).rejects.toThrow("invalid response");
+    await expect(deleteEntityLink("b2", "l1", 0)).rejects.toMatchObject({
+      code: "entity_link_not_found",
+    });
+    expect(() => getEntityLinks("b2", -1)).toThrow(RangeError);
+  });
 });
 
 describe("series API client", () => {

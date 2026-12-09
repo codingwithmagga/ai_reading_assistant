@@ -245,10 +245,21 @@ known names, so facts about them are stored in the current book and linked to
 the earlier entries; earlier volumes are never sent as text. A volume extracted
 after a later one does not change the later volume's notes (issue #106).
 
+Automatic links can be corrected in the person view of a series book: each
+person lists the entries of the series it combines ("Einträge aus der Reihe" /
+"Entries from the series"), a member can be detached ("Abtrennen" / "Detach"),
+the person can be merged with a person of another volume ("Zusammenführen mit"
+/ "Merge with"), and every manual correction can be undone ("Rückgängig" /
+"Undo"). Corrections only use entries visible at the current reading position,
+are stored, are part of the backup, and apply to all notes views, the export,
+and the extraction context of later volumes (issue #107; API under
+`/api/books/BOOK_ID/entity-links`).
+
 ### Backup and migration
 
 The library can download a versioned JSON backup of notes, short source
-excerpts, reading progress, series and volumes, and extraction jobs and
+excerpts, reading progress, series and volumes, manual entry corrections, and
+extraction jobs and
 checkpoints for all books.
 Unlike the notes export, it includes **all positions and spoilers**. Keep it
 private and restore only trusted backups: validation cannot prove imported
