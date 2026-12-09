@@ -93,6 +93,14 @@ def test_system_prompt_asks_for_flowing_narration_without_speculation() -> None:
     assert "Never add anything that is not" in prompt
 
 
+def test_system_prompt_preserves_previous_summary_instead_of_recompressing_it() -> None:
+    prompt = load_summary_system_prompt()
+
+    assert "already condensed" in prompt
+    assert "Shorten older parts only when" in prompt
+    assert "compress older" not in prompt
+
+
 @pytest.mark.parametrize(
     "invalid",
     [
