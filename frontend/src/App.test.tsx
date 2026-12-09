@@ -1194,6 +1194,84 @@ describe("App", () => {
     });
   });
 
+  describe("book card status during an extraction", () => {
+    const running = {
+      ...extractionJob,
+      status: "running" as const,
+      progress: 40,
+      lease_expires_at: "2999-01-01T00:00:00Z",
+    };
+
+    beforeEach(() => {
+      vi.mocked(api.getChapters).mockResolvedValue([
+        { id: "c0", book_id: book.id, index: 0, title: "Kapitel", start_position: 0, end_position: 0 },
+      ]);
+    });
+
+    it.each([
+      {
+        ending: "completes",
+        laterJobs: [{ ...running, status: "completed" as const, progress: 100 }],
+        laterStatus: "ready",
+        label: "Bereit",
+      },
+      { ending: "disappears", laterJobs: [], laterStatus: "parsed", label: "Bereit zum Lesen" },
+      {
+        ending: "fails",
+        laterJobs: [{ ...running, status: "error" as const, error_code: "ValueError" }],
+        laterStatus: "error",
+        label: "Fehler",
+      },
+    ])(
+      "updates the card label without a reload when the polled job $ending",
+      async ({ laterJobs, laterStatus, label }) => {
+        vi.mocked(api.getBooks)
+          .mockResolvedValueOnce([{ ...book, status: "extracting" }])
+          .mockResolvedValue([{ ...book, status: laterStatus }]);
+        vi.mocked(api.getBookJobs)
+          .mockResolvedValueOnce([running])
+          .mockResolvedValue(laterJobs);
+        render(<App />);
+
+        expect(
+          await screen.findByText(/Notizen werden erstellt/),
+        ).toBeInTheDocument();
+
+        expect(
+          await screen.findByText(`Test Author · ${label}`, {}, { timeout: 3000 }),
+        ).toBeInTheDocument();
+        expect(api.getBooks).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it("updates the card label when an extraction is started", async () => {
+      vi.mocked(api.getBooks)
+        .mockResolvedValueOnce([book])
+        .mockResolvedValue([{ ...book, status: "extracting" }]);
+      vi.mocked(api.getBookJobs).mockResolvedValueOnce([]).mockResolvedValue([running]);
+      vi.mocked(api.startExtractionJob).mockResolvedValue(running);
+      render(<App />);
+
+      await openExtraction();
+      fireEvent.click(screen.getByRole("button", { name: "Extraktion starten" }));
+
+      expect(
+        await screen.findByText("Test Author · Notizen werden erstellt"),
+      ).toBeInTheDocument();
+    });
+
+    it("does not reload the library just because the job status was loaded", async () => {
+      vi.mocked(api.getBooks).mockResolvedValue([{ ...book, status: "ready" }]);
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...extractionJob, status: "completed", progress: 100 },
+      ]);
+      render(<App />);
+
+      expect(await screen.findByText(/Abgeschlossen/)).toBeInTheDocument();
+      expect(api.getBooks).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("series in the library", () => {
     const saga = { id: "series-1", name: "Saga", created_at: "2026-11-10T00:00:00Z" };
     const inSaga = (id: string, title: string, volume: number): api.Book => ({

@@ -19,8 +19,13 @@ const CANCELLED_ERROR_CODE = "ExtractionCancelled";
 
 const EXTRACTABLE_STATUSES = ["parsed", "extracting", "error", "ready"];
 
-/** Owns a book's extraction job, the chosen chapter range, and job polling. */
-export function useExtraction(book: Book, copy: Copy) {
+/**
+ * Owns a book's extraction job, the chosen chapter range, and job polling.
+ *
+ * `onJobPhaseChanged` runs whenever the job starts, pauses, ends, or disappears after
+ * the initial load, so the caller can reload the backend book status.
+ */
+export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => void) {
   const supported = EXTRACTABLE_STATUSES.includes(book.status);
   const [chapters, setChapters] = useState<Chapter[] | null>(null);
   const [job, setJob] = useState<ExtractionJob | null>(null);
@@ -45,6 +50,9 @@ export function useExtraction(book: Book, copy: Copy) {
   const isActive =
     (job?.status === "pending" && !job.paused) ||
     (job?.status === "running" && !interrupted);
+  const jobPhase =
+    job === null ? "none" : isActive ? "active" : paused ? "paused" : job.status;
+  const previousJobPhase = useRef<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [reExtractDialogOpen, setReExtractDialogOpen] = useState(false);
   const [reExtractStart, setReExtractStart] = useState("0");
@@ -89,6 +97,17 @@ export function useExtraction(book: Book, copy: Copy) {
       active = false;
     };
   }, [book.id, copy, supported]);
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+    const previous = previousJobPhase.current;
+    previousJobPhase.current = jobPhase;
+    if (previous !== null && previous !== jobPhase) {
+      onJobPhaseChanged();
+    }
+  }, [loading, jobPhase, onJobPhaseChanged]);
 
   useEffect(() => {
     if (!isActive) {
