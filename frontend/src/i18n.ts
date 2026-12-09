@@ -241,6 +241,29 @@ export const translations = {
     loadingDiscoveredPersons: "Entdeckte Personen werden geladen …",
     noDiscoveredPersons: "Bis zu dieser Position wurden keine Personen entdeckt.",
     personAliases: "Bekannte Namen",
+    linkedEntries: "Einträge aus der Reihe",
+    noLinkedEntries: "Dieser Eintrag ist mit keinem Eintrag eines anderen Bandes verknüpft.",
+    currentVolume: "dieser Band",
+    detachEntry: "Abtrennen",
+    detachEntryLabel: "{name} abtrennen",
+    entityCorrections: "Manuelle Korrekturen",
+    entityLinkMerged: "Zusammengeführt: {a} und {b}",
+    entityLinkSplit: "Getrennt: {a} und {b}",
+    undoEntityLink: "Rückgängig",
+    undoEntityLinkLabel: "Rückgängig machen – {link}",
+    mergeWith: "Zusammenführen mit",
+    chooseEntry: "Eintrag wählen…",
+    mergeEntries: "Zusammenführen",
+    entityLinksLoadFailed: "Die manuellen Korrekturen konnten nicht geladen werden.",
+    entityMergeFailed: "Die Einträge konnten nicht zusammengeführt werden.",
+    entityDetachFailed: "Der Eintrag konnte nicht abgetrennt werden.",
+    entityLinkUndoFailed: "Die Korrektur konnte nicht rückgängig gemacht werden.",
+    entityLinkEntityNotFound: "Der Eintrag ist an dieser Leseposition nicht bekannt.",
+    entityLinkTypeMismatch: "Nur Einträge derselben Art können zusammengeführt werden.",
+    entityLinkSameEntry: "Die Einträge sind bereits zusammengeführt.",
+    entityLinkSameBook: "Einträge desselben Bandes können nicht zusammengeführt werden.",
+    entityLinkNotLinked: "Der Eintrag ist mit keinem anderen verknüpft.",
+    entityLinkNotFound: "Die Korrektur existiert an dieser Leseposition nicht mehr.",
     personFacts: "Bekannte Fakten",
     summaryUntil: "Stand: Ende von {chapter}",
     newSinceSummary: "Neu seit der Zusammenfassung",
@@ -502,6 +525,29 @@ export const translations = {
     loadingDiscoveredPersons: "Loading discovered persons …",
     noDiscoveredPersons: "No persons have been discovered up to this position.",
     personAliases: "Known names",
+    linkedEntries: "Entries from the series",
+    noLinkedEntries: "This entry is not linked to an entry of another volume.",
+    currentVolume: "this volume",
+    detachEntry: "Detach",
+    detachEntryLabel: "Detach {name}",
+    entityCorrections: "Manual corrections",
+    entityLinkMerged: "Merged: {a} and {b}",
+    entityLinkSplit: "Separated: {a} and {b}",
+    undoEntityLink: "Undo",
+    undoEntityLinkLabel: "Undo – {link}",
+    mergeWith: "Merge with",
+    chooseEntry: "Choose an entry…",
+    mergeEntries: "Merge",
+    entityLinksLoadFailed: "The manual corrections could not be loaded.",
+    entityMergeFailed: "The entries could not be merged.",
+    entityDetachFailed: "The entry could not be detached.",
+    entityLinkUndoFailed: "The correction could not be undone.",
+    entityLinkEntityNotFound: "The entry is not known at this reading position.",
+    entityLinkTypeMismatch: "Only entries of the same kind can be merged.",
+    entityLinkSameEntry: "The entries are already merged.",
+    entityLinkSameBook: "Entries of the same volume cannot be merged.",
+    entityLinkNotLinked: "The entry is not linked to another one.",
+    entityLinkNotFound: "The correction no longer exists at this reading position.",
     personFacts: "Known facts",
     summaryUntil: "As of the end of {chapter}",
     newSinceSummary: "New since the summary",
@@ -606,6 +652,18 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
         return copy.seriesVolumeTaken;
       case "series_not_found":
         return copy.seriesNotFound;
+      case "entity_link_entity_not_found":
+        return copy.entityLinkEntityNotFound;
+      case "entity_link_type_mismatch":
+        return copy.entityLinkTypeMismatch;
+      case "entity_link_same_entry":
+        return copy.entityLinkSameEntry;
+      case "entity_link_same_book":
+        return copy.entityLinkSameBook;
+      case "entity_link_not_linked":
+        return copy.entityLinkNotLinked;
+      case "entity_link_not_found":
+        return copy.entityLinkNotFound;
       case "backup_jobs_active":
         return copy.backupJobsActive;
       case "backup_book_missing":

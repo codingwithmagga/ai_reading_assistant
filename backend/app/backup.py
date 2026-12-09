@@ -12,6 +12,7 @@ from app.backup_schemas import (
     BackupBook,
     BackupChapter,
     BackupEntity,
+    BackupEntityLink,
     BackupFact,
     BackupJob,
     BackupRelationship,
@@ -30,6 +31,7 @@ from app.models import (
     Chapter,
     Entity,
     EntityAlias,
+    EntityLink,
     EntitySummary,
     ExtractionCheckpoint,
     Fact,
@@ -274,6 +276,7 @@ def export_backup(session: Session = Depends(get_session)) -> Response:
         backup = LibraryBackup(
             version=1,
             series=[BackupSeries(name=name) for name in series_names],
+            entity_links=_export_entity_links(session, books),
             books=books,
         )
     except ValueError as error:
@@ -290,6 +293,35 @@ def export_backup(session: Session = Depends(get_session)) -> Response:
     if skipped:
         headers[SKIPPED_BOOKS_HEADER] = _skipped_books_header(skipped)
     return Response(content=content, media_type="application/json", headers=headers)
+
+
+def _export_entity_links(session: Session, books: list[BackupBook]) -> list[BackupEntityLink]:
+    """The corrections whose two books are both in the backup."""
+    hash_by_id = dict(
+        session.execute(
+            select(Book.id, Book.source_hash).where(
+                Book.source_hash.in_([book.source_hash for book in books])
+            )
+        ).all()
+    )
+    links = session.scalars(
+        select(EntityLink)
+        .where(
+            EntityLink.book_a_id.in_(hash_by_id), EntityLink.book_b_id.in_(hash_by_id)
+        )
+        .order_by(EntityLink.created_at, EntityLink.id)
+    )
+    return [
+        BackupEntityLink(
+            kind=link.kind,
+            entity_type=link.entity_type,
+            book_a=hash_by_id[link.book_a_id],
+            name_a=link.name_a,
+            book_b=hash_by_id[link.book_b_id],
+            name_b=link.name_b,
+        )
+        for link in links
+    ]
 
 
 def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
@@ -625,6 +657,27 @@ def _restore_series(
         )
 
 
+def _restore_entity_links(
+    session: Session, backup: LibraryBackup, targets: dict[str, Book]
+) -> None:
+    """Replace the corrections that involve a restored book with those of the backup."""
+    restored_ids = [targets[item.source_hash].id for item in backup.books]
+    session.execute(
+        delete(EntityLink).where(
+            EntityLink.book_a_id.in_(restored_ids) | EntityLink.book_b_id.in_(restored_ids)
+        )
+    )
+    session.add_all(
+        EntityLink.between(
+            kind=item.kind,
+            entity_type=item.entity_type.value,
+            first=(targets[item.book_a].id, item.name_a),
+            second=(targets[item.book_b].id, item.name_b),
+        )
+        for item in backup.entity_links
+    )
+
+
 @router.post("", response_model=RestoreResponse)
 def import_backup(
     file: UploadFile = File(...), session: Session = Depends(get_session)
@@ -655,6 +708,7 @@ def import_backup(
         for item in backup.books:
             _replace_book(session, item, targets[item.source_hash])
         _restore_series(session, backup, targets)
+        _restore_entity_links(session, backup, targets)
         session.commit()
     except (ValueError, IntegrityError) as error:
         session.rollback()

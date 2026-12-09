@@ -10,7 +10,10 @@ import {
 import { Copy, getEntityTypeLabel } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
 import { LookupSearchField } from "./LookupSearchField";
+import { EntryLinks } from "./EntryLinks";
+import { mergeCandidates } from "./mergeCandidates";
 import { EvidenceDetails, SinceSummary, SummaryList } from "./noteBlocks";
+import { EntityLinksState } from "./useEntityLinks";
 import { notesSinceSummary } from "./summaries";
 import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
 
@@ -101,6 +104,8 @@ interface NotesPanelProps {
   onLookupRetry: () => void;
   onLookupSuggestionChosen: (name: string) => void;
   onJumpToSource: (chapterId: string, position: number) => void;
+  /** Manual merge and split; only for a series book and a lookup at the notes position. */
+  entityLinks?: EntityLinksState;
 }
 
 export function NotesPanel({
@@ -117,6 +122,7 @@ export function NotesPanel({
   onLookupRetry,
   onLookupSuggestionChosen,
   onJumpToSource,
+  entityLinks,
 }: NotesPanelProps) {
   return (
     <div className="notes-panel">
@@ -167,6 +173,13 @@ export function NotesPanel({
       )}
       {lookupLoading && (
         <Typography role="status">{copy.searchLoading}</Typography>
+      )}
+      {entityLinks?.error && (
+        <ErrorNotice
+          copy={copy}
+          message={entityLinks.error}
+          onDismiss={entityLinks.dismissError}
+        />
       )}
       {lookupResponse && lookupResponse.matches.length === 0 && (
         <Typography className="empty-state" role="status">
@@ -245,6 +258,18 @@ export function NotesPanel({
                     ))}
                   </ul>
                 </>
+              )}
+              {entityLinks && (
+                <EntryLinks
+                  copy={copy}
+                  entry={{ ...match.entity, members: match.members }}
+                  candidates={mergeCandidates(
+                    { ...match.entity, members: match.members },
+                    lookupEntityOptions,
+                  )}
+                  state={entityLinks}
+                  headingLevel={4}
+                />
               )}
             </article>
           ))}

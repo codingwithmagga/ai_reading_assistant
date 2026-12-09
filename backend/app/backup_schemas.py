@@ -28,6 +28,37 @@ class BackupSeries(BackupModel):
     ]
 
 
+SourceHash = Annotated[
+    str, StringConstraints(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
+]
+
+
+class BackupEntityLink(BackupModel):
+    """A manual correction; books are referenced by source hash, entities by name."""
+
+    kind: Literal["merge", "split"]
+    entity_type: EntityType
+    book_a: SourceHash
+    name_a: Name
+    book_b: SourceHash
+    name_b: Name
+
+    @model_validator(mode="after")
+    def validate_pair(self) -> "BackupEntityLink":
+        if (self.book_a, self.name_a) == (self.book_b, self.name_b):
+            raise ValueError("A correction needs two entities")
+        if self.kind == "merge" and self.book_a == self.book_b:
+            raise ValueError("A merge needs entities of two books")
+        return self
+
+    @property
+    def pair_key(self) -> tuple[str, frozenset[tuple[str, str]]]:
+        return (
+            self.entity_type.value,
+            frozenset({(self.book_a, self.name_a), (self.book_b, self.name_b)}),
+        )
+
+
 class BackupChapter(BackupModel):
     index: Position
     start_position: Position
@@ -111,9 +142,7 @@ class BackupJob(BackupModel):
 
 
 class BackupBook(BackupModel):
-    source_hash: Annotated[
-        str, StringConstraints(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
-    ]
+    source_hash: SourceHash
     title: Name
     author: Annotated[str, StringConstraints(max_length=500)] | None
     language: Annotated[str, StringConstraints(max_length=32)] | None
@@ -137,6 +166,8 @@ class BackupBook(BackupModel):
 class LibraryBackup(BackupModel):
     version: Literal[1]
     series: list[BackupSeries] = Field(default_factory=list)
+    # Backups made before manual corrections existed lack the field: no corrections.
+    entity_links: list[BackupEntityLink] = Field(default_factory=list)
     books: list[BackupBook]
 
     @model_validator(mode="after")
@@ -154,6 +185,16 @@ class LibraryBackup(BackupModel):
             if key[0] not in names or key in volumes:
                 raise ValueError("Unknown series or duplicate volume")
             volumes.add(key)
+        return self
+
+    @model_validator(mode="after")
+    def validate_entity_links(self) -> "LibraryBackup":
+        hashes = {book.source_hash for book in self.books}
+        pairs = [link.pair_key for link in self.entity_links]
+        if len(set(pairs)) != len(pairs):
+            raise ValueError("Duplicate correction")
+        if any({link.book_a, link.book_b} - hashes for link in self.entity_links):
+            raise ValueError("Correction of an unknown book")
         return self
 
     @field_validator("version", mode="before")

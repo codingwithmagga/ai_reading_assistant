@@ -67,6 +67,80 @@ class SeriesVolume(Base):
     series: Mapped[Series] = relationship(back_populates="volumes", lazy="joined")
 
 
+ENTITY_LINK_KINDS = ("merge", "split")
+
+
+class EntityLink(Base):
+    """A manual correction of how entries of a series are linked.
+
+    `merge` links two entities, `split` keeps them apart. Entities are referenced by
+    book, type, and canonical name, which survive re-extraction and restore, unlike
+    entity ids. The pair is stored in a fixed order, so it carries one correction.
+    """
+
+    __tablename__ = "entity_links"
+    __table_args__ = (
+        CheckConstraint("kind IN ('merge', 'split')", name="ck_entity_links_kind"),
+        CheckConstraint(
+            "book_a_id < book_b_id OR (book_a_id = book_b_id AND name_a < name_b)",
+            name="ck_entity_links_pair_order",
+        ),
+        CheckConstraint(
+            "kind = 'split' OR book_a_id <> book_b_id",
+            name="ck_entity_links_merge_books",
+        ),
+        UniqueConstraint(
+            "entity_type",
+            "book_a_id",
+            "name_a",
+            "book_b_id",
+            "name_b",
+            name="uq_entity_links_pair",
+        ),
+        Index("ix_entity_links_book_b", "book_b_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    book_a_id: Mapped[str] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"), nullable=False
+    )
+    name_a: Mapped[str] = mapped_column(String(500), nullable=False)
+    book_b_id: Mapped[str] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"), nullable=False
+    )
+    name_b: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    @classmethod
+    def between(
+        cls,
+        *,
+        kind: str,
+        entity_type: str,
+        first: tuple[str, str],
+        second: tuple[str, str],
+    ) -> "EntityLink":
+        (book_a_id, name_a), (book_b_id, name_b) = sorted((first, second))
+        return cls(
+            kind=kind,
+            entity_type=entity_type,
+            book_a_id=book_a_id,
+            name_a=name_a,
+            book_b_id=book_b_id,
+            name_b=name_b,
+        )
+
+    @property
+    def ends(self) -> tuple[tuple[str, str, str], tuple[str, str, str]]:
+        """Both entities as (book id, type, canonical name)."""
+        return (
+            (self.book_a_id, self.entity_type, self.name_a),
+            (self.book_b_id, self.entity_type, self.name_b),
+        )
+
+
 class Book(Base):
     __tablename__ = "books"
     __table_args__ = (

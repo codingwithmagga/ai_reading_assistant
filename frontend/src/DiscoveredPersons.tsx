@@ -12,6 +12,10 @@ import {
   SummaryList,
 } from "./noteBlocks";
 import { currentSummary, firstSentence, notesSinceSummary } from "./summaries";
+import { EntryLinks } from "./EntryLinks";
+import { mergeCandidates } from "./mergeCandidates";
+import { ErrorNotice } from "./ErrorNotice";
+import { EntityLinksState } from "./useEntityLinks";
 import { ExpandedSections } from "./useExpandedSections";
 import { positionText, volumeText } from "./volumeLabels";
 
@@ -22,6 +26,7 @@ export function DiscoveredPersons({
   loading,
   error,
   sections,
+  entityLinks,
   onRetry,
   onErrorDismiss,
   onJumpToSource,
@@ -32,6 +37,8 @@ export function DiscoveredPersons({
   loading: boolean;
   error: string | null;
   sections: ExpandedSections;
+  /** Manual merge and split of entries; only for books of a series. */
+  entityLinks?: EntityLinksState;
   onRetry: () => void;
   onErrorDismiss: () => void;
   onJumpToSource: (chapterId: string, position: number) => void;
@@ -50,11 +57,8 @@ export function DiscoveredPersons({
     );
   }
 
-  const peopleById = new Map(
-    persons
-      .filter((person) => person.type === "person")
-      .map((person) => [person.id, person]),
-  );
+  const listedPersons = persons.filter((person) => person.type === "person");
+  const peopleById = new Map(listedPersons.map((person) => [person.id, person]));
   for (const chapter of overview?.chapters ?? []) {
     for (const fact of chapter.facts) {
       if (
@@ -95,6 +99,13 @@ export function DiscoveredPersons({
 
   return (
     <ContentView copy={copy} position={overview?.position ?? null}>
+      {entityLinks?.error && (
+        <ErrorNotice
+          copy={copy}
+          message={entityLinks.error}
+          onDismiss={entityLinks.dismissError}
+        />
+      )}
       {people.map((person) => {
         const facts = (overview?.chapters ?? [])
           .flatMap((chapter) =>
@@ -183,6 +194,14 @@ export function DiscoveredPersons({
                   renderFacts(facts)
                 )}
               </>
+            )}
+            {entityLinks && listedPersons.includes(person) && (
+              <EntryLinks
+                copy={copy}
+                entry={person}
+                candidates={mergeCandidates(person, listedPersons)}
+                state={entityLinks}
+              />
             )}
           </CollapsibleSection>
         );

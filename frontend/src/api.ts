@@ -25,3 +25,9 @@ export {
   getChapterOverview,
   getBookNotesExport,
 } from "./api/notes";
+export {
+  getEntityLinks,
+  mergeEntries,
+  detachEntry,
+  deleteEntityLink,
+} from "./api/entityLinks";

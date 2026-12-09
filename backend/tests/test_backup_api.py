@@ -15,6 +15,7 @@ from app.models import (
     Chapter,
     Entity,
     EntityAlias,
+    EntityLink,
     ExtractionCheckpoint,
     Fact,
     Job,
@@ -379,7 +380,7 @@ def test_library_with_only_failed_upload_has_empty_backup(client: TestClient) ->
     assert response.status_code == 422
     response = client.get("/backup")
     assert response.status_code == 200
-    assert response.json() == {"version": 1, "series": [], "books": []}
+    assert response.json() == {"version": 1, "series": [], "entity_links": [], "books": []}
 
 
 def test_resume_settings_mismatch_is_rejected(client: TestClient, monkeypatch: pytest.MonkeyPatch):
@@ -631,6 +632,100 @@ def test_invalid_series_data_in_a_backup_is_rejected(
 
     assert result.status_code == 422
     assert result.json()["detail"]["code"] == "invalid_backup"
+
+
+def add_entity_link(
+    client: TestClient, kind: str, book_a: str, name_a: str, book_b: str, name_b: str
+) -> None:
+    # Corrections reference entities by name, so the books need no notes for this test.
+    with Session(client.app.state.test_engine) as session:
+        session.add(
+            EntityLink.between(
+                kind=kind,
+                entity_type="person",
+                first=(book_a, name_a),
+                second=(book_b, name_b),
+            )
+        )
+        session.commit()
+
+
+def stored_entity_links(client: TestClient) -> set[tuple]:
+    with Session(client.app.state.test_engine) as session:
+        return {
+            (link.kind, link.entity_type, link.book_a_id, link.name_a, link.book_b_id, link.name_b)
+            for link in session.scalars(select(EntityLink))
+        }
+
+
+def test_backup_roundtrip_preserves_entity_corrections(client: TestClient) -> None:
+    first = series_book(client, "series-a", "Die Reihe", 1)
+    second = series_book(client, "series-b", "Die Reihe", 2)
+    add_entity_link(client, "merge", first, "Mara", second, "Die Fremde")
+    add_entity_link(client, "split", first, "Liora", second, "Liora")
+    expected = stored_entity_links(client)
+    backup = client.get("/backup").json()
+
+    hashes = {item["source_hash"] for item in backup["books"]}
+    assert len(backup["entity_links"]) == 2
+    assert all(
+        {link["book_a"], link["book_b"]} <= hashes for link in backup["entity_links"]
+    )
+
+    with Session(client.app.state.test_engine) as session:
+        session.execute(delete(EntityLink))
+        session.commit()
+    add_entity_link(client, "merge", first, "Andere", second, "Fremde")
+    result = restore(client, backup)
+
+    assert result.status_code == 200, result.text
+    assert stored_entity_links(client) == expected
+
+
+def test_backup_without_entity_corrections_keeps_corrections_of_other_books(
+    client: TestClient,
+) -> None:
+    first = series_book(client, "series-a", "Die Reihe", 1)
+    backup = client.get("/backup").json()
+    del backup["entity_links"]
+    second = series_book(client, "series-b", "Die Reihe", 2)
+    third = series_book(client, "series-c", "Die Reihe", 3)
+    add_entity_link(client, "merge", first, "Mara", second, "Die Fremde")
+    add_entity_link(client, "split", second, "Liora", third, "Liora")
+
+    result = restore(client, backup)
+
+    assert result.status_code == 200, result.text
+    # Restoring the first book replaces its corrections; the others stay.
+    assert {
+        (kind, frozenset({book_a, book_b}))
+        for kind, _, book_a, _, book_b, _ in stored_entity_links(client)
+    } == {("split", frozenset({second, third}))}
+
+
+@pytest.mark.parametrize("mutation", ["unknown_book", "same_book_merge", "duplicate", "kind"])
+def test_invalid_entity_corrections_in_a_backup_are_rejected(
+    client: TestClient, mutation: str
+) -> None:
+    first = series_book(client, "series-a", "Die Reihe", 1)
+    second = series_book(client, "series-b", "Die Reihe", 2)
+    add_entity_link(client, "merge", first, "Mara", second, "Die Fremde")
+    backup = client.get("/backup").json()
+    [link] = backup["entity_links"]
+    if mutation == "unknown_book":
+        link["book_b"] = "f" * 64
+    elif mutation == "same_book_merge":
+        link["book_b"] = link["book_a"]
+    elif mutation == "duplicate":
+        backup["entity_links"].append({**link, "kind": "split"})
+    else:
+        link["kind"] = "join"
+
+    result = restore(client, backup)
+
+    assert result.status_code == 422
+    assert result.json()["detail"]["code"] == "invalid_backup"
+    assert len(stored_entity_links(client)) == 1
 
 
 def add_fact(client: TestClient, book_id: str, *, position: int, excerpt: str) -> None:

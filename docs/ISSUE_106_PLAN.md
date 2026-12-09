@@ -179,9 +179,10 @@ with a real series is done after step 5.
   not used by the UI.
 - Linking is transitive, so two entities of one book can end up in one entry
   through a chain of unambiguous names in other volumes. Manual merge and split
-  are tracked in #107.
+  correct this (#107, `ISSUE_107_PLAN.md`).
 - Different characters with the same name in different volumes are merged;
-  one character with different names and no shared alias is not.
+  one character with different names and no shared alias is not. Both can be
+  corrected manually since #107.
 - The source passage of an earlier volume cannot be opened from a later one
   (#108).
 - Changing a volume number after extraction does not rewrite stored notes. Names

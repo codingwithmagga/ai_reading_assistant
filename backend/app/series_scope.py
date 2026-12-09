@@ -6,6 +6,7 @@ query each scope book with the scope's position limit, so no later content is fe
 """
 
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.extraction_schemas import normalize_entity_name
 from app.lookup import list_entities_at_position
-from app.models import Book, Entity, EntityAlias, SeriesVolume
+from app.models import Book, Entity, EntityAlias, EntityLink, SeriesVolume
 
 ALL_POSITIONS = sys.maxsize
 
@@ -44,6 +45,11 @@ class ScopedEntity:
     scope: VolumeScope
     entity: Entity
     aliases: list[EntityAlias]
+
+    @property
+    def link_end(self) -> tuple[str, str, str]:
+        """How a manual correction references this entity."""
+        return (self.scope.book_id, self.entity.type, self.entity.canonical_name)
 
 
 def visible_scopes(session: Session, book: Book, position: int) -> list[VolumeScope]:
@@ -104,13 +110,52 @@ def _link_keys(item: ScopedEntity) -> set[str]:
     return {key for name in names if (key := normalize_entity_name(name))}
 
 
-def link_entities(items: list[ScopedEntity]) -> list[list[ScopedEntity]]:
+def scope_links(session: Session, scopes: list[VolumeScope]) -> list[EntityLink]:
+    """Manual corrections between books of the scope, oldest first.
+
+    Whether both entities are visible is decided per read by `resolve_links`.
+    """
+    book_ids = [scope.book_id for scope in scopes]
+    return list(
+        session.scalars(
+            select(EntityLink)
+            .where(EntityLink.book_a_id.in_(book_ids), EntityLink.book_b_id.in_(book_ids))
+            .order_by(EntityLink.created_at, EntityLink.id)
+        )
+    )
+
+
+def resolve_links(
+    items: Sequence[ScopedEntity], links: Sequence[EntityLink]
+) -> list[tuple[EntityLink, ScopedEntity, ScopedEntity]]:
+    """The corrections whose two entities are both among the visible `items`."""
+    by_end = {item.link_end: item for item in items}
+    resolved = []
+    for link in links:
+        end_a, end_b = link.ends
+        if end_a in by_end and end_b in by_end:
+            resolved.append((link, by_end[end_a], by_end[end_b]))
+    return resolved
+
+
+def link_entities(
+    items: list[ScopedEntity], links: Sequence[EntityLink]
+) -> list[list[ScopedEntity]]:
     """Group entities of the same type that share an unambiguous name or alias.
 
     A key is ambiguous when more than one entity of the same book carries it; such
-    keys never link. Links combine transitively. Groups and their members keep the
+    keys never link. Links combine transitively. Manual corrections among the visible
+    items apply first: merges join two entities, and splits keep two entities out of
+    one group, also against chains of other links. Groups and their members keep the
     order of `items`.
     """
+    index_of = {id(item): index for index, item in enumerate(items)}
+    merges: list[tuple[int, int]] = []
+    excluded: list[tuple[int, int]] = []
+    for link, item_a, item_b in resolve_links(items, links):
+        pair = (index_of[id(item_a)], index_of[id(item_b)])
+        (merges if link.kind == "merge" else excluded).append(pair)
+
     keys = [_link_keys(item) for item in items]
     carriers: dict[tuple[str, str], list[int]] = {}
     for index, item in enumerate(items):
@@ -125,13 +170,22 @@ def link_entities(items: list[ScopedEntity]) -> list[list[ScopedEntity]]:
             index = parent[index]
         return index
 
+    def join(first: int, second: int) -> None:
+        root_a, root_b = find(first), find(second)
+        if root_a == root_b:
+            return
+        if any({find(a), find(b)} == {root_a, root_b} for a, b in excluded):
+            return
+        parent[root_b] = root_a
+
+    for first, second in merges:
+        join(first, second)
     for indexes in carriers.values():
         books = [items[index].scope.book_id for index in indexes]
         if len(set(books)) != len(books):
             continue
-        root = find(indexes[0])
         for index in indexes[1:]:
-            parent[find(index)] = root
+            join(indexes[0], index)
 
     groups: dict[int, list[ScopedEntity]] = {}
     for index, item in enumerate(items):

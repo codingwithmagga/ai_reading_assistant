@@ -23,7 +23,13 @@ from app.models import (
     Paragraph,
     Relationship,
 )
-from app.series_scope import ScopedEntity, link_entities, list_scoped_entities, visible_scopes
+from app.series_scope import (
+    ScopedEntity,
+    link_entities,
+    list_scoped_entities,
+    scope_links,
+    visible_scopes,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +87,7 @@ def known_entities_at_position(
     scope_order = {scope.book_id: index for index, scope in enumerate(scopes)}
     entries = [
         _context_entry(group, fact_counts, normalized_block, scope_order, book_id)
-        for group in link_entities(items)
+        for group in link_entities(items, scope_links(session, scopes))
     ]
     entries.sort(key=lambda entry: entry.sort_key)
 

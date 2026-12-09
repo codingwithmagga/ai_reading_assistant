@@ -14,6 +14,7 @@ import { Copy } from "./i18n";
 import { PositionDialog } from "./PositionDialog";
 import { ReaderHeader } from "./ReaderHeader";
 import { READER_PANEL_ID, ReaderViewId, readerTabId } from "./readerViews";
+import { useEntityLinks } from "./useEntityLinks";
 import { useReaderNotes } from "./useReaderNotes";
 import { ErrorNotice } from "./ErrorNotice";
 import { EventsView } from "./EventsView";
@@ -80,6 +81,19 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     position: activeNotesPosition,
     copy,
   });
+  const entityLinks = useEntityLinks({
+    bookId: book.id,
+    position: activeNotesPosition,
+    enabled: book.series_id != null,
+    copy,
+    onChanged: () => {
+      notes.retryChapterOverview();
+      if (notes.lookupResponse) {
+        notes.retryLookup();
+      }
+    },
+  });
+  const isSeriesBook = book.series_id != null;
   const progress = useReadingProgress({
     bookId: book.id,
     copy,
@@ -297,6 +311,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           loading={notes.chapterOverviewLoading}
           error={notes.lookupEntityError ?? notes.chapterOverviewError}
           sections={sections}
+          entityLinks={isSeriesBook ? entityLinks : undefined}
           onRetry={notes.retryChapterOverview}
           onErrorDismiss={notes.clearChapterOverviewError}
           onJumpToSource={showSource}
@@ -396,6 +411,12 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onLookupRetry={notes.retryLookup}
           onLookupSuggestionChosen={notes.searchSuggestion}
           onJumpToSource={showSource}
+          entityLinks={
+            // Corrections use the notes position; a lookup of selected text may be earlier.
+            isSeriesBook && notes.lookupResponse?.position === activeNotesPosition
+              ? entityLinks
+              : undefined
+          }
         />
       </LookupPanel>
       </div>

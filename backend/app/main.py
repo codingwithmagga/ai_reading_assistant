@@ -12,6 +12,7 @@ from app.books import router as books_router
 from app.books import run_extraction_queue_background
 from app.config import get_settings
 from app.database import SessionLocal
+from app.entity_links import router as entity_links_router
 from app.extraction_jobs import recover_interrupted_extraction_jobs
 from app.series import router as series_router
 
@@ -60,6 +61,7 @@ app.include_router(backup_router)
 app.include_router(books_router)
 app.include_router(book_queries_router)
 app.include_router(series_router)
+app.include_router(entity_links_router)
 
 
 @app.get("/health")

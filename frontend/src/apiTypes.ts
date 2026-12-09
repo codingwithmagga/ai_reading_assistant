@@ -135,6 +135,8 @@ export interface EntityListItem extends VolumeLabel {
   aliases: EntityAlias[];
   /** Latest visible summary of each linked entry, earlier volumes first. */
   summaries: Summary[];
+  /** Every linked entity, earlier volumes first; a single entity is its own member. */
+  members?: LookupEntitySummary[];
 }
 
 export interface LookupEntitySummary extends VolumeLabel {
@@ -165,6 +167,7 @@ export interface LookupRelationship extends VolumeLabel {
 
 export interface EntityLookupMatch {
   entity: LookupEntitySummary;
+  members?: LookupEntitySummary[];
   aliases: EntityAlias[];
   summaries: Summary[];
   facts: LookupFact[];
@@ -234,4 +237,14 @@ export interface NotesExportResponse {
   entities: NotesExportEntity[];
   relationships: LookupRelationship[];
   events: RecapEvent[];
+}
+
+export type EntityLinkKind = "merge" | "split";
+
+/** A manual correction of linked entries; both entities are visible at the position. */
+export interface EntityLink {
+  id: string;
+  kind: EntityLinkKind;
+  entity_a: LookupEntitySummary;
+  entity_b: LookupEntitySummary;
 }

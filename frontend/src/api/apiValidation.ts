@@ -27,6 +27,7 @@ import type {
   ChapterOverviewResponse,
   NotesExportEntity,
   NotesExportResponse,
+  EntityLink,
 } from "../apiTypes";
 
 export interface ApiErrorDetail {
@@ -165,7 +166,11 @@ export function isEntityListItem(value: unknown): value is EntityListItem {
     isString(value.canonical_name) &&
     isNonNegativeInteger(value.first_position) && hasValidVolumeLabel(value) &&
     isArrayOf(value.aliases, isEntityAlias) &&
-    isArrayOf(value.summaries, isSummary);
+    isArrayOf(value.summaries, isSummary) &&
+    hasValidMembers(value);
+}
+function hasValidMembers(value: Record<string, unknown>): boolean {
+  return value.members === undefined || isArrayOf(value.members, isLookupEntitySummary);
 }
 function isLookupEntitySummary(value: unknown): value is LookupEntitySummary {
   return isRecord(value) && isString(value.id) && isEntityType(value.type) &&
@@ -187,6 +192,7 @@ function isLookupRelationship(value: unknown): value is LookupRelationship {
 }
 function isEntityLookupMatch(value: unknown): value is EntityLookupMatch {
   return isRecord(value) && isLookupEntitySummary(value.entity) &&
+    hasValidMembers(value) &&
     isArrayOf(value.aliases, isEntityAlias) &&
     isArrayOf(value.summaries, isSummary) &&
     isArrayOf(value.facts, isLookupFact) &&
@@ -253,4 +259,10 @@ export function isSkippedBackupBooks(value: unknown): value is SkippedBackupBook
       isRecord(item) && isString(item.book_id) && isString(item.book_title) &&
       isString(item.code)) &&
     value.books.length <= value.count;
+}
+
+export function isEntityLink(value: unknown): value is EntityLink {
+  return isRecord(value) && isString(value.id) &&
+    (value.kind === "merge" || value.kind === "split") &&
+    isLookupEntitySummary(value.entity_a) && isLookupEntitySummary(value.entity_b);
 }

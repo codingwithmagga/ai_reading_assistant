@@ -16,6 +16,7 @@ from app.models import (
     Chapter,
     Entity,
     EntityAlias,
+    EntityLink,
     Fact,
     Paragraph,
     Series,
@@ -127,6 +128,45 @@ def test_context_counts_the_current_book_only_up_to_the_position(
 
     assert "Mara" not in _names(known_entities_at_position(session, saga["second"].id, 0))
     assert "Mara" in _names(known_entities_at_position(session, saga["second"].id, 1))
+
+
+def test_context_follows_manual_merge_and_split(
+    session: Session, saga: dict[str, Book]
+) -> None:
+    _entity(saga["second"], "Liora", first_position=0)
+    _entity(saga["second"], "Die Fremde", first_position=0)
+    session.add_all(
+        [
+            EntityLink.between(
+                kind="split",
+                entity_type="person",
+                first=(saga["first"].id, "Liora"),
+                second=(saga["second"].id, "Liora"),
+            ),
+            EntityLink.between(
+                kind="merge",
+                entity_type="place",
+                first=(saga["first"].id, "Hafen"),
+                second=(saga["second"].id, "Die Fremde"),
+            ),
+            EntityLink.between(
+                kind="merge",
+                entity_type="person",
+                first=(saga["first"].id, "Liora"),
+                second=(saga["second"].id, "Die Fremde"),
+            ),
+        ]
+    )
+    session.commit()
+
+    known = known_entities_at_position(session, saga["second"].id, 1)
+
+    by_name = {entity.canonical_name: entity for entity in known}
+    # The split keeps both "Liora" apart; the merge joins volume 1's Liora with the
+    # stranger of volume 2. A merge of different types has no effect.
+    assert [entity.canonical_name for entity in known].count("Liora") == 1
+    assert "Liora" in by_name["Die Fremde"].aliases
+    assert "Hafen" in by_name
 
 
 def test_linked_entities_form_one_entry_named_after_the_current_book(
