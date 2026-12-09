@@ -113,6 +113,7 @@ export function LibraryView({
                     onOpen={() => onOpen(book)}
                     onDelete={() => void removeBook(book)}
                     onSeriesChanged={() => void refreshBooks()}
+                    onJobPhaseChanged={() => void refreshBooks()}
                     openDisabled={book.status === "error" || backupBusy}
                     deleteDisabled={deletingBookId !== null || backupBusy || uploading}
                     deleting={deletingBookId === book.id}

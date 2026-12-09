@@ -96,6 +96,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/useExtraction.ts` owns extraction range selection, start/resume
   actions, and job polling. `src/ExtractionDialog.tsx` renders the form;
   `src/ExtractionStatus.tsx` keeps progress and safe errors on the book card.
+  When the polled job starts, pauses, ends, or disappears, the card reloads
+  the library so its status label always comes from the backend book status.
 - `src/Reader.tsx` composes the reader hooks and views: chapter display,
   saved/manual reading positions, lookup, characters, and recap.
 - `src/ReaderHeader.tsx` renders the sticky reader header with chapter

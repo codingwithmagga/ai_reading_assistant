@@ -18,6 +18,7 @@ export function BookCard({
   onOpen,
   onDelete,
   onSeriesChanged,
+  onJobPhaseChanged,
   openDisabled,
   deleteDisabled,
   deleting,
@@ -27,13 +28,14 @@ export function BookCard({
   onOpen: () => void;
   onDelete: () => void;
   onSeriesChanged: () => void;
+  onJobPhaseChanged: () => void;
   openDisabled: boolean;
   deleteDisabled: boolean;
   deleting: boolean;
 }) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
-  const extraction = useExtraction(book, copy);
+  const extraction = useExtraction(book, copy, onJobPhaseChanged);
   const series = useBookSeries(book, copy, onSeriesChanged);
 
   return (
