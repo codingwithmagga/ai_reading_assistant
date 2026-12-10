@@ -1,5 +1,6 @@
 from app.summarizer import SummaryResponse
 from app.summary_schemas import (
+    ChapterContext,
     ChapterSummaries,
     EntitySummaryInput,
     EntitySummaryOutput,
@@ -10,6 +11,8 @@ from app.summary_schemas import (
 class RecordingSummarizer:
     """Builds each summary from the previous one and the new facts; records every call.
 
+    The story recap merges the previous recap with each chapter's narration, or its events
+    when it has none; the chapter summary joins the current chapter's narrations.
     `failures` maps a 1-based call number to an exception raised instead of answering.
     """
 
@@ -27,10 +30,20 @@ class RecordingSummarizer:
         self,
         *,
         chapter_title: str | None,
+        chapters: list[ChapterContext],
         entities: list[EntitySummaryInput],
         story: StorySummaryInput | None,
+        write_chapter_summary: bool,
     ) -> SummaryResponse:
-        self.calls.append({"chapter_title": chapter_title, "entities": entities, "story": story})
+        self.calls.append(
+            {
+                "chapter_title": chapter_title,
+                "chapters": chapters,
+                "entities": entities,
+                "story": story,
+                "write_chapter_summary": write_chapter_summary,
+            }
+        )
         if self.log is not None:
             self.log.append(f"summary:{chapter_title}")
         failure = self.failures.get(len(self.calls))
@@ -45,12 +58,20 @@ class RecordingSummarizer:
                 for entity in entities
             ],
             story_summary=(
-                None
-                if story is None
-                else _merge(story.previous_summary, [e.text for e in story.new_events])
+                None if story is None else _merge(story.previous_summary, story_texts(chapters))
             ),
+            chapter_summary=" ".join(chapters[-1].narration) if write_chapter_summary else None,
         )
         return SummaryResponse(summaries, input_tokens=7, output_tokens=3)
+
+
+def story_texts(chapters: list[ChapterContext]) -> list[str]:
+    """What each chapter contributes to the story: its narration, or else its events."""
+    return [
+        text
+        for chapter in chapters
+        for text in (chapter.narration or [event.text for event in chapter.events])
+    ]
 
 
 def _merge(previous: str | None, texts: list[str]) -> str:

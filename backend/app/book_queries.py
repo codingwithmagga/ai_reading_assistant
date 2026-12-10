@@ -14,10 +14,19 @@ from app.lookup import (
     latest_entity_summaries,
     latest_story_summary,
     list_chapter_overview_facts,
+    list_chapter_summaries,
     list_recap_events,
     validate_reading_position,
 )
-from app.models import Book, Chapter, Entity, EntitySummary, Fact, Relationship
+from app.models import (
+    Book,
+    Chapter,
+    ChapterSummary,
+    Entity,
+    EntitySummary,
+    Fact,
+    Relationship,
+)
 from app.schemas import (
     ChapterOverviewChapterResponse,
     ChapterOverviewFactResponse,
@@ -208,6 +217,12 @@ def get_book_recap(
     return RecapResponse(
         position=position,
         story_summaries=_story_summaries(session, scopes),
+        chapter_summaries=[
+            _summary_response(summary, chapter, scopes[-1])
+            for summary, chapter in list_chapter_summaries(
+                session, book_id=book_id, position=position
+            )
+        ],
         events=_recap_events(session, scopes, primaries),
         characters=[_linked_list_item(group, summaries) for group in link_entities(persons, links)],
     )
@@ -306,7 +321,7 @@ def _entity_summary(entity: Entity) -> LookupEntitySummaryResponse:
 
 
 def _summary_response(
-    summary: EntitySummary, chapter: Chapter, scope: VolumeScope
+    summary: EntitySummary | ChapterSummary, chapter: Chapter, scope: VolumeScope
 ) -> SummaryResponse:
     return SummaryResponse(
         text=summary.text,

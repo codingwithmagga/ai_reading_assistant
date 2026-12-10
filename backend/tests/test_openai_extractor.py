@@ -92,9 +92,20 @@ def test_openai_responses_request_uses_strict_schema_and_only_supplied_text() ->
     assert text_format["type"] == "json_schema"
     assert text_format["strict"] is True
     output_schema = text_format["schema"]
-    assert output_schema["required"] == ["entities", "aliases", "facts", "relationships"]
+    assert output_schema["required"] == [
+        "entities", "aliases", "facts", "relationships", "block_summary"
+    ]
     assert output_schema["additionalProperties"] is False
     assert "first_mention_ref" in output_schema["$defs"]["EntityExtraction"]["properties"]
+
+
+def test_block_summary_survives_normalization() -> None:
+    answer = json.loads(VALID_OUTPUT) | {"block_summary": "Marta betritt die Schenke."}
+    responses = FakeResponses([json.dumps(answer)])
+
+    result = _extract(_extractor(responses))
+
+    assert result.block_summary == "Marta betritt die Schenke."
 
 
 def test_unknown_model_reference_is_repaired_instead_of_retried() -> None:

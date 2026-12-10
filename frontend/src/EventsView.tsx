@@ -60,6 +60,7 @@ export function EventsView({
     bookId: string;
     position: number;
     storySummaries: Summary[];
+    chapterSummaries: Summary[];
     events: RecapEvent[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +87,7 @@ export function EventsView({
             bookId,
             position,
             storySummaries: response.story_summaries,
+            chapterSummaries: response.chapter_summaries,
             events: response.events,
           });
         }
@@ -124,7 +126,12 @@ export function EventsView({
       />
     );
   }
-  if (!shown || (shown.events.length === 0 && shown.storySummaries.length === 0)) {
+  if (
+    !shown ||
+    (shown.events.length === 0 &&
+      shown.storySummaries.length === 0 &&
+      shown.chapterSummaries.length === 0)
+  ) {
     return <Typography className="empty-state">{copy.noRecapEvents}</Typography>;
   }
 
@@ -153,9 +160,13 @@ export function EventsView({
       <ul className="note-list">{events.map(renderEvent)}</ul>
     </CollapsibleSection>
   ));
+  const chapterSummaries = shown.chapterSummaries.length > 0 && (
+    <ChapterSummaries copy={copy} summaries={shown.chapterSummaries} sections={sections} />
+  );
   if (shown.storySummaries.length === 0) {
     return (
       <ContentView copy={copy} position={shown.position}>
+        {chapterSummaries}
         {chapterSections}
       </ContentView>
     );
@@ -169,6 +180,7 @@ export function EventsView({
         <SinceSummary copy={copy} empty={sinceSummary.length === 0}>
           <ul className="note-list">{sinceSummary.map(renderEvent)}</ul>
         </SinceSummary>
+        {chapterSummaries}
         {shown.events.length > 0 && (
           <EvidenceDetails copy={copy} count={shown.events.length}>
             {chapterSections}
@@ -176,5 +188,35 @@ export function EventsView({
         )}
       </section>
     </ContentView>
+  );
+}
+
+/** One collapsible recap per completed chapter; the latest one starts open. */
+function ChapterSummaries({
+  copy,
+  summaries,
+  sections,
+}: {
+  copy: Copy;
+  summaries: Summary[];
+  sections: ExpandedSections;
+}) {
+  return (
+    <section className="chapter-summaries" aria-labelledby="chapter-summaries-heading">
+      <Typography id="chapter-summaries-heading" component="h3" variant="subtitle1">
+        {copy.chapterSummaries}
+      </Typography>
+      {summaries.map((summary, order) => (
+        <CollapsibleSection
+          key={summary.chapter_id}
+          id={`chapter-summary-${summary.chapter_id}`}
+          title={summary.chapter_title || `${copy.chapter} ${summary.chapter_index + 1}`}
+          initiallyExpanded={order === summaries.length - 1}
+          sections={sections}
+        >
+          <p>{summary.text}</p>
+        </CollapsibleSection>
+      ))}
+    </section>
   );
 }

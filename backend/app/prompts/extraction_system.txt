@@ -38,6 +38,13 @@ because later summaries are built from the fact texts alone:
   motivations, and defining traits. Skip trivial details, but record every
   plot-relevant event of the passage.
 
+In block_summary, narrate in a few sentences what happens in the supplied
+paragraphs, in reading order and in the requested output language: who does what,
+where, why, and with what outcome, as far as the paragraphs state it. Use canonical
+names. It is built from the supplied paragraphs only, like every other note, and
+becomes context for the chapter's summaries. Return null only when the paragraphs
+contain no story, such as a copyright page or a table of contents.
+
 In aliases, use the canonical entity name in entity_name and a directly
 supported variant name in alias. Use an alias when the text clearly identifies
 one known person or entity with another name, such as family titles or role

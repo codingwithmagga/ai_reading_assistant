@@ -215,6 +215,10 @@ class Book(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    chapter_summaries: Mapped[list["ChapterSummary"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
     @property
@@ -643,6 +647,31 @@ class EntitySummary(Base):
         nullable=False,
     )
     # End position of the chapter: the summary holds nothing the reader learns later.
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ChapterSummary(Base):
+    """Recap of one chapter, combined from the narrations its extraction blocks wrote.
+    It sits at the chapter's end position, so it is visible only once the chapter is read."""
+
+    __tablename__ = "chapter_summaries"
+    __table_args__ = (
+        CheckConstraint("position >= 0", name="ck_chapter_summaries_position"),
+        UniqueConstraint("chapter_id", name="uq_chapter_summaries_chapter"),
+        Index("ix_chapter_summaries_book_position", "book_id", "position"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    book_id: Mapped[str] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    chapter_id: Mapped[str] = mapped_column(
+        ForeignKey("chapters.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

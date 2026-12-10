@@ -32,6 +32,9 @@ class FactKind(StrEnum):
     MOTIVATION = "motivation"
 
 
+BlockSummaryText = Annotated[str, StringConstraints(min_length=1, max_length=4_000)]
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -68,6 +71,9 @@ class ChapterExtraction(StrictModel):
     aliases: list[AliasExtraction] = Field(max_length=1_000)
     facts: list[FactExtraction] = Field(max_length=2_000)
     relationships: list[RelationshipExtraction] = Field(max_length=1_000)
+    # Short narration of the supplied block, from its text only: context for the chapter's
+    # summaries, never returned on its own. Checkpoints stored before it existed lack it.
+    block_summary: BlockSummaryText | None = None
 
 
 class ChapterParagraph(StrictModel):

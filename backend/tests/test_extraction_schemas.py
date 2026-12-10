@@ -405,6 +405,19 @@ def test_chapter_input_describes_relationship_label_as_short_bond() -> None:
     assert "at most three words" in label_hint
 
 
+def test_extraction_asks_for_a_narration_of_the_block() -> None:
+    request = build_chapter_input(
+        chapter_title=None,
+        paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
+        known_entities=[],
+    )
+
+    assert "narration" in json.loads(request)["required_output_shape"]["block_summary"]
+    prompt = load_extraction_system_prompt()
+    assert "In block_summary, narrate" in prompt
+    assert "supplied paragraphs only" in prompt
+
+
 def test_entity_references_follow_supplied_order_and_alias_positions() -> None:
     paragraphs = [
         ChapterParagraph(reference="p10", text="Nora appears."),

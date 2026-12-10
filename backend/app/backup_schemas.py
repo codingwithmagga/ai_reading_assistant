@@ -103,6 +103,12 @@ class BackupSummary(BackupModel):
     text: Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 
 
+class BackupChapterSummary(BackupModel):
+    chapter_index: Position
+    position: Position
+    text: Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
+
+
 class BackupSummaryCheckpoint(BackupModel):
     chapter_index: Position
     skipped: bool
@@ -160,6 +166,8 @@ class BackupBook(BackupModel):
     # builds them.
     summaries: list[BackupSummary] = Field(default_factory=list)
     summary_checkpoints: list[BackupSummaryCheckpoint] = Field(default_factory=list)
+    # Backups made before chapter summaries existed lack the field: none until rebuilt.
+    chapter_summaries: list[BackupChapterSummary] = Field(default_factory=list)
     jobs: list[BackupJob]
 
 

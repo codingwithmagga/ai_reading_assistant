@@ -22,7 +22,7 @@ from app.models import Entity, EntitySummary, Job, SummaryCheckpoint
 from app.openai_extractor import ExtractionResponse, InvalidExtractionOutputError
 from app.summarizer import InvalidSummaryOutputError
 from tests.api_helpers import build_test_epub
-from tests.summary_fakes import RecordingSummarizer
+from tests.summary_fakes import RecordingSummarizer, story_texts
 from tests.test_extraction_jobs import _create_parsed_book, _settings
 from tests.test_workflow_integration import FakeExtractor as WorkflowExtractor
 
@@ -122,7 +122,7 @@ def test_each_chapter_is_summarized_after_its_last_block_in_reading_order(
     # The chapter's call holds only facts up to the end of that chapter.
     assert _facts(first) == ["Marta öffnet die Tür.", "Marta reicht Tee."]
     assert first["entities"][0].previous_summary is None
-    assert [event.text for event in first["story"].new_events] == ["Marta öffnet die Tür."]
+    assert story_texts(first["chapters"]) == ["Marta öffnet die Tür."]
     assert _facts(second) == ["Marta schließt die Schenke."]
     assert second["entities"][0].previous_summary == "Marta öffnet die Tür.; Marta reicht Tee."
     assert second["story"].previous_summary == "Marta öffnet die Tür."
@@ -185,7 +185,7 @@ def test_invalid_summary_is_skipped_and_the_next_chapter_catches_up(session: Ses
     assert _facts(second) == [
         "Marta öffnet die Tür.", "Marta reicht Tee.", "Marta schließt die Schenke."
     ]
-    assert [event.text for event in second["story"].new_events] == [
+    assert story_texts(second["chapters"]) == [
         "Marta öffnet die Tür.", "Marta schließt die Schenke."
     ]
     assert [row[:2] for row in _summaries(session, book.id)] == [("Marta", 3), (None, 3)]

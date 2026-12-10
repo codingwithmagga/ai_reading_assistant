@@ -245,6 +245,8 @@ class RecapResponse(BaseModel):
     position: int
     # The latest visible story summary of each volume, earlier volumes first.
     story_summaries: list[SummaryResponse]
+    # The summary of each completed chapter of the current book, in reading order.
+    chapter_summaries: list[SummaryResponse]
     events: list[RecapEventResponse]
     characters: list[EntityListItemResponse]
 

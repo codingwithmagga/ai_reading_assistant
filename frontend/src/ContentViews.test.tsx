@@ -113,6 +113,7 @@ const recap: api.RecapResponse = {
   ],
   characters: [],
   story_summaries: [],
+  chapter_summaries: [],
 };
 
 beforeEach(() => {
@@ -619,6 +620,34 @@ describe("Summary-first notes", () => {
     fireEvent.click(await section(/^Chapter 0/));
 
     expect(screen.getByText("Liora leaves home.", { exact: false })).toBeVisible();
+  });
+
+  it("events: lists the summary of each completed chapter, latest open", async () => {
+    vi.mocked(api.getBookRecap).mockResolvedValue({
+      ...recap,
+      story_summaries: [chapterZeroSummary("Liora left her home.")],
+      chapter_summaries: [
+        chapterZeroSummary("Liora packs and leaves the village."),
+        {
+          text: "Liora reaches the city and meets Mara.",
+          position: 4,
+          chapter_id: "chapter-1",
+          chapter_index: 1,
+          chapter_title: null,
+        },
+      ],
+    });
+    await openView("Ereignisse");
+
+    const chapters = await screen.findByRole("region", { name: "Kapitelzusammenfassungen" });
+    expect(within(chapters).getByText("Liora reaches the city and meets Mara.")).toBeVisible();
+    expect(
+      screen.queryByText("Liora packs and leaves the village."),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(within(chapters).getByRole("button", { name: /^Chapter 0/ }));
+
+    expect(screen.getByText("Liora packs and leaves the village.")).toBeVisible();
   });
 
   it("lookup: labels the summary of an earlier volume and hides the facts", async () => {

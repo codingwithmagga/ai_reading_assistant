@@ -1,7 +1,10 @@
 """Rolling summaries: after a chapter, merge each entity's previous summary with its new facts.
 
-A summary is stored at the end position of its chapter, and its input holds only facts
-with `position <= chapter end`, so it never contains anything the reader learns later.
+The call also gets the block narrations of the chapter (and of chapters since the last
+story recap) as context, and combines the current chapter's narrations into a chapter
+summary. Every summary is stored at the end position of its chapter, and the input holds
+only facts and narrations with `position <= chapter end`, so it never contains anything
+the reader learns later.
 """
 
 import logging
@@ -13,9 +16,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import Subquery
 
 from app.config import Settings
-from app.extraction_schemas import EntityType, FactKind
+from app.extraction_schemas import ChapterExtraction, EntityType, FactKind
 from app.models import (
     Chapter,
+    ChapterSummary,
     Entity,
     EntityAlias,
     EntitySummary,
@@ -26,6 +30,7 @@ from app.models import (
 )
 from app.summarizer import ChapterSummarizer, InvalidSummaryOutputError
 from app.summary_schemas import (
+    ChapterContext,
     EntitySummaryInput,
     StoryEvent,
     StorySummaryInput,
@@ -75,20 +80,28 @@ def summarize_chapter(
     facts are newer than every stored summary, so the next chapter's step picks them up.
     """
     session.execute(delete(EntitySummary).where(EntitySummary.chapter_id == chapter.id))
+    session.execute(delete(ChapterSummary).where(ChapterSummary.chapter_id == chapter.id))
     entities, entity_ids = _entity_inputs(session, book_id, chapter)
-    story = _story_input(session, book_id, chapter)
+    previous_story, chapters = _story_context(session, book_id, chapter)
+    story = StorySummaryInput(previous_summary=previous_story) if chapters else None
+    current = chapters[-1] if chapters and chapters[-1].chapter_index == chapter.index else None
+    write_chapter_summary = current is not None and bool(current.narration)
     limit = settings.summary_entity_limit
     batches = [entities[start : start + limit] for start in range(0, len(entities), limit)]
-    if not batches and story is not None:
+    if not batches and (story is not None or write_chapter_summary):
         batches = [[]]
 
     skipped = False
     input_tokens = output_tokens = 0
     for batch_index, batch in enumerate(batches):
-        batch_story = story if batch_index == 0 else None
+        first_batch = batch_index == 0
         try:
             response = summarizer.summarize_with_usage(
-                chapter_title=chapter.title, entities=batch, story=batch_story
+                chapter_title=chapter.title,
+                chapters=chapters,
+                entities=batch,
+                story=story if first_batch else None,
+                write_chapter_summary=write_chapter_summary and first_batch,
             )
         except InvalidSummaryOutputError as error:
             logger.warning("Summary skipped: chapter=%s batch=%s", chapter.index, batch_index)
@@ -118,6 +131,15 @@ def summarize_chapter(
                     text=response.summaries.story_summary,
                 )
             )
+        if response.summaries.chapter_summary is not None:
+            session.add(
+                ChapterSummary(
+                    book_id=book_id,
+                    chapter_id=chapter.id,
+                    position=chapter.end_position,
+                    text=response.summaries.chapter_summary,
+                )
+            )
 
     session.add(
         SummaryCheckpoint(
@@ -140,6 +162,11 @@ def discard_summaries_from(session: Session, book_id: str, start_position: int) 
         )
     )
     session.execute(
+        delete(ChapterSummary).where(
+            ChapterSummary.book_id == book_id, ChapterSummary.position >= start_position
+        )
+    )
+    session.execute(
         delete(SummaryCheckpoint).where(
             SummaryCheckpoint.chapter_id.in_(
                 select(Chapter.id).where(
@@ -156,6 +183,9 @@ def discard_skipped_summaries(session: Session, book_id: str) -> None:
         SummaryCheckpoint.book_id == book_id, SummaryCheckpoint.skipped.is_(True)
     )
     session.execute(delete(EntitySummary).where(EntitySummary.chapter_id.in_(skipped_chapters)))
+    session.execute(
+        delete(ChapterSummary).where(ChapterSummary.chapter_id.in_(skipped_chapters))
+    )
     session.execute(
         delete(SummaryCheckpoint).where(
             SummaryCheckpoint.book_id == book_id, SummaryCheckpoint.skipped.is_(True)
@@ -278,7 +308,12 @@ def _aliases(session: Session, entity_ids: Sequence[str], position: int) -> dict
     return aliases
 
 
-def _story_input(session: Session, book_id: str, chapter: Chapter) -> StorySummaryInput | None:
+def _story_context(
+    session: Session, book_id: str, chapter: Chapter
+) -> tuple[str | None, list[ChapterContext]]:
+    """The latest story recap before this chapter, and what happened since: usually this
+    chapter only, after a skipped step also the skipped chapters. Chapters with neither
+    narration nor events are left out."""
     previous = session.scalar(
         select(EntitySummary)
         .where(
@@ -290,25 +325,70 @@ def _story_input(session: Session, book_id: str, chapter: Chapter) -> StorySumma
         .limit(1)
     )
     since = previous.position if previous is not None else -1
+    chapters = list(
+        session.scalars(
+            select(Chapter)
+            .where(
+                Chapter.book_id == book_id,
+                Chapter.start_position > since,
+                Chapter.index <= chapter.index,
+            )
+            .order_by(Chapter.index)
+        )
+    )
+    narrations = _block_narrations(session, book_id, [c.index for c in chapters])
+    contexts = []
+    for item in chapters:
+        narration = narrations.get(item.index, [])
+        events = [] if narration else _chapter_events(session, book_id, item)
+        if narration or events:
+            contexts.append(
+                ChapterContext(
+                    chapter_index=item.index,
+                    chapter_title=item.title,
+                    narration=narration,
+                    events=events,
+                )
+            )
+    return (previous.text if previous is not None else None), contexts
+
+
+def _block_narrations(
+    session: Session, book_id: str, chapter_indexes: Sequence[int]
+) -> dict[int, list[str]]:
+    """Narrations of the extracted blocks, per chapter in block order. A chapter's blocks
+    belong to one job, because re-extraction discards every overlapping job."""
     rows = session.execute(
-        select(Fact.text, Entity.canonical_name, Chapter.index)
+        select(ExtractionCheckpoint.chapter_index, ExtractionCheckpoint.result_json)
+        .join(Job, Job.id == ExtractionCheckpoint.job_id)
+        .where(
+            Job.book_id == book_id,
+            ExtractionCheckpoint.chapter_index.in_(chapter_indexes),
+            ExtractionCheckpoint.skipped.is_(False),
+        )
+        .order_by(ExtractionCheckpoint.chapter_index, ExtractionCheckpoint.block_index)
+    )
+    narrations: dict[int, list[str]] = {}
+    for chapter_index, result_json in rows:
+        block_summary = ChapterExtraction.model_validate_json(result_json).block_summary
+        if block_summary is not None:
+            narrations.setdefault(chapter_index, []).append(block_summary)
+    return narrations
+
+
+def _chapter_events(session: Session, book_id: str, chapter: Chapter) -> list[StoryEvent]:
+    rows = session.execute(
+        select(Fact.text, Entity.canonical_name)
         .join(Entity, Entity.id == Fact.entity_id)
-        .join(Chapter, Chapter.id == Fact.chapter_id)
         .where(
             Fact.book_id == book_id,
+            Fact.chapter_id == chapter.id,
             Fact.kind == FactKind.EVENT.value,
-            Fact.position > since,
-            Fact.position <= chapter.end_position,
             Entity.first_position <= chapter.end_position,
         )
         .order_by(Fact.position, Fact.id)
-    ).all()
-    if not rows:
-        return None
-    return StorySummaryInput(
-        previous_summary=previous.text if previous is not None else None,
-        new_events=[
-            StoryEvent(entity_name=name, text=text, chapter_index=chapter_index)
-            for text, name, chapter_index in rows
-        ],
     )
+    return [
+        StoryEvent(entity_name=name, text=text, chapter_index=chapter.index)
+        for text, name in rows
+    ]

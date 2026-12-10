@@ -25,6 +25,7 @@ function stubRecap(chapterTitle: string | null) {
       }],
       characters: [],
       story_summaries: [],
+      chapter_summaries: [],
     } : []), { headers: { "Content-Type": "application/json" } }),
   );
   vi.stubGlobal("fetch", fetchMock);

@@ -195,6 +195,8 @@ export interface RecapResponse {
   position: number;
   /** Latest visible story summary of each volume, earlier volumes first. */
   story_summaries: Summary[];
+  /** Summary of each completed chapter of the current book, in reading order. */
+  chapter_summaries: Summary[];
   events: RecapEvent[];
   characters: EntityListItem[];
 }
