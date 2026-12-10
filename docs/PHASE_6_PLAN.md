@@ -144,7 +144,9 @@ authentication, multi-user support, and public deployment are out of scope.
 - Precaching is limited to built CSS, HTML, JavaScript, and SVG assets;
   `/api/` navigations are excluded and no runtime API caching is configured.
 - The UI explains the offline limitation, and service-worker updates wait for
-  the reader to accept them.
+  the reader to accept them. (Later revised: updates now apply automatically
+  with a reload, because the reading position is stored in the backend and the
+  manual step kept showing outdated builds.)
 - Documented HTTPS/localhost installation and the app-shell-only offline
   boundary in the README and architecture overview.
 

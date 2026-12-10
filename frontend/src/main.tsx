@@ -4,15 +4,10 @@ import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
 import "./style.css";
 
-const updateServiceWorker = registerSW({
-  immediate: true,
-  onNeedRefresh() {
-    window.dispatchEvent(new Event("pwa-update-available"));
-  },
-});
+registerSW({ immediate: true });
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App updateServiceWorker={() => updateServiceWorker(true)} />
+    <App />
   </React.StrictMode>,
 );

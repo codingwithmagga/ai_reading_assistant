@@ -14,7 +14,9 @@ to help contributors navigate the code.
   which composes the reading and notes workflows.
 - **PWA shell:** Vite PWA builds and registers a service worker that precaches
   only static frontend assets and falls back to the app shell for offline
-  navigation. API requests and book data are not cached.
+  navigation. API requests and book data are not cached. A new build takes
+  over automatically: the worker activates at once and the page reloads, so a
+  rebuilt app is visible without a manual update step.
 - **Persistence:** Books, chapters, paragraphs, extracted entities and facts,
   jobs, and reading progress are stored in SQLite.
 - **External AI:** The OpenAI client is used for extraction only. The source

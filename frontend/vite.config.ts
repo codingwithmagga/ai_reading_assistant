@@ -7,7 +7,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: "prompt",
+      // Reload onto a new build right away; the reading position lives in the
+      // backend, so the reload loses nothing.
+      registerType: "autoUpdate",
       injectRegister: null,
       devOptions: { enabled: false },
       manifest: {
