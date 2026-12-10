@@ -67,6 +67,10 @@ def build_chapter_input(
                     ),
                 }
             ],
+            "block_summary": (
+                "short narration of what happens in the supplied paragraphs, or null when "
+                "they contain no story"
+            ),
         },
     }
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

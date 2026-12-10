@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session, aliased
 from app.extraction_schemas import normalize_entity_name
 from app.models import (
     Chapter,
+    ChapterSummary,
     Entity,
     EntityAlias,
     EntitySummary,
@@ -313,6 +314,21 @@ def latest_entity_summaries(
         )
     )
     return {summary.entity_id: (summary, chapter) for summary, chapter in rows}
+
+
+def list_chapter_summaries(
+    session: Session,
+    *,
+    book_id: str,
+    position: int,
+) -> list[tuple[ChapterSummary, Chapter]]:
+    rows = session.execute(
+        select(ChapterSummary, Chapter)
+        .join(Chapter, Chapter.id == ChapterSummary.chapter_id)
+        .where(ChapterSummary.book_id == book_id, ChapterSummary.position <= position)
+        .order_by(Chapter.index)
+    )
+    return [(summary, chapter) for summary, chapter in rows]
 
 
 def latest_story_summary(

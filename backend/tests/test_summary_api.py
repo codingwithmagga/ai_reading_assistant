@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Chapter, Entity, EntitySummary
+from app.models import Chapter, ChapterSummary, Entity, EntitySummary
 from tests.api_helpers import create_lookup_book
 from tests.test_series_lookup_api import series_books  # noqa: F401  (fixture)
 
@@ -30,6 +30,19 @@ def _add_summary(
                 chapter_id=chapter.id,
                 position=chapter.end_position,
                 text=text,
+            )
+        )
+        session.commit()
+
+
+def _add_chapter_summary(client: TestClient, book_id: str, chapter_index: int, text: str) -> None:
+    with Session(client.app.state.test_engine) as session:
+        chapter = session.scalar(
+            select(Chapter).where(Chapter.book_id == book_id, Chapter.index == chapter_index)
+        )
+        session.add(
+            ChapterSummary(
+                book_id=book_id, chapter_id=chapter.id, position=chapter.end_position, text=text
             )
         )
         session.commit()
@@ -89,6 +102,22 @@ def test_lookup_and_recap_return_summaries_up_to_the_position(client: TestClient
     assert early["story_summaries"] == []
 
 
+def test_recap_lists_the_summary_of_each_completed_chapter(client: TestClient) -> None:
+    book_id = _summarized_book(client)
+    _add_chapter_summary(client, book_id, 1, "Kapitel 2 erzählt.")
+    _add_chapter_summary(client, book_id, 0, "Kapitel 1 erzählt.")
+
+    def chapters(position: int) -> list[tuple[int, str]]:
+        recap = client.get(f"/books/{book_id}/recap", params={"position": position}).json()
+        return [(s["chapter_index"], s["text"]) for s in recap["chapter_summaries"]]
+
+    # A chapter summary becomes visible only at the chapter's last paragraph.
+    assert chapters(1) == []
+    assert chapters(2) == [(0, "Kapitel 1 erzählt.")]
+    assert chapters(4) == [(0, "Kapitel 1 erzählt.")]
+    assert chapters(5) == [(0, "Kapitel 1 erzählt."), (1, "Kapitel 2 erzählt.")]
+
+
 def test_earlier_volumes_contribute_their_final_summary_labeled(
     client: TestClient, series_books: dict[int, str]  # noqa: F811
 ) -> None:
@@ -113,6 +142,10 @@ def test_earlier_volumes_contribute_their_final_summary_labeled(
     assert [(s["text"], s["series_volume"]) for s in recap["story_summaries"]] == [
         ("Handlung Band 1.", 1)
     ]
+    # Earlier volumes contribute their story recap, not every chapter.
+    _add_chapter_summary(client, series_books[1], 0, "Kapitel aus Band 1.")
+    recap = client.get(f"/books/{series_books[2]}/recap", params={"position": 0}).json()
+    assert recap["chapter_summaries"] == []
     assert "Spoiler Band 4" not in str(
         client.get(f"/books/{series_books[3]}/entities", params={"position": 5}).json()
     )

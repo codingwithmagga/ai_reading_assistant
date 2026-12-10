@@ -1,4 +1,5 @@
-"""The per-chapter summarization call: previous summaries + new facts -> new summaries."""
+"""The per-chapter summarization call: previous summaries + new facts + chapter context ->
+new summaries and the chapter summary."""
 
 import json
 import time
@@ -19,6 +20,7 @@ from app.openai_client import (
     validation_feedback,
 )
 from app.summary_schemas import (
+    ChapterContext,
     ChapterSummaries,
     EntitySummaryInput,
     StorySummaryInput,
@@ -47,8 +49,10 @@ class ChapterSummarizer(Protocol):
         self,
         *,
         chapter_title: str | None,
+        chapters: list[ChapterContext],
         entities: list[EntitySummaryInput],
         story: StorySummaryInput | None,
+        write_chapter_summary: bool,
     ) -> SummaryResponse: ...
 
 
@@ -59,8 +63,10 @@ def load_summary_system_prompt() -> str:
 def build_summary_input(
     *,
     chapter_title: str | None,
+    chapters: list[ChapterContext],
     entities: list[EntitySummaryInput],
     story: StorySummaryInput | None,
+    write_chapter_summary: bool,
     output_language: str,
     max_words: int,
 ) -> str:
@@ -69,11 +75,14 @@ def build_summary_input(
         "output_language": output_language,
         "max_words": max_words,
         "chapter_title": chapter_title,
+        "chapters": [chapter.model_dump(mode="json") for chapter in chapters],
+        "write_chapter_summary": write_chapter_summary,
         "entities": [entity.model_dump(mode="json") for entity in entities],
         "story": None if story is None else story.model_dump(mode="json"),
         "required_output_shape": {
             "entities": [{"entity_ref": "reference of a supplied entity", "summary": "string"}],
             "story_summary": "string, or null when no story is supplied",
+            "chapter_summary": "string when write_chapter_summary is true, otherwise null",
         },
     }
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
@@ -99,8 +108,10 @@ class OpenAIChapterSummarizer:
         self,
         *,
         chapter_title: str | None,
+        chapters: list[ChapterContext],
         entities: list[EntitySummaryInput],
         story: StorySummaryInput | None,
+        write_chapter_summary: bool,
     ) -> SummaryResponse:
         base_input: ResponseInputParam = [
             {"role": "system", "content": load_summary_system_prompt()},
@@ -108,8 +119,10 @@ class OpenAIChapterSummarizer:
                 "role": "user",
                 "content": build_summary_input(
                     chapter_title=chapter_title,
+                    chapters=chapters,
                     entities=entities,
                     story=story,
+                    write_chapter_summary=write_chapter_summary,
                     output_language=self._settings.app_output_language,
                     max_words=self._settings.summary_max_words,
                 ),
@@ -133,7 +146,9 @@ class OpenAIChapterSummarizer:
                 output_tokens += response.usage.output_tokens
             try:
                 result = ChapterSummaries.model_validate_json(response.output_text)
-                result = validate_summary_references(result, entities, story)
+                result = validate_summary_references(
+                    result, entities, story, write_chapter_summary
+                )
                 return SummaryResponse(result, input_tokens, output_tokens)
             except ValidationError as error:
                 last_error = error

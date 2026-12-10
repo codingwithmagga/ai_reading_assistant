@@ -200,10 +200,13 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    for it) and the job continues; the job reports `skipped_blocks` and
    `dropped_items`, and the book card offers retrying only the skipped blocks.
    After the last block of each chapter, the job merges each entity's previous
-   summary with its new facts (and the story recap with the new events) into a
-   new summary stored at the chapter's end position. The summarization call
-   gets only stored facts and previous summaries, never book text or facts after
-   the chapter end. A summary answer that stays invalid is skipped (reported as
+   summary with its new facts into a new summary stored at the chapter's end
+   position. Each extraction answer also narrates its block (`block_summary`,
+   from that block's text only); the summarization call gets these narrations as
+   chapter context, merges them into the story recap, and writes one chapter
+   summary per chapter. It gets only stored facts, block narrations, and previous
+   summaries, never book text directly or anything after the chapter end; every
+   summary must be understandable on its own. A summary answer that stays invalid is skipped (reported as
    `skipped_summaries`, retryable with the skipped blocks) and the next chapter
    catches up on its facts.
 4. **Quality checks:** Schema validation, retry invalid JSON, and track token
@@ -264,17 +267,19 @@ block-setting compatibility checks.
   `summaries`, the latest summary with `position <= position` of each linked
   entry (text, position, chapter ID/index/title, volume labels; earlier
   volumes first, each with its final summary). `recap` carries
-  `story_summaries` the same way for the story recap. A chapter's summary sits
+  `story_summaries` the same way for the story recap, and `chapter_summaries`,
+  the summary of each completed chapter of the current book. A chapter's summary sits
   at the chapter's last paragraph, so inside a chapter the previous chapter's
   summary is returned. The model that writes summaries receives only already
-  stored facts and previous summaries; it can be configured separately
+  stored facts, block narrations, and previous summaries; it can be configured separately
   (`OPENAI_SUMMARY_MODEL`, falling back to `OPENAI_MODEL`).
 - UI: persons, lookup results, and "What has happened so far" show the
   summaries first, then the notes of the current book after its summary ("New
   since the summary"), and keep all facts or events with source excerpts in a
   collapsed "Show text evidence" block. Entries without a summary keep the
   plain fact list. A collapsed person shows the first sentence of its
-  summary.
+  summary. "What has happened so far" also lists the chapter summaries as
+  collapsible blocks, the latest one open.
 - Also provide "What has happened so far" as a chronological list of supported
   `event` facts up to the position, each with chapter and source excerpt, plus
   a spoiler-filtered list of characters seen so far. The MVP uses no
@@ -369,8 +374,8 @@ block-setting compatibility checks.
   paragraph)
 - `GET /books/{id}/entities?position=` (filtered list, optional type filter)
 - `GET /books/{id}/lookup?q=&position=`
-- `GET /books/{id}/recap?position=` (chronological event facts and
-  characters seen so far, strictly filtered by position)
+- `GET /books/{id}/recap?position=` (chronological event facts, story and
+  chapter summaries, and characters seen so far, strictly filtered by position)
 - `GET /books/{id}/export?position=` (spoiler-filtered notes export; no
   chapter/paragraph text)
 - `GET /backup` downloads a version-1 JSON library backup; `POST /backup`

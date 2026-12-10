@@ -152,8 +152,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
   person list with chapter facts and person-to-person relationships, and jumps
   back to the filtered source position where evidence or a relationship occurs.
 - `src/ChapterOverview.tsx`, `src/DiscoveredPersons.tsx`, and
-  `src/EventsView.tsx` (which loads the position-filtered recap and groups it by
-  chapter) share their blocks in `src/noteBlocks.tsx`.
+  `src/EventsView.tsx` (which loads the position-filtered recap, shows the
+  collapsible chapter summaries, and groups events by chapter) share their blocks in `src/noteBlocks.tsx`.
   `src/useExpandedSections.ts` keeps opened and closed blocks while the reader
   switches views.
 - `src/apiTypes.ts` holds frontend API data types.
@@ -233,23 +233,39 @@ longer matches the book).
 
 After the last block of a chapter, the extraction job runs one summarization
 step for that chapter (`app/summaries.py`, `app/summarizer.py`). It never
-sees book text: for each entity with facts newer than its latest summary from an
-earlier chapter, the call gets that previous summary, the entity's name, type,
-and aliases known by the chapter end, and the new facts (text, kind, chapter).
-The story recap gets the previous recap and the new `event` facts. Entities are
-identified by short references (`e0`, `e1`, …) that the server maps back, and
-the answer must contain exactly one summary per supplied entity.
+sees book text itself: for each entity with facts newer than its latest summary
+from an earlier chapter, the call gets that previous summary, the entity's name,
+type, and aliases known by the chapter end, and the new facts (text, kind,
+chapter). Entities are identified by short references (`e0`, `e1`, …) that the
+server maps back, and the answer must contain exactly one summary per supplied
+entity.
+
+- Chapter context: every extraction answer carries `block_summary`, a short
+  narration of its block written from that block's text only, stored in the
+  block's checkpoint (`result_json`). The summarization call gets `chapters`:
+  the chapters since the latest story recap (usually only the current one),
+  each with its block narrations in order, or, for a chapter without
+  narrations (extracted before they existed), its `event` facts. Facts of one
+  event are often stored on another entity, so this context lets the model name
+  the event ("after the glass of the terrarium vanished") instead of writing
+  "the incident". The prompt requires every summary to be understandable on its
+  own. The story recap is merged from the previous recap and this context.
+- Chapter summary: when the current chapter has narrations, the first call of
+  the chapter also writes `chapter_summary`, stored in `chapter_summaries` at
+  the chapter's end position. Block narrations are never returned on their own.
 
 - Storage: `entity_summaries` (`entity_id` NULL = story recap) at the chapter's
   end position; only chapters with new facts produce a row. A
-  `summary_checkpoints` row per chapter marks that its step ran. Both belong to
+  `summary_checkpoints` row per chapter marks that its step ran; chapter
+  summaries are in `chapter_summaries`. All of them belong to
   the book, not to a job, because summaries chain across the chapters of all
   jobs.
-- Spoilers: a summary's input contains only facts with
+- Spoilers: a summary's input contains only facts and block narrations with
   `position <= chapter end`, and a summary is stored at the chapter end, so a
   query at position `p` may use the latest summary with `position <= p`.
 - Batching: more than `SUMMARY_ENTITY_LIMIT` entities split a chapter into
-  several calls; the story recap goes with the first. `SUMMARY_MAX_WORDS` is
+  several calls, each with the same chapter context; the story recap and the
+  chapter summary go with the first. `SUMMARY_MAX_WORDS` is
   passed as the length limit.
 - Condensing: the prompt treats a previous summary as already condensed. It is
   kept largely intact and extended, and older parts are shortened only when the
@@ -258,12 +274,14 @@ the answer must contain exactly one summary per supplied entity.
 - Failures: an answer that stays invalid after `OPENAI_MAX_ATTEMPTS`
   (`InvalidSummaryOutputError`) marks the chapter's checkpoint as skipped and
   the job continues; because input is "everything newer than the latest
-  summary", the next chapter catches up on the skipped chapter's facts.
+  summary", the next chapter catches up on the skipped chapter's facts and
+  narrations. A skipped step leaves its chapter without a chapter summary until
+  `retry-skipped` repeats it.
   Infrastructure errors end the job like extraction errors, and a stop request
   is honored before each summary step. The job reports `skipped_summaries`,
   counted for the whole book.
-- Rebuilding: re-extraction (`discard_extraction_range`) deletes summaries and
-  summary checkpoints from the first discarded chapter to the end of the book,
+- Rebuilding: re-extraction (`discard_extraction_range`) deletes summaries,
+  chapter summaries, and summary checkpoints from the first discarded chapter to the end of the book,
   because later summaries build on earlier ones. Every run summarizes all fully
   extracted chapters without a checkpoint, including chapters after its own
   range. A retry run (`retry-skipped`) repeats skipped summary steps and, if it
@@ -272,7 +290,10 @@ the answer must contain exactly one summary per supplied entity.
 - Reading: `entities`, `lookup`, and `recap` return the latest summary with
   `position <= scope limit` per linked entry and volume (`latest_entity_summaries`,
   `latest_story_summary` in `app/lookup.py`), so the scope rules of series
-  apply unchanged. The frontend derives "new since the summary" from the
+  apply unchanged. `recap` also returns `chapter_summaries`, the chapter
+  summaries of the current book with `position <= position`
+  (`list_chapter_summaries`); earlier volumes contribute their story recap only.
+  The frontend derives "new since the summary" from the
   already filtered facts it receives (`frontend/src/summaries.ts`).
 - Not yet: length tiers by importance and series context in the summarization
   input are a later step (see `docs/SUMMARY_REWORK_PLAN.md`).

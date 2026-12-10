@@ -599,7 +599,13 @@ describe("notes API client", () => {
   it("requests recap with an explicit position", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
-        JSON.stringify({ position: 0, story_summaries: [], events: [], characters: [] }),
+        JSON.stringify({
+          position: 0,
+          story_summaries: [],
+          chapter_summaries: [],
+          events: [],
+          characters: [],
+        }),
         {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -746,7 +752,7 @@ describe("notes API client", () => {
       book_title: "Band 1",
       series_volume: 1,
     };
-    const respond = (storySummary: unknown) =>
+    const respond = (storySummary: unknown, chapterSummary: unknown = summary) =>
       vi.stubGlobal(
         "fetch",
         vi.fn().mockResolvedValue(
@@ -754,6 +760,7 @@ describe("notes API client", () => {
             JSON.stringify({
               position: 2,
               story_summaries: [storySummary],
+              chapter_summaries: [chapterSummary],
               events: [],
               characters: [],
             }),
@@ -770,6 +777,8 @@ describe("notes API client", () => {
     respond({ ...summary, position: -1 });
     await expect(getBookRecap("book-id", 2)).rejects.toThrow("invalid response");
     respond({ ...summary, series_volume: 0 });
+    await expect(getBookRecap("book-id", 2)).rejects.toThrow("invalid response");
+    respond(summary, { ...summary, text: 7 });
     await expect(getBookRecap("book-id", 2)).rejects.toThrow("invalid response");
   });
 

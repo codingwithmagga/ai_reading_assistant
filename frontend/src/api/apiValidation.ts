@@ -213,6 +213,7 @@ function isRecapEvent(value: unknown): value is RecapEvent {
 export function isRecapResponse(value: unknown): value is RecapResponse {
   return isRecord(value) && isNonNegativeInteger(value.position) &&
     isArrayOf(value.story_summaries, isSummary) &&
+    isArrayOf(value.chapter_summaries, isSummary) &&
     isArrayOf(value.events, isRecapEvent) &&
     isArrayOf(value.characters, isEntityListItem);
 }

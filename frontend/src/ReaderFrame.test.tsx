@@ -64,6 +64,7 @@ beforeEach(() => {
     events: [],
     characters: [],
     story_summaries: [],
+    chapter_summaries: [],
   });
   vi.spyOn(api, "getBookNotesExport").mockResolvedValue({
     book_id: book.id,

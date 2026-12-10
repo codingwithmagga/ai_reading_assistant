@@ -1,7 +1,8 @@
 """Input and output of the per-chapter summarization call.
 
-The call never sees book text: it gets previous summaries and stored facts, each
-identified by a short reference that the server maps back to an entity.
+The call never sees book text itself: it gets previous summaries, stored facts, each
+identified by a short reference that the server maps back to an entity, and the block
+narrations the extraction call wrote from the text of chapters up to the current one.
 """
 
 from typing import Annotated
@@ -38,9 +39,18 @@ class EntitySummaryInput(StrictModel):
     new_facts: list[SummaryFact] = Field(min_length=1)
 
 
+class ChapterContext(StrictModel):
+    """What happened in a chapter: its block narrations in reading order, or, for a chapter
+    without narrations (extracted before they existed), its event facts."""
+
+    chapter_index: int
+    chapter_title: str | None
+    narration: list[str]
+    events: list[StoryEvent]
+
+
 class StorySummaryInput(StrictModel):
     previous_summary: str | None
-    new_events: list[StoryEvent] = Field(min_length=1)
 
 
 class EntitySummaryOutput(StrictModel):
@@ -51,14 +61,17 @@ class EntitySummaryOutput(StrictModel):
 class ChapterSummaries(StrictModel):
     entities: list[EntitySummaryOutput] = Field(max_length=500)
     story_summary: SummaryText | None
+    chapter_summary: SummaryText | None
 
 
 def validate_summary_references(
     result: ChapterSummaries,
     entities: list[EntitySummaryInput],
     story: StorySummaryInput | None,
+    write_chapter_summary: bool,
 ) -> ChapterSummaries:
-    """Require exactly one summary per supplied entity, and a story recap only if asked."""
+    """Require exactly one summary per supplied entity, and a story recap and a chapter
+    summary only if asked."""
     expected = [entity.reference for entity in entities]
     returned = [item.entity_ref for item in result.entities]
     if len(set(returned)) != len(returned):
@@ -73,5 +86,10 @@ def validate_summary_references(
     if (story is None) != (result.story_summary is None):
         raise ValueError(
             "story_summary: required when story is supplied, otherwise it must be null."
+        )
+    if write_chapter_summary != (result.chapter_summary is not None):
+        raise ValueError(
+            "chapter_summary: required when write_chapter_summary is true, otherwise it "
+            "must be null."
         )
     return result

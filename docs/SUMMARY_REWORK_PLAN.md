@@ -73,7 +73,8 @@ pattern: it drops items it cannot verify and keeps the rest.
    chapter (text, kind, chapter). This keeps it cheap, keeps book text out of
    the call, and makes rebuilding possible without re-extraction.
    Revised by step 7: facts alone lack context, so summaries also get the
-   stored chapter summary, which is written from book text during extraction.
+   block narrations that the extraction call writes from the block text it
+   already receives; they are stored with the extraction checkpoints.
 3. **One summarization call per chapter**, covering all entities with new
    facts in that chapter plus the story recap, with a structured JSON answer.
    Large chapters are split into several calls by a configurable entity limit.
@@ -244,6 +245,11 @@ the reader decide instead of losing them silently.
   the source excerpt and the possible actions.
 
 ### Step 7 – Chapter summaries as context (issue #139)
+
+Status: implemented. The block narrations themselves are the context of the
+chapter's summarization call (the same call writes the chapter summary), so no
+separate combination call is needed; a chapter without narrations falls back to
+its event facts.
 
 Built from facts alone, summaries contain unexplained jumps ("ein Schlag" without
 who or why), and there is no summary per chapter. Contextual facts and larger
