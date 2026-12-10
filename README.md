@@ -55,7 +55,8 @@ The app can be installed from a supported browser over HTTPS (or on
 `localhost`). Its offline support is limited to the application shell:
 libraries, book text, and notes still require a connection to the server.
 The service worker caches static app assets only and never caches API
-responses or book data.
+responses or book data. After a rebuild, an open page reloads itself onto the
+new version shortly after it loads.
 
 ```bash
 docker compose up --build

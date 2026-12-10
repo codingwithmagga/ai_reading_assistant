@@ -1465,18 +1465,6 @@ describe("App", () => {
     expect(api.getBooks).toHaveBeenCalledTimes(3);
   });
 
-  it("waits for the reader to accept a service-worker update", () => {
-    const updateServiceWorker = vi.fn().mockResolvedValue(undefined);
-    render(<App updateServiceWorker={updateServiceWorker} />);
-
-    act(() => window.dispatchEvent(new Event("pwa-update-available")));
-    expect(screen.getByText("Ein App-Update ist verfügbar.")).toBeInTheDocument();
-    expect(updateServiceWorker).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Jetzt aktualisieren" }));
-    expect(updateServiceWorker).toHaveBeenCalledOnce();
-  });
-
   it("defaults to German and persists the selected interface language", async () => {
     const { unmount } = render(<App />);
 
