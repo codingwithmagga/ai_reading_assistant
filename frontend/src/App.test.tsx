@@ -2323,6 +2323,7 @@ describe("App", () => {
           title: "First chapter",
           start_position: 0,
           end_position: 1,
+          summary: null,
           facts: [
             {
               id: "fact-1",
@@ -2453,6 +2454,7 @@ describe("App", () => {
           title: "First chapter",
           start_position: 0,
           end_position: 2,
+          summary: null,
           facts: [
             {
               id: "fact-liora",

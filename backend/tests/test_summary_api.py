@@ -149,3 +149,60 @@ def test_earlier_volumes_contribute_their_final_summary_labeled(
     assert "Spoiler Band 4" not in str(
         client.get(f"/books/{series_books[3]}/entities", params={"position": 5}).json()
     )
+
+
+def test_chapter_overview_shows_a_chapter_summary_only_once_the_chapter_is_read(
+    client: TestClient,
+) -> None:
+    book_id = create_lookup_book(client)
+    _add_chapter_summary(client, book_id, 0, "Kapitel 1 erzählt.")
+    _add_chapter_summary(client, book_id, 1, "Kapitel 2 erzählt.")
+
+    def summaries(position: int) -> list[tuple[int, str | None]]:
+        overview = client.get(
+            f"/books/{book_id}/chapter-overview", params={"position": position}
+        ).json()
+        return [(chapter["index"], chapter["summary"]) for chapter in overview["chapters"]]
+
+    assert summaries(1) == [(0, None)]
+    assert summaries(2) == [(0, "Kapitel 1 erzählt.")]
+    assert summaries(4) == [(0, "Kapitel 1 erzählt.")]
+    assert summaries(5) == [(0, "Kapitel 1 erzählt."), (1, "Kapitel 2 erzählt.")]
+
+
+def test_chapter_overview_without_summaries_keeps_listing_facts(client: TestClient) -> None:
+    book_id = create_lookup_book(client)
+
+    overview = client.get(f"/books/{book_id}/chapter-overview", params={"position": 5}).json()
+
+    assert [chapter["summary"] for chapter in overview["chapters"]] == [None, None]
+    assert all(chapter["facts"] for chapter in overview["chapters"])
+
+
+def test_chapter_overview_lists_a_summarized_chapter_without_facts(client: TestClient) -> None:
+    book_id = create_lookup_book(client, with_extraction=False)
+    _add_chapter_summary(client, book_id, 0, "Kapitel 1 erzählt.")
+
+    overview = client.get(f"/books/{book_id}/chapter-overview", params={"position": 2}).json()
+
+    (chapter,) = overview["chapters"]
+    assert (chapter["index"], chapter["summary"]) == (0, "Kapitel 1 erzählt.")
+    assert chapter["facts"] == []
+    assert chapter["relationships"] == []
+
+
+def test_chapter_overview_shows_summaries_of_earlier_volumes(
+    client: TestClient, series_books: dict[int, str]  # noqa: F811
+) -> None:
+    _add_chapter_summary(client, series_books[1], 0, "Kapitel aus Band 1.")
+    _add_chapter_summary(client, series_books[3], 0, "Kapitel aus Band 3.")
+    _add_chapter_summary(client, series_books[4], 0, "Spoiler Band 4")
+
+    def summaries(position: int) -> list[tuple[int | None, str | None]]:
+        overview = client.get(
+            f"/books/{series_books[3]}/chapter-overview", params={"position": position}
+        ).json()
+        return [(chapter["series_volume"], chapter["summary"]) for chapter in overview["chapters"]]
+
+    assert summaries(0) == [(1, "Kapitel aus Band 1."), (2, None), (None, None)]
+    assert summaries(5) == [(1, "Kapitel aus Band 1."), (2, None), (None, "Kapitel aus Band 3.")]

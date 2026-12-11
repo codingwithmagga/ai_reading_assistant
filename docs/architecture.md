@@ -147,7 +147,9 @@ navigation boundaries is rejected instead of silently remapping saved data.
   active reading position.
 - The reader offers a chapter-overview view. Its backend response is position
   filtered and grouped by chapter; the frontend switches to the source passage
-  before jumping to an overview fact.
+  before jumping to an overview fact. A chapter with a visible chapter summary
+  shows the summary first and collapses its facts and relationships behind
+  "Show all entries (N)"; a chapter without one lists them directly.
 - The reader offers a discovered-persons view. It combines the position-filtered
   person list with chapter facts and person-to-person relationships, and jumps
   back to the filtered source position where evidence or a relationship occurs.
@@ -293,6 +295,9 @@ entity.
   apply unchanged. `recap` also returns `chapter_summaries`, the chapter
   summaries of the current book with `position <= position`
   (`list_chapter_summaries`); earlier volumes contribute their story recap only.
+  `chapter-overview` sets each chapter's `summary` from the same query, run per
+  volume scope with that scope's limit, so earlier volumes show the summaries of
+  their chapters too; a chapter with a visible summary but no facts is listed.
   The frontend derives "new since the summary" from the
   already filtered facts it receives (`frontend/src/summaries.ts`).
 - Not yet: length tiers by importance and series context in the summarization

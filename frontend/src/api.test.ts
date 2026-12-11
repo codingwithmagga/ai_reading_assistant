@@ -642,6 +642,40 @@ describe("notes API client", () => {
     );
   });
 
+  it("validates the summary of each chapter in the overview", async () => {
+    const overviewWith = (chapter: Record<string, unknown>) => ({
+      position: 2,
+      chapters: [
+        {
+          id: "c1",
+          index: 0,
+          title: null,
+          start_position: 0,
+          end_position: 2,
+          facts: [],
+          relationships: [],
+          ...chapter,
+        },
+      ],
+    });
+    const respond = (body: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify(body))),
+      );
+
+    respond(overviewWith({ summary: "Kapitel 1 erzählt." }));
+    await expect(getChapterOverview("book-id", 2)).resolves.toMatchObject({
+      chapters: [{ summary: "Kapitel 1 erzählt." }],
+    });
+    respond(overviewWith({ summary: null }));
+    await expect(getChapterOverview("book-id", 2)).resolves.toBeDefined();
+    respond(overviewWith({}));
+    await expect(getChapterOverview("book-id", 2)).rejects.toThrow();
+    respond(overviewWith({ summary: 7 }));
+    await expect(getChapterOverview("book-id", 2)).rejects.toThrow();
+  });
+
   it("requests a notes export at the explicit reading position", async () => {
     const exportResponse = {
       book_id: "book-id",

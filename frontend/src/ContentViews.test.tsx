@@ -67,11 +67,13 @@ const overview: api.ChapterOverviewResponse = {
   chapters: [
     {
       ...chapters[0],
+      summary: null,
       facts: [fact("fact-1", "Liora finds a key.", 1, liora)],
       relationships: [],
     },
     {
       ...chapters[1],
+      summary: null,
       facts: [fact("fact-2", "Mara keeps watch.", 3, mara)],
       relationships: [
         {
@@ -346,6 +348,7 @@ describe("Content views", () => {
           start_position: 0,
           end_position: 9,
           ...earlier,
+          summary: null,
           facts: [{ ...fact("fact-old", "Liora grew up.", 6, liora), ...earlier }],
           relationships: [
             {
@@ -418,11 +421,13 @@ describe("Content views", () => {
           start_position: 0,
           end_position: 9,
           ...earlier,
+          summary: null,
           facts: [{ ...fact("fact-old", "Liora grew up.", 8, liora), ...earlier }],
           relationships: [],
         },
         {
           ...chapters[0],
+          summary: null,
           facts: [fact("fact-new", "Liora finds a key.", 1, liora)],
           relationships: [],
         },
@@ -648,6 +653,48 @@ describe("Summary-first notes", () => {
     fireEvent.click(within(chapters).getByRole("button", { name: /^Chapter 0/ }));
 
     expect(screen.getByText("Liora packs and leaves the village.")).toBeVisible();
+  });
+
+  it("chapters: shows the chapter summary first and collapses its entries", async () => {
+    vi.mocked(api.getChapterOverview).mockResolvedValue({
+      ...overview,
+      chapters: [
+        overview.chapters[0],
+        { ...overview.chapters[1], summary: "Mara guards the city gate." },
+      ],
+    });
+    await openView("Kapitel");
+
+    expect(await screen.findByText("Mara guards the city gate.")).toBeVisible();
+    expect(screen.getByText("Mara keeps watch.")).not.toBeVisible();
+    expect(screen.getByText("Liora trusts Mara")).not.toBeVisible();
+
+    fireEvent.click(screen.getByText("Alle Einträge anzeigen (2)"));
+
+    expect(screen.getByText("Mara keeps watch.")).toBeVisible();
+    expect(screen.getByText("Liora trusts Mara")).toBeVisible();
+    expect(screen.getByText("Excerpt 3.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Alle Einträge anzeigen (2)"));
+
+    expect(screen.getByText("Mara keeps watch.")).not.toBeVisible();
+  });
+
+  it("chapters: lists the entries directly for a chapter without a summary", async () => {
+    await openView("Kapitel");
+
+    expect(await screen.findByText("Mara keeps watch.")).toBeVisible();
+    expect(screen.queryByText(/Alle Einträge anzeigen/)).not.toBeInTheDocument();
+  });
+
+  it("chapters: names the collapsed entries in English", async () => {
+    vi.mocked(api.getChapterOverview).mockResolvedValue({
+      ...overview,
+      chapters: [{ ...overview.chapters[1], summary: "Mara guards the city gate." }],
+    });
+    await openView("Chapters", "en");
+
+    expect(await screen.findByText("Show all entries (2)")).toBeVisible();
   });
 
   it("lookup: labels the summary of an earlier volume and hides the facts", async () => {

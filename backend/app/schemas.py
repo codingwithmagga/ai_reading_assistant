@@ -266,6 +266,9 @@ class ChapterOverviewChapterResponse(VolumeLabel):
     title: str | None
     start_position: int
     end_position: int
+    # The chapter's own summary, once its last paragraph is read; None before that or when
+    # the chapter has none (not yet summarized, skipped or an older extraction).
+    summary: str | None
     facts: list[ChapterOverviewFactResponse]
     relationships: list[LookupRelationshipResponse]
 
