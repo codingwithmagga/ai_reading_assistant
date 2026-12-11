@@ -408,6 +408,9 @@ class ExtractionCheckpoint(Base):
     dropped_items: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Every item's outcome, kept or dropped by reason, as an `ExtractionYield`. Counts only,
+    # no book text; missing for skipped blocks and checkpoints stored before counting.
+    item_yield_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     job: Mapped[Job] = relationship(back_populates="extraction_checkpoints")

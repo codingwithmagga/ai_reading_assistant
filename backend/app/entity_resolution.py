@@ -14,6 +14,7 @@ from app.extraction_schemas import (
     KnownEntity,
     normalize_entity_name,
 )
+from app.extraction_yield import DropReason, ExtractionYield, ItemKind, evidence_drop_reason
 from app.models import (
     Book,
     Chapter,
@@ -178,6 +179,7 @@ def persist_block_extraction(
     paragraphs: list[Paragraph],
     extraction: ChapterExtraction,
     known_entities: Sequence[KnownEntity] = (),
+    item_yield: ExtractionYield | None = None,
 ) -> int:
     """Store a validated extraction and return how many items had to be dropped.
 
@@ -186,7 +188,13 @@ def persist_block_extraction(
     An item that names an ambiguous or unknown entity, or an alias of another entity, is
     dropped and counted; the rest of the block is kept. Structural problems (a chapter
     or paragraphs that do not belong together) still raise.
+
+    `item_yield` additionally receives every item's outcome: kept, or dropped with its
+    reason, including items without evidence and duplicates, which the returned count
+    leaves out.
     """
+    counts = item_yield if item_yield is not None else ExtractionYield()
+    paragraph_texts = [paragraph.text for paragraph in paragraphs]
     if not paragraphs:
         raise ValueError("Eine Extraktion benötigt mindestens einen Absatz.")
     if chapter.book_id != book.id:
@@ -203,15 +211,17 @@ def persist_block_extraction(
     resolver = _EntityResolver(session, book.id, known_entities)
     dropped_items = 0
 
-    def resolve_or_drop(name: str, position: int) -> Entity | None:
+    def resolve_or_drop(name: str, position: int) -> tuple[Entity | None, DropReason | None]:
         nonlocal dropped_items
         try:
             entity = resolver.find_or_inherit(name, position)
         except AmbiguousReferenceError:
-            entity = None
+            dropped_items += 1
+            return None, DropReason.AMBIGUOUS_ENTITY
         if entity is None:
             dropped_items += 1
-        return entity
+            return None, DropReason.UNKNOWN_ENTITY
+        return entity, None
 
     def reference_position(reference: str) -> int | None:
         for index, paragraph in enumerate(paragraphs):
@@ -274,12 +284,15 @@ def persist_block_extraction(
     ):
         entity_position = first_evidence_position(item.canonical_name)
         if entity_position is None:
+            counts.drop(ItemKind.ENTITY, DropReason.EVIDENCE_MISSING)
             continue
         try:
             entity = resolver.find(item.canonical_name, entity_position)
         except AmbiguousReferenceError:
             dropped_items += 1
+            counts.drop(ItemKind.ENTITY, DropReason.AMBIGUOUS_ENTITY)
             continue
+        counts.keep(ItemKind.ENTITY)
         if entity is not None:
             if entity.type != item.entity_type.value:
                 # The first classification wins; one inconsistent model answer must not
@@ -314,23 +327,29 @@ def persist_block_extraction(
         if alias_position is None:
             alias_position = first_evidence_position(item.entity_name)
         if alias_position is None:
+            counts.drop(ItemKind.ALIAS, DropReason.EVIDENCE_MISSING)
             continue
-        entity = resolve_or_drop(item.entity_name, alias_position)
+        entity, reason = resolve_or_drop(item.entity_name, alias_position)
         if entity is None:
+            counts.drop(ItemKind.ALIAS, reason)
             continue
         try:
             alias_owner = resolver.find(item.alias, alias_position)
             existing_alias = resolver.find_alias(item.alias, alias_position)
         except AmbiguousReferenceError:
             dropped_items += 1
+            counts.drop(ItemKind.ALIAS, DropReason.AMBIGUOUS_ENTITY)
             continue
         if alias_owner is not None and alias_owner.id != entity.id:
             dropped_items += 1
+            counts.drop(ItemKind.ALIAS, DropReason.ALIAS_CONFLICT)
             continue
         if normalize_entity_name(item.alias) == normalize_entity_name(entity.canonical_name):
+            counts.drop(ItemKind.ALIAS, DropReason.DUPLICATE)
             continue
         if existing_alias is not None and existing_alias.entity_id != entity.id:
             dropped_items += 1
+            counts.drop(ItemKind.ALIAS, DropReason.ALIAS_CONFLICT)
             continue
 
         stored_alias = next(
@@ -344,6 +363,7 @@ def persist_block_extraction(
             None,
         )
         if stored_alias is None:
+            counts.keep(ItemKind.ALIAS)
             stored_alias = EntityAlias(
                 entity_id=entity.id,
                 alias=item.alias,
@@ -351,9 +371,11 @@ def persist_block_extraction(
             )
             session.add(stored_alias)
             session.flush()
-        elif alias_position < stored_alias.first_position:
-            stored_alias.first_position = alias_position
-            session.flush()
+        else:
+            counts.drop(ItemKind.ALIAS, DropReason.DUPLICATE)
+            if alias_position < stored_alias.first_position:
+                stored_alias.first_position = alias_position
+                session.flush()
         resolver.add_alias(entity, stored_alias)
 
     existing_facts = {
@@ -369,13 +391,20 @@ def persist_block_extraction(
             (item.source_excerpt, item.text, item.entity_name),
         )
         if fact_position is None:
+            counts.drop(
+                ItemKind.FACT,
+                evidence_drop_reason((item.source_excerpt, item.text), paragraph_texts),
+            )
             continue
-        entity = resolve_or_drop(item.entity_name, fact_position)
+        entity, reason = resolve_or_drop(item.entity_name, fact_position)
         if entity is None:
+            counts.drop(ItemKind.FACT, reason)
             continue
         fact_key = (entity.id, fact_position, item.kind.value, item.text)
         if fact_key in existing_facts:
+            counts.drop(ItemKind.FACT, DropReason.DUPLICATE)
             continue
+        counts.keep(ItemKind.FACT)
         session.add(
             Fact(
                 book_id=book.id,
@@ -399,10 +428,12 @@ def persist_block_extraction(
     ):
         position = relationship_position(item.entity_a_name, item.entity_b_name)
         if position is None:
+            counts.drop(ItemKind.RELATIONSHIP, DropReason.EVIDENCE_MISSING)
             continue
-        entity_a = resolve_or_drop(item.entity_a_name, position)
-        entity_b = resolve_or_drop(item.entity_b_name, position)
+        entity_a, reason_a = resolve_or_drop(item.entity_a_name, position)
+        entity_b, reason_b = resolve_or_drop(item.entity_b_name, position)
         if entity_a is None or entity_b is None:
+            counts.drop(ItemKind.RELATIONSHIP, reason_a or reason_b)
             continue
         relationship_key = (
             entity_a.id,
@@ -411,7 +442,9 @@ def persist_block_extraction(
             position,
         )
         if relationship_key in existing_relationships:
+            counts.drop(ItemKind.RELATIONSHIP, DropReason.DUPLICATE)
             continue
+        counts.keep(ItemKind.RELATIONSHIP)
         session.add(
             Relationship(
                 book_id=book.id,

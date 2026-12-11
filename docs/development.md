@@ -62,6 +62,25 @@ Commit `pyproject.toml` and `uv.lock` together. Use `uv lock --check` to verify
 that the manifest and lockfile agree. The Docker build and CI install the same
 locked resolution; CI does not resolve dependencies from version ranges alone.
 
+## Extraction yield report
+
+To see how many items of the model's answers reached a book's notes, and why
+the others were dropped, sum the counts of its extraction checkpoints. With the Compose stack running,
+list the books with their ids, then report one of them:
+
+```bash
+docker compose exec backend python -m app.extraction_yield_report
+```
+
+```bash
+docker compose exec backend python -m app.extraction_yield_report <book-id>
+```
+
+Without Compose, run `uv run python -m app.extraction_yield_report <book-id>`
+from `backend/`. The report lists, per item kind, the received, kept, and
+dropped items and the drop reasons; it contains counts only, no book text.
+Blocks extracted before the counts existed are reported as "without counts".
+
 ## Local checks
 
 See [testing.md](./testing.md) for the configured backend and frontend test,

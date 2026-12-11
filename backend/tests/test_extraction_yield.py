@@ -1,0 +1,336 @@
+"""How many items of each model answer reach the notes, and why the others were dropped."""
+
+import json
+from typing import cast
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.extraction_jobs import create_extraction_job, process_extraction_job
+from app.extraction_yield import DropReason, ExtractionYield, KindYield
+from app.extraction_yield_report import (
+    book_extraction_yield,
+    format_book_yield,
+    format_books,
+)
+from app.models import (
+    Book,
+    Chapter,
+    Entity,
+    EntityAlias,
+    ExtractionCheckpoint,
+    Job,
+    Paragraph,
+)
+from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
+from tests.summary_fakes import RecordingSummarizer
+from tests.test_backup_api import restore, upload
+from tests.test_openai_extractor import FakeResponses
+
+EMPTY_ANSWER = {"entities": [], "aliases": [], "facts": [], "relationships": []}
+
+
+def _create_book(session: Session) -> Book:
+    book = Book(title="Fährbuch", source_hash="y" * 64, status="parsed")
+    first = Chapter(book=book, index=0, start_position=0, end_position=2, title="Die Fähre")
+    second = Chapter(book=book, index=1, start_position=3, end_position=3, title="Der Steg")
+    for chapter, position, text in (
+        (first, 0, "Die Fähre legt im Morgennebel an."),
+        (first, 1, "Jonas trägt die Kiste an Land."),
+        (first, 2, "Jonas grüßt Ilse am Steg."),
+        (second, 3, "Ilse, die Fährfrau, bindet das Seil fest."),
+    ):
+        book.paragraphs.append(Paragraph(chapter=chapter, position=position, text=text))
+    session.add(book)
+    session.commit()
+    return book
+
+
+def _settings() -> Settings:
+    return Settings(
+        _env_file=None,
+        extraction_max_paragraphs_per_block=3,
+        extraction_max_block_characters=500,
+        openai_max_attempts=1,
+    )
+
+
+def _run(session: Session, book: Book, answers: list[dict | str]) -> Job:
+    job = create_extraction_job(session, book.id)
+    responses = FakeResponses(
+        [answer if isinstance(answer, str) else json.dumps(answer) for answer in answers]
+    )
+    settings = _settings()
+    return process_extraction_job(
+        session,
+        job.id,
+        extractor=OpenAIChapterExtractor(settings, client=cast(ResponsesAPI, responses)),
+        settings=settings,
+        summarizer=RecordingSummarizer(),
+    )
+
+
+def _entity(name: str, ref: str) -> dict:
+    return {"canonical_name": name, "entity_type": "person", "first_mention_ref": ref}
+
+
+def _fact(name: str, excerpt: str, ref: str = "p0", text: str = "Ein Fakt.") -> dict:
+    return {
+        "entity_name": name,
+        "text": text,
+        "paragraph_ref": ref,
+        "source_excerpt": excerpt,
+        "kind": "event",
+    }
+
+
+FIRST_BLOCK = {
+    "entities": [
+        _entity("Ilse", "p2"),
+        # Named in two paragraphs of the block, and not in its first one.
+        _entity("Jonas", "p1"),
+        _entity("Kapitän", "p0"),
+    ],
+    "aliases": [],
+    "facts": [
+        _fact("Ilse", "Jonas grüßt Ilse am Steg.", "p2"),
+        _fact("Ilse", "Jonas grüßt Ilse am Steg.", "p2"),
+        _fact("Ilse", "Ilse winkt."),
+        _fact("Ilse", "Jonas"),
+        _fact("Jonas", "Jonas trägt die Kiste an Land.", "p1"),
+        _fact("Bert", "Die Fähre legt im Morgennebel an."),
+    ],
+    "relationships": [
+        {"entity_a_name": "Ilse", "entity_b_name": "Jonas", "label": "Nachbarn"},
+    ],
+}
+
+SECOND_BLOCK = {
+    "entities": [_entity("Ilse", "p0")],
+    "aliases": [
+        {"entity_name": "Ilse", "alias": "die Fährfrau", "paragraph_ref": "p0"},
+        {"entity_name": "Ilse", "alias": "Ilse", "paragraph_ref": "p0"},
+        {"entity_name": "Bert", "alias": "der Fremde", "paragraph_ref": "p0"},
+    ],
+    "facts": [_fact("Ilse", "bindet das Seil fest")],
+    "relationships": [],
+}
+
+
+def _checkpoint_yields(session: Session, job: Job) -> list[ExtractionYield | None]:
+    checkpoints = session.scalars(
+        select(ExtractionCheckpoint)
+        .where(ExtractionCheckpoint.job_id == job.id)
+        .order_by(ExtractionCheckpoint.chapter_index, ExtractionCheckpoint.block_index)
+    )
+    return [
+        None
+        if checkpoint.item_yield_json is None
+        else ExtractionYield.model_validate_json(checkpoint.item_yield_json)
+        for checkpoint in checkpoints
+    ]
+
+
+def test_checkpoint_counts_kept_and_dropped_items_by_reason(session: Session) -> None:
+    book = _create_book(session)
+
+    job = _run(session, book, [FIRST_BLOCK, SECOND_BLOCK])
+
+    assert job.status == "completed"
+    first, second = _checkpoint_yields(session, job)
+    assert first == ExtractionYield(
+        entities=KindYield(
+            received=3,
+            kept=1,
+            dropped={DropReason.EVIDENCE_AMBIGUOUS: 1, DropReason.EVIDENCE_MISSING: 1},
+        ),
+        facts=KindYield(
+            received=6,
+            kept=1,
+            dropped={
+                DropReason.DUPLICATE: 1,
+                DropReason.EVIDENCE_MISSING: 1,
+                DropReason.EVIDENCE_AMBIGUOUS: 1,
+                DropReason.UNKNOWN_ENTITY: 2,
+            },
+        ),
+        relationships=KindYield(received=1, dropped={DropReason.UNKNOWN_ENTITY: 1}),
+    )
+    # A known entity and its new alias are kept; an alias equal to the name adds nothing.
+    assert second == ExtractionYield(
+        entities=KindYield(received=1, kept=1),
+        aliases=KindYield(
+            received=3,
+            kept=1,
+            dropped={DropReason.DUPLICATE: 1, DropReason.UNKNOWN_ENTITY: 1},
+        ),
+        facts=KindYield(received=1, kept=1),
+    )
+
+
+def test_every_received_item_is_kept_or_dropped(session: Session) -> None:
+    book = _create_book(session)
+
+    job = _run(session, book, [FIRST_BLOCK, SECOND_BLOCK])
+
+    for item_yield in _checkpoint_yields(session, job):
+        assert item_yield is not None
+        for kind in item_yield.kinds().values():
+            assert kind.received == kind.kept + sum(kind.dropped.values())
+
+
+def test_ambiguous_name_is_counted_apart_from_unknown_name(session: Session) -> None:
+    book = _create_book(session)
+    for name in ("Ilse", "Greta"):
+        entity = Entity(book_id=book.id, type="person", canonical_name=name, first_position=0)
+        entity.aliases.append(EntityAlias(alias="die Fährfrau", first_position=0))
+        session.add(entity)
+    session.commit()
+    second_block = {
+        **EMPTY_ANSWER,
+        "facts": [
+            _fact("die Fährfrau", "bindet das Seil fest"),
+            _fact("Ilse", "bindet das Seil fest"),
+            _fact("Bert", "bindet das Seil fest"),
+        ],
+    }
+
+    job = _run(session, book, [EMPTY_ANSWER, second_block])
+
+    _, second = _checkpoint_yields(session, job)
+    assert second is not None
+    assert second.facts == KindYield(
+        received=3,
+        kept=1,
+        dropped={DropReason.AMBIGUOUS_ENTITY: 1, DropReason.UNKNOWN_ENTITY: 1},
+    )
+
+
+def test_skipped_block_records_no_counts(session: Session) -> None:
+    book = _create_book(session)
+
+    job = _run(session, book, ["kein JSON", EMPTY_ANSWER])
+
+    assert job.skipped_blocks == 1
+    assert _checkpoint_yields(session, job) == [None, ExtractionYield()]
+
+
+def test_book_yield_sums_checkpoints_and_reports_blocks_without_counts(
+    session: Session,
+) -> None:
+    book = _create_book(session)
+    job = _run(session, book, [FIRST_BLOCK, SECOND_BLOCK])
+    # A checkpoint stored before counting existed.
+    legacy = session.scalars(
+        select(ExtractionCheckpoint)
+        .where(ExtractionCheckpoint.job_id == job.id)
+        .order_by(ExtractionCheckpoint.chapter_index)
+    ).first()
+    assert legacy is not None
+    legacy.item_yield_json = None
+    session.commit()
+
+    book_yield = book_extraction_yield(session, book.id)
+
+    assert book_yield.counted_blocks == 1
+    assert book_yield.uncounted_blocks == 1
+    assert book_yield.skipped_blocks == 0
+    assert book_yield.item_yield.facts == KindYield(received=1, kept=1)
+
+
+def test_book_yield_report_lists_each_kind_and_reason(session: Session) -> None:
+    book = _create_book(session)
+    _run(session, book, [FIRST_BLOCK, SECOND_BLOCK])
+
+    report = format_book_yield(book_extraction_yield(session, book.id))
+
+    assert "facts: received 7, kept 2 (29 %), dropped 5" in report
+    assert "  unknown_entity: 2" in report
+    assert "  evidence_ambiguous: 1" in report
+    assert "blocks: 2 counted, 0 without counts, 0 skipped" in report
+    # Counts only: no book text in the report.
+    assert "Ilse" not in report
+
+
+def test_book_list_names_ids_and_titles(session: Session) -> None:
+    book = _create_book(session)
+
+    assert format_books(session) == f"{book.id}  Fährbuch"
+
+
+def test_unknown_book_has_no_yield(session: Session) -> None:
+    with pytest.raises(LookupError):
+        book_extraction_yield(session, "missing")
+
+
+def _extract_uploaded_book(client: TestClient, book_id: str) -> None:
+    answer = {
+        **EMPTY_ANSWER,
+        "entities": [_entity("Gast", "p0"), _entity("Kapitän", "p0")],
+    }
+    with Session(client.app.state.test_engine) as session:
+        job = create_extraction_job(session, book_id)
+        settings = Settings(_env_file=None, openai_max_attempts=1)
+        responses = FakeResponses([json.dumps(answer)])
+        process_extraction_job(
+            session,
+            job.id,
+            extractor=OpenAIChapterExtractor(settings, client=cast(ResponsesAPI, responses)),
+            settings=settings,
+            summarizer=RecordingSummarizer(),
+        )
+
+
+def _uploaded_book_yield(client: TestClient, book_id: str) -> ExtractionYield:
+    with Session(client.app.state.test_engine) as session:
+        return book_extraction_yield(session, book_id).item_yield
+
+
+def test_backup_restores_checkpoint_counts(client: TestClient) -> None:
+    book_id = upload(client)
+    _extract_uploaded_book(client, book_id)
+    counted = _uploaded_book_yield(client, book_id)
+    assert counted.entities == KindYield(
+        received=2, kept=1, dropped={DropReason.EVIDENCE_MISSING: 1}
+    )
+    backup = client.get("/backup").json()
+    with Session(client.app.state.test_engine) as session:
+        session.execute(delete(Job).where(Job.book_id == book_id))
+        session.commit()
+
+    assert restore(client, backup).status_code == 200
+
+    assert _uploaded_book_yield(client, book_id) == counted
+
+
+def test_backup_without_checkpoint_counts_still_restores(client: TestClient) -> None:
+    book_id = upload(client)
+    _extract_uploaded_book(client, book_id)
+    backup = client.get("/backup").json()
+    for job in backup["books"][0]["jobs"]:
+        for checkpoint in job["extraction_checkpoints"]:
+            checkpoint.pop("item_yield_json")
+
+    assert restore(client, backup).status_code == 200
+
+    with Session(client.app.state.test_engine) as session:
+        assert book_extraction_yield(session, book_id).uncounted_blocks == 1
+
+
+@pytest.mark.parametrize(
+    "item_yield_json",
+    ["kein JSON", json.dumps({"facts": {"received": -1}}), json.dumps({"unknown": {}})],
+)
+def test_backup_with_invalid_checkpoint_counts_is_rejected(
+    client: TestClient, item_yield_json: str
+) -> None:
+    book_id = upload(client)
+    _extract_uploaded_book(client, book_id)
+    backup = client.get("/backup").json()
+    job = next(job for job in backup["books"][0]["jobs"] if job["type"] == "extraction")
+    job["extraction_checkpoints"][0]["item_yield_json"] = item_yield_json
+
+    assert restore(client, backup).status_code in (409, 422)

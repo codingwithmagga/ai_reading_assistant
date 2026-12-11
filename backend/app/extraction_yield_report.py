@@ -1,0 +1,91 @@
+"""Sum the item counts of a book's extraction checkpoints and print them.
+
+Run from `backend/`: `python -m app.extraction_yield_report <book-id>`; without a book id it
+lists the books with their ids. The report holds counts only, never book text.
+"""
+
+import argparse
+import sys
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import SessionLocal
+from app.extraction_yield import ExtractionYield
+from app.models import Book, ExtractionCheckpoint, Job
+
+
+@dataclass(frozen=True)
+class BookYield:
+    item_yield: ExtractionYield
+    counted_blocks: int
+    # Blocks stored before counting existed; their items are missing from `item_yield`.
+    uncounted_blocks: int
+    skipped_blocks: int
+
+
+def book_extraction_yield(session: Session, book_id: str) -> BookYield:
+    if session.get(Book, book_id) is None:
+        raise LookupError(f"Book {book_id} not found.")
+    checkpoints = session.scalars(
+        select(ExtractionCheckpoint)
+        .join(Job, Job.id == ExtractionCheckpoint.job_id)
+        .where(Job.book_id == book_id)
+    )
+    total = ExtractionYield()
+    counted = uncounted = skipped = 0
+    for checkpoint in checkpoints:
+        if checkpoint.skipped:
+            skipped += 1
+        elif checkpoint.item_yield_json is None:
+            uncounted += 1
+        else:
+            total = total + ExtractionYield.model_validate_json(checkpoint.item_yield_json)
+            counted += 1
+    return BookYield(
+        item_yield=total, counted_blocks=counted, uncounted_blocks=uncounted, skipped_blocks=skipped
+    )
+
+
+def format_book_yield(book_yield: BookYield) -> str:
+    lines = []
+    for kind, counts in book_yield.item_yield.kinds().items():
+        share = f" ({round(counts.kept * 100 / counts.received)} %)" if counts.received else ""
+        lines.append(
+            f"{kind.value}: received {counts.received}, kept {counts.kept}{share}, "
+            f"dropped {counts.dropped_total}"
+        )
+        for reason, count in sorted(counts.dropped.items(), key=lambda item: -item[1]):
+            lines.append(f"  {reason.value}: {count}")
+    lines.append(
+        f"blocks: {book_yield.counted_blocks} counted, "
+        f"{book_yield.uncounted_blocks} without counts, {book_yield.skipped_blocks} skipped"
+    )
+    return "\n".join(lines)
+
+
+def format_books(session: Session) -> str:
+    books = session.execute(select(Book.id, Book.title).order_by(Book.title, Book.id))
+    return "\n".join(f"{book_id}  {title}" for book_id, title in books)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("book_id", nargs="?", help="omit to list the books")
+    arguments = parser.parse_args(argv)
+    with SessionLocal() as session:
+        if arguments.book_id is None:
+            print(format_books(session))
+            return 0
+        try:
+            book_yield = book_extraction_yield(session, arguments.book_id)
+        except LookupError as error:
+            print(error, file=sys.stderr)
+            return 1
+    print(format_book_yield(book_yield))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

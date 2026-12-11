@@ -230,6 +230,20 @@ longer matches the book).
   entities that a later block created earlier than their first mention here
   are moved back to this block's position.
 - Logs name only chapter and block indexes, never book text or model output.
+- Item yield: `dropped_items` covers only the persistence drops above. To show
+  where items of an answer get lost, every stage also records each item's
+  outcome in an `ExtractionYield` (`app/extraction_yield.py`): per kind
+  (entities, aliases, facts, relationships) the received items, the kept ones
+  (stored, or matched to an entity or alias that already exists), and the
+  dropped ones by reason. Normalization drops items whose entity is unknown or
+  ambiguous and merges duplicate entities; reference validation drops items
+  whose evidence is in no paragraph of the block (`evidence_missing`) or in
+  several (`evidence_ambiguous`); persistence adds unknown or ambiguous
+  entities, alias conflicts, missing evidence, and duplicates. Every received
+  item is kept or dropped exactly once. The counts are stored per checkpoint
+  (`extraction_checkpoints.item_yield_json`, none for skipped blocks and for
+  checkpoints from before counting) and kept in backups; they contain no book
+  text. `python -m app.extraction_yield_report <book-id>` sums them per book.
 
 ### Rolling summaries
 
