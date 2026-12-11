@@ -814,3 +814,112 @@ def test_reference_validation_rejects_conflicting_alias_owner_and_type() -> None
     })
     with pytest.raises(ValueError, match="existing type: person"):
         validate_entity_references(conflict, paragraphs, known)
+
+
+@pytest.mark.parametrize(
+    ("model_name", "stored_name"),
+    [
+        ("Tante Petunia.", "Tante Petunia"),
+        ("Tante Petunia,", "Tante Petunia"),
+        ("Tante Petunia;", "Tante Petunia"),
+        ("Tante Petunia:", "Tante Petunia"),
+        ("Tante Petunia!", "Tante Petunia"),
+        ("Tante Petunia?", "Tante Petunia"),
+        ("Tante Petunia…", "Tante Petunia"),
+        ("Tante Petunia...", "Tante Petunia"),
+        ("Tante Petunia.«", "Tante Petunia"),
+        ("Tante Petunia!“", "Tante Petunia"),
+        ('Tante Petunia."', "Tante Petunia"),
+        ("Tante Petunia?» ", "Tante Petunia"),
+        ("Tante Petunia", "Tante Petunia"),
+        ("Mr H.", "Mr H."),
+        ("J.", "J."),
+        ("Hans P.,", "Hans P."),
+        ("Martin Luther King Jr.", "Martin Luther King Jr."),
+        ("Karl Sr.", "Karl Sr."),
+        ("Firma u.a.", "Firma u.a."),
+        ("Jens'", "Jens'"),
+        ("»Der Graue«", "»Der Graue«"),
+        ("Was?!", "Was"),
+    ],
+)
+def test_model_names_lose_trailing_sentence_punctuation(model_name: str, stored_name: str) -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [{"canonical_name": model_name, "entity_type": "person"}],
+            "aliases": [{"entity_name": model_name, "alias": model_name}],
+            "facts": [
+                {
+                    "entity_name": model_name,
+                    "text": "Sie lächelt.",
+                    "source_excerpt": "Sie lächelt.",
+                    "kind": "event",
+                }
+            ],
+            "relationships": [
+                {"entity_a_name": model_name, "entity_b_name": model_name, "label": "Nichte."}
+            ],
+        }
+    )
+
+    assert result.entities[0].canonical_name == stored_name
+    assert result.aliases[0].entity_name == stored_name
+    assert result.aliases[0].alias == stored_name
+    assert result.facts[0].entity_name == stored_name
+    assert result.relationships[0].entity_a_name == stored_name
+    assert result.relationships[0].entity_b_name == stored_name
+    assert result.relationships[0].label == "Nichte."
+    assert result.facts[0].text == "Sie lächelt."
+
+
+@pytest.mark.parametrize("model_name", [".", "?!", "«", " … "])
+def test_model_name_of_only_punctuation_is_rejected(model_name: str) -> None:
+    with pytest.raises(ValidationError):
+        ChapterExtraction.model_validate(
+            {
+                "entities": [],
+                "aliases": [{"entity_name": "Petunia", "alias": model_name}],
+                "facts": [],
+                "relationships": [],
+            }
+        )
+
+
+def test_alias_with_trailing_period_merges_with_known_alias() -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "aliases": [
+                {"entity_name": "Petunia.", "alias": "Tante Petunia.", "paragraph_ref": "p0"}
+            ],
+            "facts": [
+                {
+                    "entity_name": "Tante Petunia.",
+                    "text": "Tante Petunia ruft nach dem Jungen.",
+                    "paragraph_ref": "p0",
+                    "source_excerpt": "rief Tante Petunia",
+                    "kind": "event",
+                }
+            ],
+            "relationships": [],
+        }
+    )
+    paragraphs = [
+        ChapterParagraph(reference="p0", text="»Steh auf!«, rief Tante Petunia."),
+    ]
+    known = [
+        KnownEntity(
+            canonical_name="Petunia",
+            entity_type=EntityType.PERSON,
+            aliases=["Tante Petunia"],
+        )
+    ]
+
+    normalized = validate_chapter_references(
+        normalize_extraction(result, paragraphs, known), paragraphs
+    )
+
+    assert [(alias.entity_name, alias.alias) for alias in normalized.aliases] == [
+        ("Petunia", "Tante Petunia")
+    ]
+    assert normalized.facts[0].entity_name == "Petunia"

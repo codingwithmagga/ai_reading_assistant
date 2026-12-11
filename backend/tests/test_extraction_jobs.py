@@ -962,3 +962,38 @@ def test_known_entity_context_limits_irrelevant_entities_but_keeps_alias_and_mai
     assert len(context) / 4 == 0.75
     marta_context = next(entity for entity in context if entity.canonical_name == "Marta")
     assert marta_context.aliases == ["die Wirtin"]
+
+
+def test_alias_with_trailing_punctuation_is_stored_once_without_it(session: Session) -> None:
+    book = _create_parsed_book(session)
+    job = create_extraction_job(session, book.id)
+    first_block = ChapterExtraction(
+        entities=[
+            EntityExtraction(
+                canonical_name="Marta.",
+                entity_type=EntityType.PERSON,
+                first_mention_ref="p0",
+            )
+        ],
+        aliases=[
+            AliasExtraction(entity_name="Marta", alias="die Wirtin,", paragraph_ref="p1"),
+            AliasExtraction(entity_name="Marta.", alias="die Wirtin", paragraph_ref="p1"),
+        ],
+        facts=[],
+        relationships=[],
+    )
+    second_block = ChapterExtraction(
+        entities=[],
+        aliases=[AliasExtraction(entity_name="Marta", alias="die Wirtin.", paragraph_ref="p0")],
+        facts=[],
+        relationships=[],
+    )
+    empty = ChapterExtraction(entities=[], aliases=[], facts=[], relationships=[])
+    extractor = QueuedExtractor([first_block, second_block, empty])
+
+    completed = _run(session, job, extractor)
+
+    assert completed.status == "completed"
+    entities = session.scalars(select(Entity).where(Entity.book_id == book.id)).all()
+    assert [entity.canonical_name for entity in entities] == ["Marta"]
+    assert [alias.alias for alias in entities[0].aliases] == ["die Wirtin"]

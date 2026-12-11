@@ -214,6 +214,14 @@ longer matches the book).
   it (`dropped_items` of the checkpoint and of the job). Duplicate canonical
   names within one answer are merged during normalization: the earliest
   mention, with its spelling and type, wins.
+- Names: parsing a model answer strips sentence punctuation the model copied
+  from the text after entity names, aliases, and the entity names of facts and
+  relationships (`,;:!?…`, closing quotes, and a final period), so
+  `Tante Petunia.` matches `Tante Petunia`. A period stays when it ends an
+  initial (`Mr H.`), a dotted abbreviation (`u.a.`), or `Jr.`/`Sr.`; quotes stay
+  when the name contains another quote. A name of punctuation only is invalid.
+  Matching (`normalize_entity_name`) and stored names are unchanged; existing
+  data keeps such spellings until the book is extracted again.
 - Block level: a block whose answer stays invalid after
   `OPENAI_MAX_ATTEMPTS` (`InvalidExtractionOutputError`) is stored as a
   *skipped* checkpoint (`extraction_checkpoints.skipped`) with an empty
