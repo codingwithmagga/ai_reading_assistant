@@ -17,6 +17,7 @@ from app.extraction_schemas import (
     normalize_extraction,
     validate_chapter_references,
 )
+from app.extraction_yield import ExtractionYield, ItemKind
 from app.openai_client import (
     ExtractionConfigurationError,
     ResponsesAPI,
@@ -53,6 +54,9 @@ class ExtractionResponse:
     extraction: ChapterExtraction
     input_tokens: int
     output_tokens: int
+    # Items the model answered with, and those already dropped before storing. Without
+    # it, the extraction counts as the whole answer.
+    item_yield: ExtractionYield | None = None
 
 
 class OpenAIChapterExtractor:
@@ -118,12 +122,14 @@ class OpenAIChapterExtractor:
                 output_tokens += usage.output_tokens
             try:
                 result = ChapterExtraction.model_validate_json(response.output_text)
-                result = normalize_extraction(result, paragraphs, known_entities)
-                result = validate_chapter_references(result, paragraphs)
+                item_yield = received_items(result)
+                result = normalize_extraction(result, paragraphs, known_entities, item_yield)
+                result = validate_chapter_references(result, paragraphs, item_yield)
                 return ExtractionResponse(
                     extraction=result,
                     input_tokens=input_tokens,
                     output_tokens=output_tokens,
+                    item_yield=item_yield,
                 )
             except ValidationError as error:
                 last_error = error
@@ -137,3 +143,11 @@ class OpenAIChapterExtractor:
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         ) from last_error
+
+
+def received_items(extraction: ChapterExtraction) -> ExtractionYield:
+    """Counts of an answer before any item of it was kept or dropped."""
+    item_yield = ExtractionYield()
+    for kind in ItemKind:
+        item_yield.receive(kind, len(getattr(extraction, kind.value)))
+    return item_yield

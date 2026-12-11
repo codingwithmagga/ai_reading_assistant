@@ -27,6 +27,7 @@ from app.config import get_settings
 from app.database import get_session
 from app.extraction_jobs import ExtractionBookNotReadyError, _make_blocks
 from app.extraction_schemas import ChapterExtraction
+from app.extraction_yield import ExtractionYield
 from app.models import (
     Book,
     Chapter,
@@ -548,6 +549,13 @@ def _validate_job(
             (extraction.entities, extraction.aliases, extraction.facts, extraction.relationships)
         ):
             raise BackupBookError("backup_job_inconsistent")
+        if checkpoint.item_yield_json is not None:
+            if checkpoint.skipped:
+                raise BackupBookError("backup_job_inconsistent")
+            try:
+                ExtractionYield.model_validate_json(checkpoint.item_yield_json)
+            except ValidationError as error:
+                raise BackupBookError("backup_job_inconsistent") from error
         next_position = end
         next_block += 1
     last = checkpoints[-1] if checkpoints else None

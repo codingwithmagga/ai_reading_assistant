@@ -6,6 +6,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.extraction_yield import DropReason, ExtractionYield, ItemKind, evidence_drop_reason
+
 ParagraphReference = Annotated[
     str,
     StringConstraints(pattern=r"^p[0-9]{1,6}$", min_length=2, max_length=7),
@@ -94,9 +96,18 @@ def normalize_extraction(
     result: ChapterExtraction,
     paragraphs: list[ChapterParagraph],
     known_entities: list[KnownEntity],
+    item_yield: ExtractionYield | None = None,
 ) -> ChapterExtraction:
+    """Map names onto known entities and drop items whose entity cannot be resolved.
+
+    Dropped items, and entities settled here, are counted in `item_yield`.
+    """
+    counts = item_yield if item_yield is not None else ExtractionYield()
     normalized = result.model_copy(deep=True)
-    normalized.entities = _merge_duplicate_entities(normalized.entities)
+    merged_entities = _merge_duplicate_entities(normalized.entities)
+    for _ in range(len(normalized.entities) - len(merged_entities)):
+        counts.drop(ItemKind.ENTITY, DropReason.DUPLICATE)
+    normalized.entities = merged_entities
     candidates: dict[str, list[tuple[str, EntityType]]] = {}
     known_names = set()
 
@@ -120,6 +131,7 @@ def normalize_extraction(
             canonical, entity_type = known_match
             entity.canonical_name = canonical
             entity.entity_type = entity_type
+            counts.keep(ItemKind.ENTITY)
             continue
         kept_entities.append(entity)
     normalized.entities = kept_entities
@@ -140,17 +152,38 @@ def normalize_extraction(
                 return entity.canonical_name, entity.entity_type
         return None
 
+    def unresolved_reason(name: str) -> DropReason:
+        if len(candidates.get(normalize_entity_name(name), [])) > 1:
+            return DropReason.AMBIGUOUS_ENTITY
+        return DropReason.UNKNOWN_ENTITY
+
+    def keep_resolved[Item](
+        items: list[Item], kind: ItemKind, names_of: Callable[[Item], list[str]]
+    ) -> list[Item]:
+        kept = []
+        for item in items:
+            unresolved = next(
+                (name for name in names_of(item) if resolve_name(name) is None), None
+            )
+            if unresolved is None:
+                kept.append(item)
+            else:
+                counts.drop(kind, unresolved_reason(unresolved))
+        return kept
+
     merge_targets: dict[str, tuple[str, EntityType]] = {}
     kept_aliases = []
     for alias in normalized.aliases:
         owner = resolve_name(alias.entity_name)
         target = resolve_name(alias.alias)
         if owner is None:
+            counts.drop(ItemKind.ALIAS, unresolved_reason(alias.entity_name))
             continue
         if target is None or owner[0] == target[0]:
             kept_aliases.append(alias)
             continue
         if owner[1] != target[1]:
+            counts.drop(ItemKind.ALIAS, DropReason.ALIAS_CONFLICT)
             continue
         owner_known = normalize_entity_name(owner[0]) in known_names
         target_known = normalize_entity_name(target[0]) in known_names
@@ -173,31 +206,34 @@ def normalize_extraction(
     normalized.aliases = kept_aliases
 
     if merge_targets:
-        normalized.entities = [
+        # An entity that turned out to be another one's alias lives on as that alias.
+        merged_away = [
             entity
             for entity in normalized.entities
-            if normalize_entity_name(entity.canonical_name) not in merge_targets
+            if normalize_entity_name(entity.canonical_name) in merge_targets
+        ]
+        for _ in merged_away:
+            counts.keep(ItemKind.ENTITY)
+        normalized.entities = [
+            entity for entity in normalized.entities if entity not in merged_away
         ]
 
+    # Names are first mapped to their canonical form, then items whose (mapped) names do
+    # not resolve are dropped.
     for alias in normalized.aliases:
         owner = resolve_name(alias.entity_name)
-        if owner is None:
-            continue
-        alias.entity_name = owner[0]
-    normalized.aliases = [
-        alias
-        for alias in normalized.aliases
-        if resolve_name(alias.entity_name) is not None
-    ]
+        if owner is not None:
+            alias.entity_name = owner[0]
+    normalized.aliases = keep_resolved(
+        normalized.aliases, ItemKind.ALIAS, lambda alias: [alias.entity_name]
+    )
     for fact in normalized.facts:
         owner = resolve_name(fact.entity_name)
         if owner is not None:
             fact.entity_name = owner[0]
-    normalized.facts = [
-        fact
-        for fact in normalized.facts
-        if resolve_name(fact.entity_name) is not None
-    ]
+    normalized.facts = keep_resolved(
+        normalized.facts, ItemKind.FACT, lambda fact: [fact.entity_name]
+    )
     for relationship in normalized.relationships:
         entity_a = resolve_name(relationship.entity_a_name)
         entity_b = resolve_name(relationship.entity_b_name)
@@ -205,12 +241,11 @@ def normalize_extraction(
             relationship.entity_a_name = entity_a[0]
         if entity_b is not None:
             relationship.entity_b_name = entity_b[0]
-    normalized.relationships = [
-        relationship
-        for relationship in normalized.relationships
-        if resolve_name(relationship.entity_a_name) is not None
-        and resolve_name(relationship.entity_b_name) is not None
-    ]
+    normalized.relationships = keep_resolved(
+        normalized.relationships,
+        ItemKind.RELATIONSHIP,
+        lambda relationship: [relationship.entity_a_name, relationship.entity_b_name],
+    )
 
     return normalized
 
@@ -247,7 +282,18 @@ def _resolve_known_name(
 def validate_chapter_references(
     result: ChapterExtraction,
     paragraphs: list[ChapterParagraph],
+    item_yield: ExtractionYield | None = None,
 ) -> ChapterExtraction:
+    """Point each item at the paragraph its evidence is in; drop items without evidence.
+
+    Dropped items are counted in `item_yield`.
+    """
+    counts = item_yield if item_yield is not None else ExtractionYield()
+    paragraph_texts = [paragraph.text for paragraph in paragraphs]
+
+    def drop(kind: ItemKind, evidence: list[str]) -> None:
+        counts.drop(kind, evidence_drop_reason(evidence, paragraph_texts))
+
     allowed_refs = {paragraph.reference for paragraph in paragraphs}
     issues: list[str] = []
     if len(allowed_refs) != len(paragraphs):
@@ -256,13 +302,17 @@ def validate_chapter_references(
         raise ValueError("\n".join(issues))
 
     repaired = result.model_copy(deep=True)
-    repaired.entities = _resolve_unique_items(
+    kept_entities = _resolve_unique_items(
         repaired.entities,
         allowed_refs,
         paragraphs,
         lambda item: item.canonical_name,
         "first_mention_ref",
     )
+    for entity in repaired.entities:
+        if all(entity is not kept for kept in kept_entities):
+            drop(ItemKind.ENTITY, [entity.canonical_name])
+    repaired.entities = kept_entities
     kept_aliases = []
     for alias in repaired.aliases:
         alias_match = _find_unique_evidence(alias.alias, paragraphs)
@@ -284,13 +334,19 @@ def validate_chapter_references(
                 or _normalized_text(alias.entity_name) in _normalized_text(current.text)
             ):
                 kept_aliases.append(alias)
+            else:
+                drop(ItemKind.ALIAS, [alias.alias, alias.entity_name])
+        else:
+            drop(ItemKind.ALIAS, [alias.alias, alias.entity_name])
     repaired.aliases = kept_aliases
 
     kept_facts = []
     for fact in repaired.facts:
         resolved = _resolve_fact_reference(fact, allowed_refs, paragraphs)
-        if resolved is not None:
-            kept_facts.append(resolved)
+        if resolved is None:
+            drop(ItemKind.FACT, [*_excerpt_parts(fact.source_excerpt), fact.text])
+            continue
+        kept_facts.append(resolved)
     repaired.facts = kept_facts
 
     kept_relationships = []
@@ -300,8 +356,13 @@ def validate_chapter_references(
             allowed_refs,
             paragraphs,
         )
-        if resolved is not None:
-            kept_relationships.append(resolved)
+        if resolved is None:
+            drop(
+                ItemKind.RELATIONSHIP,
+                [relationship.entity_a_name, relationship.entity_b_name],
+            )
+            continue
+        kept_relationships.append(resolved)
     repaired.relationships = kept_relationships
     return repaired
 
@@ -368,11 +429,7 @@ def _resolve_fact_reference(
         fact.paragraph_ref = source_match.reference
         return fact
     if "..." in fact.source_excerpt:
-        segments = [
-            segment.strip()
-            for segment in fact.source_excerpt.split("...")
-            if segment.strip()
-        ]
+        segments = _excerpt_parts(fact.source_excerpt)
         matches: list[ChapterParagraph] = []
         for segment in segments:
             segment_match = _find_unique_evidence(segment, paragraphs)
@@ -386,6 +443,13 @@ def _resolve_fact_reference(
         fact.paragraph_ref = text_match.reference
         return fact
     return None
+
+
+def _excerpt_parts(excerpt: str) -> list[str]:
+    """The whole excerpt, or the parts of one that the model shortened with `...`."""
+    if "..." not in excerpt:
+        return [excerpt]
+    return [segment.strip() for segment in excerpt.split("...") if segment.strip()]
 
 
 def _resolve_relationship_reference(

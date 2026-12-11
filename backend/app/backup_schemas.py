@@ -128,6 +128,8 @@ class BackupCheckpoint(BackupModel):
     # Backups made before skipped blocks existed lack both fields.
     skipped: bool = False
     dropped_items: Position = 0
+    # Backups made before item counting existed lack it; skipped blocks have none.
+    item_yield_json: str | None = None
     created_at: datetime
 
 

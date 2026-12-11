@@ -199,6 +199,10 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    text block whose answer stays invalid after all attempts is skipped (no notes
    for it) and the job continues; the job reports `skipped_blocks` and
    `dropped_items`, and the book card offers retrying only the skipped blocks.
+   Each checkpoint also records, without book text, how many items of each kind
+   the model returned, how many were kept, and how many were dropped for which
+   reason (missing or ambiguous evidence, unknown or ambiguous entity, alias
+   conflict, duplicate); a command-line report sums them per book.
    After the last block of each chapter, the job merges each entity's previous
    summary with its new facts into a new summary stored at the chapter's end
    position. Each extraction answer also narrates its block (`block_summary`,

@@ -18,12 +18,14 @@ from app.extraction_schemas import (
     ChapterParagraph,
     KnownEntity,
 )
+from app.extraction_yield import ExtractionYield
 from app.models import Book, Chapter, ExtractionCheckpoint, Job, Paragraph
 from app.openai_extractor import (
     ExtractionConfigurationError,
     ExtractionResponse,
     InvalidExtractionOutputError,
     OpenAIChapterExtractor,
+    received_items,
 )
 from app.summaries import (
     discard_skipped_summaries,
@@ -623,10 +625,12 @@ def _process_chapters(
                 skipped = True
                 extraction = _EMPTY_EXTRACTION
                 dropped_items = 0
+                item_yield: ExtractionYield | None = None
                 input_tokens, output_tokens = error.input_tokens, error.output_tokens
             else:
                 skipped = False
                 extraction = response.extraction
+                item_yield = response.item_yield or received_items(extraction)
                 dropped_items = persist_block_extraction(
                     session,
                     book=book,
@@ -634,6 +638,7 @@ def _process_chapters(
                     paragraphs=block,
                     extraction=extraction,
                     known_entities=known_entities,
+                    item_yield=item_yield,
                 )
                 input_tokens, output_tokens = response.input_tokens, response.output_tokens
 
@@ -649,6 +654,7 @@ def _process_chapters(
                     output_tokens=output_tokens,
                     skipped=skipped,
                     dropped_items=dropped_items,
+                    item_yield_json=_item_yield_json(item_yield),
                 )
                 session.add(checkpoint)
                 job.last_completed_chapter_index = chapter.index
@@ -661,6 +667,7 @@ def _process_chapters(
                 checkpoint.output_tokens += output_tokens
                 checkpoint.skipped = skipped
                 checkpoint.dropped_items = dropped_items
+                checkpoint.item_yield_json = _item_yield_json(item_yield)
             job.input_tokens += input_tokens
             job.output_tokens += output_tokens
             checkpoint_claim = session.execute(
@@ -790,6 +797,10 @@ def _make_blocks(paragraphs: Sequence[Paragraph], settings: Settings) -> list[li
     if current:
         blocks.append(current)
     return blocks
+
+
+def _item_yield_json(item_yield: ExtractionYield | None) -> str | None:
+    return None if item_yield is None else item_yield.model_dump_json()
 
 
 def _as_utc(value: datetime | None) -> datetime | None:
