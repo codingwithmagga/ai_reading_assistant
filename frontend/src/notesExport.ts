@@ -1,6 +1,7 @@
 import { NotesExportResponse, VolumeLabel } from "./api";
 import { Copy, getEntityTypeLabel } from "./i18n";
 import { volumeText } from "./volumeLabels";
+import { visibleAliases } from "./aliasDisplay";
 
 function escapeMarkdown(value: string): string {
   return value
@@ -49,10 +50,11 @@ function toMarkdown(data: NotesExportResponse, copy: Copy): string {
         getEntityTypeLabel(entity.type, copy),
       )})${volumeSuffix(entity, copy)}`,
     );
-    if (entity.aliases.length > 0) {
+    const aliases = visibleAliases(entity.canonical_name, entity.aliases);
+    if (aliases.length > 0) {
       lines.push(
         "",
-        `- **${escapeMarkdown(copy.aliases)}:** ${entity.aliases
+        `- **${escapeMarkdown(copy.aliases)}:** ${aliases
           .map((alias) => escapeMarkdown(alias.alias) + volumeSuffix(alias, copy))
           .join(", ")}`,
       );

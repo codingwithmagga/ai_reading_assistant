@@ -85,6 +85,16 @@ describe("notes export", () => {
     expect(currentFact).not.toContain("Band 1");
   });
 
+  it("leaves out form-of-address names in Markdown but keeps them in JSON", async () => {
+    data.entities[0].aliases.push({ alias: "Mrs Liora", first_position: 1 });
+    try {
+      expect(await exportedText("markdown")).not.toContain("Mrs Liora");
+      expect(JSON.parse(await exportedText("json")).entities[0].aliases).toHaveLength(2);
+    } finally {
+      data.entities[0].aliases.pop();
+    }
+  });
+
   it("keeps the volume fields in the JSON export", async () => {
     const json = JSON.parse(await exportedText("json"));
 

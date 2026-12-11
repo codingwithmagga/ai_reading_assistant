@@ -18,6 +18,7 @@ import { ErrorNotice } from "./ErrorNotice";
 import { EntityLinksState } from "./useEntityLinks";
 import { ExpandedSections } from "./useExpandedSections";
 import { positionText, volumeText } from "./volumeLabels";
+import { visibleAliases } from "./aliasDisplay";
 
 export function DiscoveredPersons({
   copy,
@@ -137,6 +138,7 @@ export function DiscoveredPersons({
             ))}
           </ul>
         );
+        const aliases = visibleAliases(person.canonical_name, person.aliases);
         const latest =
           currentSummary(person.summaries) ?? person.summaries[person.summaries.length - 1];
         const newFacts = new Set(
@@ -156,13 +158,13 @@ export function DiscoveredPersons({
             initiallyExpanded={false}
             sections={sections}
           >
-            {person.aliases.length > 0 && (
+            {aliases.length > 0 && (
               <>
                 <Typography component="h3" variant="subtitle1">
                   {copy.personAliases}
                 </Typography>
                 <ul>
-                  {person.aliases.map((alias) => (
+                  {aliases.map((alias) => (
                     <li key={`${alias.alias}-${alias.first_position}`}>
                       {alias.alias}
                       {volumeText(copy, alias) && ` (${volumeText(copy, alias)})`}
