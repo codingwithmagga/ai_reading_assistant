@@ -216,6 +216,8 @@ export interface ChapterOverviewChapter extends VolumeLabel {
   title: string | null;
   start_position: number;
   end_position: number;
+  /** The chapter's own summary once its last paragraph is read, otherwise null. */
+  summary: string | null;
   facts: ChapterOverviewFact[];
   relationships: LookupRelationship[];
 }

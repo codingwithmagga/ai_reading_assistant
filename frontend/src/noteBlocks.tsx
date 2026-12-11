@@ -269,8 +269,17 @@ export function EvidenceDetails({
   children: ReactNode;
 }) {
   return (
+    <CollapsedNotes label={copy.showEvidence.replace("{count}", String(count))}>
+      {children}
+    </CollapsedNotes>
+  );
+}
+
+/** Notes behind a summary: reachable on demand, collapsed until then. */
+export function CollapsedNotes({ label, children }: { label: string; children: ReactNode }) {
+  return (
     <details className="evidence">
-      <summary>{copy.showEvidence.replace("{count}", String(count))}</summary>
+      <summary>{label}</summary>
       {children}
     </details>
   );

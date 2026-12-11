@@ -1,7 +1,8 @@
 import { Typography } from "@mui/material";
-import { ChapterOverviewResponse } from "./api";
+import { ChapterOverviewChapter, ChapterOverviewResponse } from "./api";
 import { Copy } from "./i18n";
 import {
+  CollapsedNotes,
   CollapsibleSection,
   ContentView,
   NoteFact,
@@ -58,36 +59,71 @@ export function ChapterOverview({
           initiallyExpanded={index === overview.chapters.length - 1}
           sections={sections}
         >
-          <ul className="note-list">
-            {chapter.facts.map((fact) => (
-              <NoteFact
-                key={fact.id}
-                copy={copy}
-                text={fact.text}
-                entityName={fact.entity.canonical_name}
-                kind={fact.kind}
-                position={fact.position}
-                volume={fact}
-                sourceExcerpt={fact.source_excerpt}
-                onJumpToSource={() => onJumpToSource(chapter.id, fact.position)}
-              />
-            ))}
-          </ul>
-          {chapter.relationships.length > 0 && (
-            <>
-              <Typography component="h3" variant="subtitle1">
-                {copy.relationships}
-              </Typography>
-              <RelationshipList
-                copy={copy}
-                relationships={chapter.relationships}
-                chapters={[chapter]}
-                onJumpToSource={onJumpToSource}
-              />
-            </>
-          )}
+          <ChapterEntries
+            copy={copy}
+            chapter={chapter}
+            onJumpToSource={onJumpToSource}
+          />
         </CollapsibleSection>
       ))}
     </ContentView>
+  );
+}
+
+/** A chapter's summary comes first; its single entries stay reachable behind it. */
+function ChapterEntries({
+  copy,
+  chapter,
+  onJumpToSource,
+}: {
+  copy: Copy;
+  chapter: ChapterOverviewChapter;
+  onJumpToSource: (chapterId: string, position: number) => void;
+}) {
+  const entries = (
+    <>
+      <ul className="note-list">
+        {chapter.facts.map((fact) => (
+          <NoteFact
+            key={fact.id}
+            copy={copy}
+            text={fact.text}
+            entityName={fact.entity.canonical_name}
+            kind={fact.kind}
+            position={fact.position}
+            volume={fact}
+            sourceExcerpt={fact.source_excerpt}
+            onJumpToSource={() => onJumpToSource(chapter.id, fact.position)}
+          />
+        ))}
+      </ul>
+      {chapter.relationships.length > 0 && (
+        <>
+          <Typography component="h3" variant="subtitle1">
+            {copy.relationships}
+          </Typography>
+          <RelationshipList
+            copy={copy}
+            relationships={chapter.relationships}
+            chapters={[chapter]}
+            onJumpToSource={onJumpToSource}
+          />
+        </>
+      )}
+    </>
+  );
+  if (chapter.summary === null) {
+    return entries;
+  }
+  const count = chapter.facts.length + chapter.relationships.length;
+  return (
+    <>
+      <p>{chapter.summary}</p>
+      {count > 0 && (
+        <CollapsedNotes label={copy.showAllEntries.replace("{count}", String(count))}>
+          {entries}
+        </CollapsedNotes>
+      )}
+    </>
   );
 }

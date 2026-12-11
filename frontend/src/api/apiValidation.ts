@@ -229,6 +229,7 @@ function isChapterOverviewChapter(value: unknown): value is ChapterOverviewChapt
     isNonNegativeInteger(value.start_position) &&
     isNonNegativeInteger(value.end_position) &&
     value.start_position <= value.end_position && hasValidVolumeLabel(value) &&
+    isNullableString(value.summary) &&
     isArrayOf(value.facts, isChapterOverviewFact) &&
     isArrayOf(value.relationships, isLookupRelationship);
 }

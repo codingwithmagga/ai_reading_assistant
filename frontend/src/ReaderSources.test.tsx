@@ -111,7 +111,7 @@ beforeEach(() => {
   vi.spyOn(api, "getBookEntities").mockResolvedValue([]);
   vi.spyOn(api, "getChapterOverview").mockResolvedValue({
     position: 4,
-    chapters: [{ ...chapters[0], facts: [sourceFact], relationships: [] }],
+    chapters: [{ ...chapters[0], summary: null, facts: [sourceFact], relationships: [] }],
   });
   vi.spyOn(api, "lookupBookEntity").mockResolvedValue({
     query: "Liora",

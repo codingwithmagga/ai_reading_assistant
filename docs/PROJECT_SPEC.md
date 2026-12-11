@@ -280,6 +280,13 @@ block-setting compatibility checks.
   plain fact list. A collapsed person shows the first sentence of its
   summary. "What has happened so far" also lists the chapter summaries as
   collapsible blocks, the latest one open.
+- Chapter overview (issue #150): each chapter carries `summary`, its chapter
+  summary with `position <= position` (otherwise `null`), filtered in the
+  backend like the recap; earlier volumes count as completely read and show
+  theirs too. A chapter with a summary shows it first and keeps its facts and
+  relationships, with source excerpts, in a collapsed "Show all entries (N)"
+  block. Chapters without a summary (not yet summarized, skipped, or an older
+  extraction) list their entries directly.
 - Also provide "What has happened so far" as a chronological list of supported
   `event` facts up to the position, each with chapter and source excerpt, plus
   a spoiler-filtered list of characters seen so far. The MVP uses no
@@ -288,11 +295,12 @@ block-setting compatibility checks.
   ordering.
 - Provide a chapter overview grouped by chapter. It contains only extracted
   facts whose positions and entities are known at the requested reading
-  position. Chapters without facts are omitted. Relationships are included only
+  position. Chapters without facts are omitted unless they have a visible
+  chapter summary. Relationships are included only
   when both endpoints are known and are assigned to the chapter containing
   their relationship position. Source excerpts and positions remain available
-  for jumping back to the evidence. The MVP creates no additional model
-  summary and sends no extra book text to OpenAI.
+  for jumping back to the evidence. The overview reuses the stored chapter
+  summaries and sends no extra book text to OpenAI.
 - `GET /books/{id}/export?position=1234`: returns book metadata and the
   position-filtered entities, aliases, facts, relationships, and recap events
   for JSON/Markdown downloads. The position is inclusive. Do not include

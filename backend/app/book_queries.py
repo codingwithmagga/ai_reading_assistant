@@ -143,25 +143,34 @@ def get_chapter_overview(
     for scope in scopes:
         label = _label(scope)
         chapters_by_id: dict[str, ChapterOverviewChapterResponse] = {}
-        for fact, chapter, entity in list_chapter_overview_facts(
-            session,
-            book_id=scope.book_id,
-            position=scope.max_position,
-        ):
-            overview_chapter = chapters_by_id.get(chapter.id)
-            if overview_chapter is None:
-                overview_chapter = ChapterOverviewChapterResponse(
+
+        def overview_chapter_for(chapter: Chapter) -> ChapterOverviewChapterResponse:
+            if chapter.id not in chapters_by_id:
+                chapters_by_id[chapter.id] = ChapterOverviewChapterResponse(
                     id=chapter.id,
                     index=chapter.index,
                     title=chapter.title,
                     start_position=chapter.start_position,
                     end_position=chapter.end_position,
+                    summary=None,
                     facts=[],
                     relationships=[],
                     **label,
                 )
-                chapters_by_id[chapter.id] = overview_chapter
-            overview_chapter.facts.append(
+            return chapters_by_id[chapter.id]
+
+        for summary, chapter in list_chapter_summaries(
+            session,
+            book_id=scope.book_id,
+            position=scope.max_position,
+        ):
+            overview_chapter_for(chapter).summary = summary.text
+        for fact, chapter, entity in list_chapter_overview_facts(
+            session,
+            book_id=scope.book_id,
+            position=scope.max_position,
+        ):
+            overview_chapter_for(chapter).facts.append(
                 ChapterOverviewFactResponse(
                     id=fact.id,
                     text=fact.text,

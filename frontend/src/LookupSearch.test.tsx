@@ -77,6 +77,7 @@ beforeEach(() => {
     chapters: [
       {
         ...chapter,
+        summary: null,
         facts: [
           {
             id: "fact-1",
