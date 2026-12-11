@@ -16,6 +16,7 @@ import { EvidenceDetails, SinceSummary, SummaryList } from "./noteBlocks";
 import { EntityLinksState } from "./useEntityLinks";
 import { notesSinceSummary } from "./summaries";
 import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
+import { visibleAliases } from "./aliasDisplay";
 
 function RichTextSegmentView({ segment }: { segment: RichTextSegment }) {
   let content: ReactNode = segment.text;
@@ -188,91 +189,94 @@ export function NotesPanel({
       )}
       {lookupResponse && lookupResponse.matches.length > 0 && (
         <div className="lookup-results" aria-live="polite">
-          {lookupResponse.matches.map((match) => (
-            <article className="lookup-match" key={match.entity.id}>
-              <h3>{match.entity.canonical_name}</h3>
-              <p className="entity-type">
-                {getEntityTypeLabel(match.entity.type, copy)}
-                {volumeText(copy, match.entity) &&
-                  ` · ${volumeText(copy, match.entity)}`}
-              </p>
-              {match.aliases.length > 0 && (
-                <p>
-                  <strong>{copy.aliases}:</strong>{" "}
-                  {match.aliases
-                    .map((alias) => {
-                      const volume = volumeText(copy, alias);
-                      return volume ? `${alias.alias} (${volume})` : alias.alias;
-                    })
-                    .join(", ")}
+          {lookupResponse.matches.map((match) => {
+            const aliases = visibleAliases(match.entity.canonical_name, match.aliases);
+            return (
+              <article className="lookup-match" key={match.entity.id}>
+                <h3>{match.entity.canonical_name}</h3>
+                <p className="entity-type">
+                  {getEntityTypeLabel(match.entity.type, copy)}
+                  {volumeText(copy, match.entity) &&
+                    ` · ${volumeText(copy, match.entity)}`}
                 </p>
-              )}
-              {match.summaries.length > 0 ? (
-                <>
-                  <SummaryList copy={copy} summaries={match.summaries} />
-                  <SinceSummary
-                    copy={copy}
-                    empty={notesSinceSummary(match.facts, match.summaries).length === 0}
-                  >
-                    <LookupFactList
+                {aliases.length > 0 && (
+                  <p>
+                    <strong>{copy.aliases}:</strong>{" "}
+                    {aliases
+                      .map((alias) => {
+                        const volume = volumeText(copy, alias);
+                        return volume ? `${alias.alias} (${volume})` : alias.alias;
+                      })
+                      .join(", ")}
+                  </p>
+                )}
+                {match.summaries.length > 0 ? (
+                  <>
+                    <SummaryList copy={copy} summaries={match.summaries} />
+                    <SinceSummary
                       copy={copy}
-                      facts={notesSinceSummary(match.facts, match.summaries)}
-                      onJumpToSource={onJumpToSource}
-                    />
-                  </SinceSummary>
-                  {match.facts.length > 0 && (
-                    <EvidenceDetails copy={copy} count={match.facts.length}>
+                      empty={notesSinceSummary(match.facts, match.summaries).length === 0}
+                    >
+                      <LookupFactList
+                        copy={copy}
+                        facts={notesSinceSummary(match.facts, match.summaries)}
+                        onJumpToSource={onJumpToSource}
+                      />
+                    </SinceSummary>
+                    {match.facts.length > 0 && (
+                      <EvidenceDetails copy={copy} count={match.facts.length}>
+                        <LookupFactList
+                          copy={copy}
+                          facts={match.facts}
+                          onJumpToSource={onJumpToSource}
+                        />
+                      </EvidenceDetails>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h4>{copy.facts}</h4>
+                    {match.facts.length > 0 ? (
                       <LookupFactList
                         copy={copy}
                         facts={match.facts}
                         onJumpToSource={onJumpToSource}
                       />
-                    </EvidenceDetails>
-                  )}
-                </>
-              ) : (
-                <>
-                  <h4>{copy.facts}</h4>
-                  {match.facts.length > 0 ? (
-                    <LookupFactList
-                      copy={copy}
-                      facts={match.facts}
-                      onJumpToSource={onJumpToSource}
-                    />
-                  ) : (
-                    <p>{copy.noFacts}</p>
-                  )}
-                </>
-              )}
-              {match.relationships.length > 0 && (
-                <>
-                  <h4>{copy.relationships}</h4>
-                  <ul>
-                    {match.relationships.map((relationship) => (
-                      <li key={relationship.id}>
-                        {relationship.entity_a.canonical_name}{" "}
-                        {relationship.label}{" "}
-                        {relationship.entity_b.canonical_name} (
-                        {positionText(copy, relationship, relationship.position)})
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {entityLinks && (
-                <EntryLinks
-                  copy={copy}
-                  entry={{ ...match.entity, members: match.members }}
-                  candidates={mergeCandidates(
-                    { ...match.entity, members: match.members },
-                    lookupEntityOptions,
-                  )}
-                  state={entityLinks}
-                  headingLevel={4}
-                />
-              )}
-            </article>
-          ))}
+                    ) : (
+                      <p>{copy.noFacts}</p>
+                    )}
+                  </>
+                )}
+                {match.relationships.length > 0 && (
+                  <>
+                    <h4>{copy.relationships}</h4>
+                    <ul>
+                      {match.relationships.map((relationship) => (
+                        <li key={relationship.id}>
+                          {relationship.entity_a.canonical_name}{" "}
+                          {relationship.label}{" "}
+                          {relationship.entity_b.canonical_name} (
+                          {positionText(copy, relationship, relationship.position)})
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {entityLinks && (
+                  <EntryLinks
+                    copy={copy}
+                    entry={{ ...match.entity, members: match.members }}
+                    candidates={mergeCandidates(
+                      { ...match.entity, members: match.members },
+                      lookupEntityOptions,
+                    )}
+                    state={entityLinks}
+                    headingLevel={4}
+                  />
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

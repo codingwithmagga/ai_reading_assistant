@@ -219,6 +219,58 @@ describe("Content views", () => {
     expect(screen.getByText("Liora trusts Mara")).toBeVisible();
   });
 
+  it("hides known names that only add a form of address or an initial", async () => {
+    vi.spyOn(api, "getBookEntities").mockResolvedValue([
+      {
+        ...liora,
+        canonical_name: "Liora Vale",
+        aliases: [
+          { alias: "Mrs Vale", first_position: 1 },
+          { alias: "L. Vale", first_position: 1 },
+          { alias: "the traveler", first_position: 2 },
+        ],
+        summaries: [],
+      },
+    ]);
+    await openView("Personen");
+
+    fireEvent.click(await section(/^Liora Vale/));
+
+    expect(screen.getByText("the traveler")).toBeVisible();
+    expect(screen.queryByText("Mrs Vale")).not.toBeInTheDocument();
+    expect(screen.queryByText("L. Vale")).not.toBeInTheDocument();
+  });
+
+  it("hides form-of-address names in lookup results", async () => {
+    vi.spyOn(api, "lookupBookEntity").mockResolvedValue({
+      query: "Mrs Vale",
+      position: 4,
+      matches: [
+        {
+          entity: { ...liora, canonical_name: "Liora Vale" },
+          aliases: [
+            { alias: "Mrs Vale", first_position: 1 },
+            { alias: "the traveler", first_position: 2 },
+          ],
+          summaries: [],
+          facts: [],
+          relationships: [],
+        },
+      ],
+    });
+    await openView("Lesen");
+
+    fireEvent.click(screen.getByRole("button", { name: "Nachschlagen" }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Figur, Ort oder Begriff" }),
+      { target: { value: "Mrs Vale" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Suchen" }));
+
+    expect(await screen.findByText("the traveler")).toBeVisible();
+    expect(screen.queryByText(/Mrs Vale,/)).not.toBeInTheDocument();
+  });
+
   it("remembers opened and closed blocks while visiting other views", async () => {
     await openView("Kapitel");
     fireEvent.click(await section(/^Chapter 0/));

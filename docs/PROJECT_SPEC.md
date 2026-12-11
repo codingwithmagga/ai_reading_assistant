@@ -481,7 +481,12 @@ Views:
    manual chapter/percentage selection if the user is reading outside the app.
 4. **Discovered-persons view:** an overall reader view of persons introduced
    up to the active notes position, with known names, position-bounded facts,
-   and relationships between persons. Like the chapter overview and the events
+   and relationships between persons. Known names here, in lookup results, and
+   in the Markdown export leave out aliases that only add a form of address
+   (Mr, Mrs, Ms, Miss, Herr, Frau, Fräulein) or an initial to words of the
+   name, such as "Mr H. Potter" for "Harry Potter"; titles such as
+   "Professor" stay. Search suggestions, lookup, and the JSON export keep
+   every alias. Like the chapter overview and the events
    view, it names the notes position and consists of collapsible blocks: the
    other two group by chapter in reading order and open the newest chapter,
    persons and relationships start closed. Facts and events offer their source
