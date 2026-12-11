@@ -4,7 +4,7 @@ from collections.abc import Callable
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.extraction_yield import DropReason, ExtractionYield, ItemKind, evidence_drop_reason
 
@@ -13,6 +13,47 @@ ParagraphReference = Annotated[
     StringConstraints(pattern=r"^p[0-9]{1,6}$", min_length=2, max_length=7),
 ]
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+# Sentence punctuation the model copies from the book text after a name ("Tante Petunia.").
+_TRAILING_NAME_PUNCTUATION = ",;:!?…"
+_NAME_QUOTES = '"«»“”„‹›'
+# Name endings whose period belongs to the name ("King Jr."), besides initials and dotted
+# abbreviations, which are recognized by their shape.
+_PERIOD_NAME_SUFFIXES = frozenset({"jr", "sr"})
+
+
+def _period_belongs_to_name(name: str) -> bool:
+    last_word = name[:-1].rsplit(maxsplit=1)[-1] if name[:-1].strip() else ""
+    if last_word.endswith("."):
+        return False
+    return (
+        (len(last_word) == 1 and last_word.isalpha())
+        or "." in last_word
+        or last_word.casefold() in _PERIOD_NAME_SUFFIXES
+    )
+
+
+def _strip_trailing_punctuation(name: str) -> str:
+    """Remove sentence punctuation after a model-provided name; keep initials like "Mr H."."""
+    while True:
+        stripped = name.strip().rstrip(_TRAILING_NAME_PUNCTUATION).rstrip()
+        without_quotes = stripped.rstrip(_NAME_QUOTES).rstrip()
+        if not any(quote in without_quotes for quote in _NAME_QUOTES):
+            stripped = without_quotes
+        if stripped.endswith(".") and not _period_belongs_to_name(stripped):
+            stripped = stripped[:-1]
+        if stripped == name:
+            break
+        name = stripped
+    if not name:
+        raise ValueError("Ein Name darf nicht nur aus Satzzeichen bestehen.")
+    return name
+
+
+ModelEntityName = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=500),
+    AfterValidator(_strip_trailing_punctuation),
+]
 ExcerptText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
@@ -42,19 +83,19 @@ class StrictModel(BaseModel):
 
 
 class EntityExtraction(StrictModel):
-    canonical_name: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    canonical_name: ModelEntityName
     entity_type: EntityType
     first_mention_ref: ParagraphReference = "p0"
 
 
 class AliasExtraction(StrictModel):
-    entity_name: Annotated[str, StringConstraints(min_length=1, max_length=500)]
-    alias: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    entity_name: ModelEntityName
+    alias: ModelEntityName
     paragraph_ref: ParagraphReference = "p0"
 
 
 class FactExtraction(StrictModel):
-    entity_name: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    entity_name: ModelEntityName
     text: Annotated[str, StringConstraints(min_length=1, max_length=2_000)]
     paragraph_ref: ParagraphReference = "p0"
     source_excerpt: ExcerptText
@@ -62,8 +103,8 @@ class FactExtraction(StrictModel):
 
 
 class RelationshipExtraction(StrictModel):
-    entity_a_name: Annotated[str, StringConstraints(min_length=1, max_length=500)]
-    entity_b_name: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    entity_a_name: ModelEntityName
+    entity_b_name: ModelEntityName
     label: Annotated[str, StringConstraints(min_length=1, max_length=500)]
     paragraph_ref: ParagraphReference = "p0"
 
