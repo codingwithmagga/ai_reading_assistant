@@ -6,7 +6,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.extraction_yield import DropReason, ExtractionYield, ItemKind, evidence_drop_reason
+from app.extraction_yield import DropReason, ExtractionYield, ItemKind, excerpt_parts
 
 ParagraphReference = Annotated[
     str,
@@ -333,7 +333,7 @@ def validate_chapter_references(
     paragraph_texts = [paragraph.text for paragraph in paragraphs]
 
     def drop(kind: ItemKind, evidence: list[str]) -> None:
-        counts.drop(kind, evidence_drop_reason(evidence, paragraph_texts))
+        counts.drop_unlocated(kind, evidence, paragraph_texts)
 
     allowed_refs = {paragraph.reference for paragraph in paragraphs}
     issues: list[str] = []
@@ -385,7 +385,7 @@ def validate_chapter_references(
     for fact in repaired.facts:
         resolved = _resolve_fact_reference(fact, allowed_refs, paragraphs)
         if resolved is None:
-            drop(ItemKind.FACT, [*_excerpt_parts(fact.source_excerpt), fact.text])
+            drop(ItemKind.FACT, [fact.source_excerpt, fact.text])
             continue
         kept_facts.append(resolved)
     repaired.facts = kept_facts
@@ -470,7 +470,7 @@ def _resolve_fact_reference(
         fact.paragraph_ref = source_match.reference
         return fact
     if "..." in fact.source_excerpt:
-        segments = _excerpt_parts(fact.source_excerpt)
+        segments = excerpt_parts(fact.source_excerpt)
         matches: list[ChapterParagraph] = []
         for segment in segments:
             segment_match = _find_unique_evidence(segment, paragraphs)
@@ -484,13 +484,6 @@ def _resolve_fact_reference(
         fact.paragraph_ref = text_match.reference
         return fact
     return None
-
-
-def _excerpt_parts(excerpt: str) -> list[str]:
-    """The whole excerpt, or the parts of one that the model shortened with `...`."""
-    if "..." not in excerpt:
-        return [excerpt]
-    return [segment.strip() for segment in excerpt.split("...") if segment.strip()]
 
 
 def _resolve_relationship_reference(

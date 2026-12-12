@@ -78,8 +78,11 @@ docker compose exec backend python -m app.extraction_yield_report <book-id>
 
 Without Compose, run `uv run python -m app.extraction_yield_report <book-id>`
 from `backend/`. The report lists, per item kind, the received, kept, and
-dropped items and the drop reasons; it contains counts only, no book text.
-Blocks extracted before the counts existed are reported as "without counts".
+dropped items and the drop reasons, with `evidence_missing` broken down by how
+close the evidence came (see the architecture overview); it contains counts
+only, no book text. Blocks extracted before the counts existed are reported as
+"without counts", and missing evidence counted before the breakdown existed as
+"unclassified".
 
 ## Local checks
 

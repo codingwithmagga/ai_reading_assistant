@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.extraction_yield import ExtractionYield
+from app.extraction_yield import DropReason, EvidenceMiss, ExtractionYield
 from app.models import Book, ExtractionCheckpoint, Job
 
 
@@ -58,11 +58,21 @@ def format_book_yield(book_yield: BookYield) -> str:
         )
         for reason, count in sorted(counts.dropped.items(), key=lambda item: -item[1]):
             lines.append(f"  {reason.value}: {count}")
+            if reason is DropReason.EVIDENCE_MISSING:
+                lines.extend(_miss_lines(counts.evidence_missing, count))
     lines.append(
         f"blocks: {book_yield.counted_blocks} counted, "
         f"{book_yield.uncounted_blocks} without counts, {book_yield.skipped_blocks} skipped"
     )
     return "\n".join(lines)
+
+
+def _miss_lines(misses: dict[EvidenceMiss, int], missing: int) -> list[str]:
+    lines = [f"    {miss.value}: {misses[miss]}" for miss in EvidenceMiss if misses.get(miss)]
+    unclassified = missing - sum(misses.values())
+    if unclassified:
+        lines.append(f"    unclassified: {unclassified}")
+    return lines
 
 
 def format_books(session: Session) -> str:

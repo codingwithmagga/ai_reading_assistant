@@ -202,7 +202,10 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    Each checkpoint also records, without book text, how many items of each kind
    the model returned, how many were kept, and how many were dropped for which
    reason (missing or ambiguous evidence, unknown or ambiguous entity, alias
-   conflict, duplicate); a command-line report sums them per book.
+   conflict, duplicate); items whose evidence is in no paragraph are further
+   counted by how close the evidence came (found once typography is unified,
+   shortened with an ellipsis, a near match, or not in the text); a
+   command-line report sums them per book.
    After the last block of each chapter, the job merges each entity's previous
    summary with its new facts into a new summary stored at the chapter's end
    position. Each extraction answer also narrates its block (`block_summary`,

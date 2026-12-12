@@ -248,7 +248,13 @@ longer matches the book).
   whose evidence is in no paragraph of the block (`evidence_missing`) or in
   several (`evidence_ambiguous`); persistence adds unknown or ambiguous
   entities, alias conflicts, missing evidence, and duplicates. Every received
-  item is kept or dropped exactly once. The counts are stored per checkpoint
+  item is kept or dropped exactly once. Each `evidence_missing` drop is also
+  counted by how close its closest evidence came (`EvidenceMiss`): found once
+  quotation marks, apostrophes and dashes are unified (`typography`); shortened
+  with an ellipsis whose parts are all in the block (`abridged`); at least 80 %
+  of its words in one paragraph in runs of two or more (`near_match`); or none
+  of these (`not_in_text`). The breakdown only diagnoses; matching itself is
+  unchanged. The counts are stored per checkpoint
   (`extraction_checkpoints.item_yield_json`, none for skipped blocks and for
   checkpoints from before counting) and kept in backups; they contain no book
   text. `python -m app.extraction_yield_report <book-id>` sums them per book.
