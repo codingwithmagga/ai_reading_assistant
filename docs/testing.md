@@ -59,7 +59,8 @@ Useful integration-test coverage in this project includes:
   `test_workflow_integration.py`). Tolerant extraction (dropped items, skipped
   blocks, retry of skipped blocks, backup of skipped checkpoints) is covered in
   `test_tolerant_extraction.py`; the per-reason item counts of each
-  checkpoint, their report, and their backup in `test_extraction_yield.py`;
+  checkpoint, the breakdown of missing evidence, their report, and their
+  backup in `test_extraction_yield.py`;
   rolling summaries (order, spoiler boundary,
   skipped and retried summaries, rebuilding after re-extraction, backup) in
   `test_rolling_summaries.py`, using the fake summarizer in

@@ -14,7 +14,7 @@ from app.extraction_schemas import (
     KnownEntity,
     normalize_entity_name,
 )
-from app.extraction_yield import DropReason, ExtractionYield, ItemKind, evidence_drop_reason
+from app.extraction_yield import DropReason, ExtractionYield, ItemKind
 from app.models import (
     Book,
     Chapter,
@@ -284,7 +284,7 @@ def persist_block_extraction(
     ):
         entity_position = first_evidence_position(item.canonical_name)
         if entity_position is None:
-            counts.drop(ItemKind.ENTITY, DropReason.EVIDENCE_MISSING)
+            counts.drop_missing_evidence(ItemKind.ENTITY, [item.canonical_name], paragraph_texts)
             continue
         try:
             entity = resolver.find(item.canonical_name, entity_position)
@@ -327,7 +327,9 @@ def persist_block_extraction(
         if alias_position is None:
             alias_position = first_evidence_position(item.entity_name)
         if alias_position is None:
-            counts.drop(ItemKind.ALIAS, DropReason.EVIDENCE_MISSING)
+            counts.drop_missing_evidence(
+                ItemKind.ALIAS, [item.alias, item.entity_name], paragraph_texts
+            )
             continue
         entity, reason = resolve_or_drop(item.entity_name, alias_position)
         if entity is None:
@@ -391,9 +393,8 @@ def persist_block_extraction(
             (item.source_excerpt, item.text, item.entity_name),
         )
         if fact_position is None:
-            counts.drop(
-                ItemKind.FACT,
-                evidence_drop_reason((item.source_excerpt, item.text), paragraph_texts),
+            counts.drop_unlocated(
+                ItemKind.FACT, (item.source_excerpt, item.text), paragraph_texts
             )
             continue
         entity, reason = resolve_or_drop(item.entity_name, fact_position)
@@ -428,7 +429,15 @@ def persist_block_extraction(
     ):
         position = relationship_position(item.entity_a_name, item.entity_b_name)
         if position is None:
-            counts.drop(ItemKind.RELATIONSHIP, DropReason.EVIDENCE_MISSING)
+            counts.drop_missing_evidence(
+                ItemKind.RELATIONSHIP,
+                [
+                    name
+                    for name in (item.entity_a_name, item.entity_b_name)
+                    if first_evidence_position(name) is None
+                ],
+                paragraph_texts,
+            )
             continue
         entity_a, reason_a = resolve_or_drop(item.entity_a_name, position)
         entity_b, reason_b = resolve_or_drop(item.entity_b_name, position)

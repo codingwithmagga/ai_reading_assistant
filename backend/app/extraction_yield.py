@@ -3,11 +3,13 @@
 The counts carry no book text, so they can be stored and reported freely.
 """
 
+import re
 from collections.abc import Iterable, Sequence
+from difflib import SequenceMatcher
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class DropReason(StrEnum):
@@ -21,6 +23,26 @@ class DropReason(StrEnum):
     ALIAS_CONFLICT = "alias_conflict"
     # The item adds nothing: stored before, or repeated within the answer.
     DUPLICATE = "duplicate"
+
+
+class EvidenceMiss(StrEnum):
+    """How close evidence that is in no paragraph comes to the text; closest first."""
+
+    # Found once quotation marks, apostrophes and dashes are unified.
+    TYPOGRAPHY = "typography"
+    # Shortened with an ellipsis (`…` or `...`); every part is in the block, but the parts
+    # cannot locate the item, being shortened with `…` or spread over several paragraphs.
+    ABRIDGED = "abridged"
+    # Most of its words are in one paragraph, in the same order.
+    NEAR_MATCH = "near_match"
+    # Paraphrased or made up.
+    NOT_IN_TEXT = "not_in_text"
+
+
+# The share of an excerpt's words that must follow the text for a near match.
+NEAR_MATCH_SHARE = 0.8
+# Only runs of this many words count, so that scattered common words make no match.
+NEAR_MATCH_MIN_RUN = 2
 
 
 class ItemKind(StrEnum):
@@ -42,20 +64,36 @@ class KindYield(BaseModel):
     # Stored, or matched to an entity or alias that is already known.
     kept: Count = 0
     dropped: dict[DropReason, Count] = Field(default_factory=dict)
+    # The `evidence_missing` drops by how close their evidence came; drops counted before
+    # this breakdown existed are in none of them.
+    evidence_missing: dict[EvidenceMiss, Count] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _misses_are_missing_evidence_drops(self) -> Self:
+        if sum(self.evidence_missing.values()) > self.dropped.get(
+            DropReason.EVIDENCE_MISSING, 0
+        ):
+            raise ValueError("More classified misses than evidence_missing drops.")
+        return self
 
     @property
     def dropped_total(self) -> int:
         return sum(self.dropped.values())
 
     def __add__(self, other: "KindYield") -> "KindYield":
-        dropped = dict(self.dropped)
-        for reason, count in other.dropped.items():
-            dropped[reason] = dropped.get(reason, 0) + count
         return KindYield(
             received=self.received + other.received,
             kept=self.kept + other.kept,
-            dropped=dropped,
+            dropped=_summed(self.dropped, other.dropped),
+            evidence_missing=_summed(self.evidence_missing, other.evidence_missing),
         )
+
+
+def _summed[Key](first: dict[Key, int], second: dict[Key, int]) -> dict[Key, int]:
+    total = dict(first)
+    for key, count in second.items():
+        total[key] = total.get(key, 0) + count
+    return total
 
 
 class ExtractionYield(BaseModel):
@@ -79,6 +117,26 @@ class ExtractionYield(BaseModel):
         dropped = getattr(self, kind.value).dropped
         dropped[reason] = dropped.get(reason, 0) + 1
 
+    def drop_missing_evidence(
+        self, kind: ItemKind, evidence: Iterable[str], paragraph_texts: Sequence[str]
+    ) -> None:
+        """Drop an item whose evidence is in no paragraph, noting how close it came."""
+        self.drop(kind, DropReason.EVIDENCE_MISSING)
+        misses = getattr(self, kind.value).evidence_missing
+        miss = evidence_miss_reason(evidence, paragraph_texts)
+        misses[miss] = misses.get(miss, 0) + 1
+
+    def drop_unlocated(
+        self, kind: ItemKind, evidence: Iterable[str], paragraph_texts: Sequence[str]
+    ) -> None:
+        """Drop an item whose evidence locates no single paragraph."""
+        evidence = list(evidence)
+        reason = evidence_drop_reason(evidence, paragraph_texts)
+        if reason is DropReason.EVIDENCE_MISSING:
+            self.drop_missing_evidence(kind, evidence, paragraph_texts)
+        else:
+            self.drop(kind, reason)
+
     def __add__(self, other: "ExtractionYield") -> "ExtractionYield":
         return ExtractionYield(
             **{
@@ -92,10 +150,72 @@ def evidence_drop_reason(evidence: Iterable[str], paragraph_texts: Sequence[str]
     """Why evidence did not locate an item: it is in several paragraphs, or in none."""
     normalized_texts = [_normalized(text) for text in paragraph_texts]
     for item in evidence:
-        needle = _normalized(item)
-        if needle and sum(needle in text for text in normalized_texts) > 1:
-            return DropReason.EVIDENCE_AMBIGUOUS
+        for part in excerpt_parts(item):
+            needle = _normalized(part)
+            if needle and sum(needle in text for text in normalized_texts) > 1:
+                return DropReason.EVIDENCE_AMBIGUOUS
     return DropReason.EVIDENCE_MISSING
+
+
+def excerpt_parts(excerpt: str) -> list[str]:
+    """The whole excerpt, or the parts of one that the model shortened with `...`."""
+    if "..." not in excerpt:
+        return [excerpt]
+    return [segment.strip() for segment in excerpt.split("...") if segment.strip()]
+
+
+def evidence_miss_reason(evidence: Iterable[str], paragraph_texts: Sequence[str]) -> EvidenceMiss:
+    """How close the closest of several pieces of evidence, none of them in the text, comes."""
+    texts = [_typography_normalized(text) for text in paragraph_texts]
+    ranking = list(EvidenceMiss)
+    return min(
+        (_miss_reason(item, texts) for item in evidence),
+        key=ranking.index,
+        default=EvidenceMiss.NOT_IN_TEXT,
+    )
+
+
+def _miss_reason(evidence: str, texts: Sequence[str]) -> EvidenceMiss:
+    needle = _typography_normalized(evidence)
+    if not needle:
+        return EvidenceMiss.NOT_IN_TEXT
+    if any(needle in text for text in texts):
+        return EvidenceMiss.TYPOGRAPHY
+    parts = [part.strip() for part in needle.split("...")]
+    if len(parts) > 1 and all(
+        any(part in text for text in texts) for part in parts if part
+    ):
+        return EvidenceMiss.ABRIDGED
+    if any(_is_near_match(needle, text) for text in texts):
+        return EvidenceMiss.NEAR_MATCH
+    return EvidenceMiss.NOT_IN_TEXT
+
+
+def _is_near_match(needle: str, text: str) -> bool:
+    needle_words = re.findall(r"\w+", needle)
+    if not needle_words:
+        return False
+    min_run = min(NEAR_MATCH_MIN_RUN, len(needle_words))
+    matcher = SequenceMatcher(None, needle_words, re.findall(r"\w+", text), autojunk=False)
+    matched = sum(
+        block.size for block in matcher.get_matching_blocks() if block.size >= min_run
+    )
+    return matched >= NEAR_MATCH_SHARE * len(needle_words)
+
+
+_TYPOGRAPHY = str.maketrans(
+    {
+        **dict.fromkeys("„“”‟«»‹›", '"'),
+        **dict.fromkeys("‚‘’‛`´", "'"),
+        **dict.fromkeys("‐‑‒–—―", "-"),
+        "\u00ad": None,
+        "…": "...",
+    }
+)
+
+
+def _typography_normalized(value: str) -> str:
+    return _normalized(value.translate(_TYPOGRAPHY))
 
 
 def _normalized(value: str) -> str:
