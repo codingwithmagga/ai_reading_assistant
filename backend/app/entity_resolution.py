@@ -323,13 +323,10 @@ def persist_block_extraction(
         extraction.aliases,
         key=lambda alias: normalize_entity_name(alias.alias),
     ):
+        # Only the alias itself is evidence, never its owner's name (spoiler protection).
         alias_position = first_evidence_position(item.alias)
         if alias_position is None:
-            alias_position = first_evidence_position(item.entity_name)
-        if alias_position is None:
-            counts.drop_missing_evidence(
-                ItemKind.ALIAS, [item.alias, item.entity_name], paragraph_texts
-            )
+            counts.drop_missing_evidence(ItemKind.ALIAS, [item.alias], paragraph_texts)
             continue
         entity, reason = resolve_or_drop(item.entity_name, alias_position)
         if entity is None:

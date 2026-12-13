@@ -84,7 +84,7 @@ def saga(session: Session) -> dict[str, Book]:
     second = _book(
         session,
         "zwei",
-        ["Liora kehrt zurück.", "Mara wartet.", "Ende."],
+        ["Liora kehrt zurück.", "Mara wartet.", "Lia winkt zum Ende."],
         series=series,
         volume=2,
     )

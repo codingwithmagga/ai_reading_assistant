@@ -675,7 +675,7 @@ def test_late_block_items_use_their_own_paragraph_positions(session: Session) ->
     for position in range(25):
         text = "Allgemeiner Absatz."
         if position == 23:
-            text = "Nora wird die spätere Anführerin."
+            text = "Nora wird die Anführerin."
         if position == 24:
             text = "Nora verbindet sich mit dem Hafen."
         book.paragraphs.append(Paragraph(chapter=chapter, position=position, text=text))

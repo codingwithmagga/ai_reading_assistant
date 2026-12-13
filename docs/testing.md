@@ -60,7 +60,11 @@ Useful integration-test coverage in this project includes:
   blocks, retry of skipped blocks, backup of skipped checkpoints) is covered in
   `test_tolerant_extraction.py`; the per-reason item counts of each
   checkpoint, the breakdown of missing evidence, their report, and their
-  backup in `test_extraction_yield.py`;
+  backup in `test_extraction_yield.py`; the evaluation against target notes
+  (reference book and its targets, recorded model answers in
+  `tests/fixtures/reference_answers.json`, spoiler, coverage, and error
+  counts, report and command) in `test_extraction_evaluation.py`, which never
+  calls OpenAI;
   rolling summaries (order, spoiler boundary,
   skipped and retried summaries, rebuilding after re-extraction, backup) in
   `test_rolling_summaries.py`, using the fake summarizer in

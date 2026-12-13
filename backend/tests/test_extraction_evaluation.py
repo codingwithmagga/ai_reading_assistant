@@ -1,0 +1,347 @@
+"""The extraction of the synthetic reference book, measured against its target notes."""
+
+import json
+from pathlib import Path
+from typing import cast
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import Settings
+from app.epub_parser import parse_epub
+from app.evaluation.reference_book import (
+    build_reference_epub,
+    load_reference_book,
+    reference_targets_json,
+)
+from app.extraction_evaluation import (
+    EvaluationReport,
+    ReferenceTargets,
+    SpoilerViolation,
+    TargetsError,
+    evaluate_extraction,
+    format_evaluation,
+    main,
+)
+from app.extraction_jobs import create_extraction_job, process_extraction_job
+from app.models import Entity, EntityAlias, Fact
+from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
+from tests.summary_fakes import RecordingSummarizer
+from tests.test_backup_api import upload
+from tests.test_openai_extractor import FakeResponses
+
+ANSWERS_PATH = Path(__file__).parent / "fixtures" / "reference_answers.json"
+
+
+def _answers() -> list[dict]:
+    return json.loads(ANSWERS_PATH.read_text("utf-8"))
+
+
+def _targets(changes: dict | None = None) -> ReferenceTargets:
+    targets = {**json.loads(reference_targets_json()), **(changes or {})}
+    return ReferenceTargets.model_validate(targets)
+
+
+def _book_texts() -> list[str]:
+    parsed = parse_epub(build_reference_epub())
+    return [text for chapter in parsed.chapters for text in chapter.paragraphs]
+
+
+def _session(client: TestClient) -> Session:
+    return Session(client.app.state.test_engine, expire_on_commit=False)
+
+
+def _extract(client: TestClient, answers: list[dict | str]) -> str:
+    book_id = upload(client, build_reference_epub())
+    settings = Settings(
+        _env_file=None,
+        extraction_max_paragraphs_per_block=20,
+        extraction_max_block_characters=5_000,
+        openai_max_attempts=1,
+    )
+    responses = FakeResponses(
+        [answer if isinstance(answer, str) else json.dumps(answer) for answer in answers]
+    )
+    with _session(client) as session:
+        job = create_extraction_job(session, book_id)
+        process_extraction_job(
+            session,
+            job.id,
+            extractor=OpenAIChapterExtractor(settings, client=cast(ResponsesAPI, responses)),
+            settings=settings,
+            summarizer=RecordingSummarizer(),
+        )
+    return book_id
+
+
+def _with_known_alias(answers: list[dict]) -> list[dict]:
+    """The model names the stranger in chapter one, as if it knew the book."""
+    answers[0]["aliases"].append(
+        {"entity_name": "Der Fremde", "alias": "Bert Hansen", "paragraph_ref": "p4"}
+    )
+    return answers
+
+
+def _store_early_alias(client: TestClient, book_id: str) -> None:
+    """An alias stored before the book gives it, as the pipeline once did."""
+    with _session(client) as session:
+        stranger = session.scalars(
+            select(Entity).where(Entity.book_id == book_id, Entity.canonical_name == "Der Fremde")
+        ).one()
+        alias = session.scalars(
+            select(EntityAlias).where(
+                EntityAlias.entity_id == stranger.id, EntityAlias.alias == "Bert Hansen"
+            )
+        ).one()
+        alias.first_position = 4
+        session.commit()
+
+
+def _evaluate(client: TestClient, book_id: str, targets: ReferenceTargets) -> EvaluationReport:
+    with _session(client) as session:
+        return evaluate_extraction(session, book_id, targets)
+
+
+def test_reference_epub_holds_the_reference_book() -> None:
+    book = load_reference_book()
+    parsed = parse_epub(build_reference_epub())
+
+    assert parsed.title == book.title
+    assert [chapter.title for chapter in parsed.chapters] == [
+        chapter.title for chapter in book.chapters
+    ]
+    assert [list(chapter.paragraphs) for chapter in parsed.chapters] == [
+        [chapter.title, *chapter.paragraphs] for chapter in book.chapters
+    ]
+
+
+def test_every_target_is_where_the_reference_book_says_it_is() -> None:
+    texts = [text.casefold() for text in _book_texts()]
+    targets = _targets()
+
+    for entity in targets.entities:
+        for name in entity.names:
+            position = name.at.position
+            assert position is not None
+            needle = name.name.casefold()
+            assert needle in texts[position], name.name
+            assert not any(needle in text for text in texts[:position]), name.name
+    for fact in targets.facts:
+        assert fact.at.position is not None
+        assert all(keyword.casefold() in texts[fact.at.position] for keyword in fact.keywords)
+
+
+def test_recorded_answers_reach_the_targets_without_spoilers(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert report.spoiler_violations == []
+    assert report.entities_total == 5
+    assert report.missing_entities == []
+    assert report.split_entities == []
+    assert report.conflated_entities == 0
+    assert report.unexpected_entities == 0
+    assert report.facts_total == 8
+    assert report.missing_facts == []
+    assert (report.extraction_jobs, report.failed_jobs) == (1, 0)
+    assert (report.blocks, report.skipped_blocks) == (3, 0)
+    assert report.input_tokens > 0
+    assert report.output_tokens > 0
+
+
+def test_alias_the_model_knows_before_the_book_names_it_is_not_stored(
+    client: TestClient,
+) -> None:
+    book_id = _extract(client, _with_known_alias(_answers()))
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert report.spoiler_violations == []
+
+
+def test_name_stored_before_the_book_gives_it_is_a_spoiler(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+    _store_early_alias(client, book_id)
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert report.spoiler_violations == [
+        SpoilerViolation(kind="name", key="bert", item=3, position=4, allowed_from=16)
+    ]
+
+
+def test_fact_stored_before_its_target_position_is_a_spoiler(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+    with _session(client) as session:
+        stranger = session.scalars(
+            select(Entity).where(Entity.book_id == book_id, Entity.canonical_name == "Der Fremde")
+        ).one()
+        chapter_id = session.scalars(
+            select(Fact.chapter_id).where(Fact.entity_id == stranger.id)
+        ).first()
+        session.add(
+            Fact(
+                book_id=book_id,
+                entity_id=stranger.id,
+                chapter_id=chapter_id,
+                text="Der Fremde war Kapitän der Fähre.",
+                position=4,
+                source_excerpt="Der Fremde fragte Ilse",
+                kind="description",
+            )
+        )
+        session.commit()
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert report.spoiler_violations == [
+        SpoilerViolation(kind="fact", key="bert", item=6, position=4, allowed_from=17)
+    ]
+
+
+def test_chapter_location_allows_a_name_from_the_chapter_start(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+    _store_early_alias(client, book_id)
+    targets = _targets(
+        {
+            "entities": [
+                {"key": "bert", "names": [{"name": "Bert Hansen", "at": {"chapter": 2}}]}
+            ],
+            "facts": [],
+        }
+    )
+
+    report = _evaluate(client, book_id, targets)
+
+    assert report.spoiler_violations == [
+        SpoilerViolation(kind="name", key="bert", item=1, position=4, allowed_from=15)
+    ]
+
+
+def test_up_to_limits_both_stored_notes_and_targets(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+
+    report = _evaluate(client, book_id, _targets({"up_to": {"chapter": 0}}))
+
+    # Bert is only "der Fremde" up to the end of chapter one.
+    assert report.spoiler_violations == []
+    assert report.entities_total == 5
+    assert report.missing_entities == []
+    assert report.facts_total == 3
+    assert report.missing_facts == []
+
+
+def test_missing_split_and_unexpected_entities_are_reported(client: TestClient) -> None:
+    answers = _answers()
+    first = answers[0]
+    first["entities"] = [
+        entity for entity in first["entities"] if entity["canonical_name"] != "Kranichsand"
+    ]
+    first["entities"].append(
+        {"canonical_name": "Fährfrau", "entity_type": "person", "first_mention_ref": "p2"}
+    )
+    first["entities"].append(
+        {"canonical_name": "Steg", "entity_type": "place", "first_mention_ref": "p1"}
+    )
+    book_id = _extract(client, answers)
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert report.missing_entities == ["kranichsand"]
+    assert report.split_entities == ["ilse"]
+    assert report.unexpected_entities == 1
+
+
+def test_skipped_blocks_and_their_facts_are_counted(client: TestClient) -> None:
+    answers: list[dict | str] = [*_answers()]
+    answers[1] = "kein JSON"
+    book_id = _extract(client, answers)
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert (report.blocks, report.skipped_blocks) == (3, 1)
+    assert report.missing_facts == [4, 5]
+
+
+def test_report_lists_counts_and_cost_without_book_text(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+    _store_early_alias(client, book_id)
+    report = _evaluate(client, book_id, _targets())
+
+    text = format_evaluation(report, input_price=1.0, output_price=4.0)
+
+    assert "spoiler violations: 1" in text
+    assert "  name #3 of bert at position 4, allowed from 16" in text
+    assert "entities: 5 of 5 found (100 %), 0 split, 0 conflated, 0 not in targets" in text
+    assert "facts: 8 of 8 found (100 %)" in text
+    assert "blocks: 3, 0 skipped" in text
+    expected_cost = (report.input_tokens * 1.0 + report.output_tokens * 4.0) / 1_000_000
+    assert f"cost: {expected_cost:.4f}" in text
+    assert not any(paragraph in text for paragraph in _book_texts())
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        # A location is a position or a chapter, never both or neither.
+        {"facts": [{"entity": "ilse", "at": {"position": 2, "chapter": 0}, "keywords": ["x"]}]},
+        {"facts": [{"entity": "ilse", "at": {}, "keywords": ["x"]}]},
+        {"facts": [{"entity": "nobody", "at": {"position": 2}, "keywords": ["x"]}]},
+        {"facts": [{"entity": "ilse", "at": {"position": 2}, "keywords": []}]},
+        {
+            "entities": [
+                {"key": "ilse", "names": [{"name": "Ilse", "at": {"position": 2}}]},
+                {"key": "ilse", "names": [{"name": "Brandt", "at": {"position": 2}}]},
+            ],
+            "facts": [],
+        },
+        # A name may belong to one entity only.
+        {
+            "entities": [
+                {"key": "ilse", "names": [{"name": "Ilse", "at": {"position": 2}}]},
+                {"key": "other", "names": [{"name": " ilse ", "at": {"position": 2}}]},
+            ],
+            "facts": [],
+        },
+    ],
+)
+def test_invalid_targets_are_rejected(changes: dict) -> None:
+    with pytest.raises(ValidationError):
+        _targets(changes)
+
+
+@pytest.mark.parametrize("location", [{"chapter": 9}, {"position": 999}])
+def test_location_outside_the_book_is_rejected(client: TestClient, location: dict) -> None:
+    book_id = upload(client, build_reference_epub())
+    targets = _targets({"facts": [{"entity": "ilse", "at": location, "keywords": ["x"]}]})
+
+    with pytest.raises(TargetsError):
+        _evaluate(client, book_id, targets)
+
+
+def test_unknown_book_cannot_be_evaluated(client: TestClient) -> None:
+    with pytest.raises(LookupError):
+        _evaluate(client, "missing", _targets())
+
+
+def test_command_writes_the_reference_epub_and_evaluates_a_book(
+    client: TestClient, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    epub_path = tmp_path / "reference.epub"
+    assert main(["--write-reference-epub", str(epub_path)]) == 0
+    assert parse_epub(epub_path.read_bytes()).title == load_reference_book().title
+
+    book_id = _extract(client, _answers())
+    targets_path = tmp_path / "targets.json"
+    targets_path.write_text(reference_targets_json(), "utf-8")
+    session_factory = sessionmaker(bind=client.app.state.test_engine)
+
+    assert main([book_id, "--targets", str(targets_path)], session_factory=session_factory) == 0
+    assert "spoiler violations: 0" in capsys.readouterr().out
+    assert main([book_id], session_factory=session_factory) == 0
+    assert "facts: 8 of 8 found (100 %)" in capsys.readouterr().out
+    assert main(["missing"], session_factory=session_factory) == 1

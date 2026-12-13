@@ -201,7 +201,9 @@ model is not authoritative for positions. Before persistence, extraction
 validates entity and alias availability against the supplied paragraph order
 and retries invalid responses with reference-specific feedback. An entity starts
 at the first paragraph of the block that names it, whatever paragraph the model
-gave. A fact is located by the one paragraph that holds its excerpt; an excerpt
+gave, and so does an alias: only the alias itself is evidence for it, never its
+owner's name, so a later name the model already knows (for example of a
+well-known book) is not stored where the owner is first named. A fact is located by the one paragraph that holds its excerpt; an excerpt
 the model shortened with an ellipsis (`…` or `...`) is located by its parts,
 which must all point to the same paragraph. Persistence independently enforces
 the position boundary.
@@ -335,6 +337,28 @@ entity.
   already filtered facts it receives (`frontend/src/summaries.ts`).
 - Not yet: length tiers by importance and series context in the summarization
   input are a later step (see `docs/SUMMARY_REWORK_PLAN.md`).
+
+### Extraction evaluation
+
+`app/extraction_evaluation.py` measures a book's stored notes against target
+notes (issue #39). Targets list entities by a key, with every name the book
+gives them and the position from which each name may appear, and facts by
+entity, position and keywords (no quotes). The synthetic reference book
+(`app/evaluation/reference_book.json`) and its targets ship with the app; it
+can be written as an EPUB and uploaded like any book. Target files for books
+that are not synthetic stay outside the repository.
+
+- Spoiler violations: a stored name of an entity (its canonical name from the
+  entity's first position, each alias from its own) that is visible before
+  the target allows it, or a fact matching a target fact stored before the
+  target's position. The required count is zero.
+- Coverage: target entities found among stored entities by any of their names,
+  split over several entries, or conflated with others; stored entities that
+  match no target; target facts with at least one matching stored fact.
+- Errors and cost: failed extraction jobs, skipped blocks, and the jobs' tokens,
+  priced only with prices given on the command line.
+- `up_to` limits both stored notes and targets to a position or chapter end.
+  Only counts, target keys, and indexes are reported, never book text.
 
 ## API changes
 

@@ -226,3 +226,6 @@ __marimo__/
 node_modules/
 frontend/dist/
 *.tsbuildinfo
+
+# Private evaluation targets for personally owned books (issue #39)
+evaluation/private/

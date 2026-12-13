@@ -354,29 +354,14 @@ def validate_chapter_references(
     repaired.entities = kept_entities
     kept_aliases = []
     for alias in repaired.aliases:
-        alias_match = _find_unique_evidence(alias.alias, paragraphs)
-        owner_match = _find_unique_evidence(alias.entity_name, paragraphs)
-        if alias_match is not None:
-            alias.paragraph_ref = alias_match.reference
-            kept_aliases.append(alias)
-        elif owner_match is not None:
-            alias.paragraph_ref = owner_match.reference
-            kept_aliases.append(alias)
-        elif alias.paragraph_ref in allowed_refs:
-            current = next(
-                paragraph
-                for paragraph in paragraphs
-                if paragraph.reference == alias.paragraph_ref
-            )
-            if (
-                _normalized_text(alias.alias) in _normalized_text(current.text)
-                or _normalized_text(alias.entity_name) in _normalized_text(current.text)
-            ):
-                kept_aliases.append(alias)
-            else:
-                drop(ItemKind.ALIAS, [alias.alias, alias.entity_name])
-        else:
-            drop(ItemKind.ALIAS, [alias.alias, alias.entity_name])
+        # Only the alias itself is evidence: a model that knows a later name of the owner
+        # would otherwise reveal it where the owner is named.
+        first_mention = _first_paragraph_naming(alias.alias, paragraphs)
+        if first_mention is None:
+            counts.drop_missing_evidence(ItemKind.ALIAS, [alias.alias], paragraph_texts)
+            continue
+        alias.paragraph_ref = first_mention.reference
+        kept_aliases.append(alias)
     repaired.aliases = kept_aliases
 
     kept_facts = []
