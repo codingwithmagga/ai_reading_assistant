@@ -99,7 +99,9 @@ lint, and build commands.
 - Keep changes on that feature branch; do not merge locally or push directly
   to `main`.
 - CI runs backend, frontend, image-build, and Compose-smoke checks for pull
-  requests and pushes to `main`. The repository owner merges through the GitHub
-  UI after checks pass.
+  requests and pushes to `main`. Pull requests are squash-merged after all
+  checks pass, either by the repository owner through the GitHub UI or by an
+  AI assistant with `gh pr merge --squash` once the owner has approved that
+  specific pull request in chat.
 - Describe the purpose, behavior, and relevant test results in the pull
   request.

@@ -114,6 +114,9 @@ are touched) and mirror the Copilot instructions in `.github/instructions/`:
 - CI runs on pull requests and pushes to `main`, including backend, frontend,
   container-build, and isolated Compose-smoke checks. Push completed work to
   its matching feature branch and prepare a pull request description; do not
-  merge branches locally or push commits directly to `main`. The repository
-  owner merges through the GitHub UI after checks pass.
+  merge branches locally or push commits directly to `main`. Pull requests are
+  squash-merged on GitHub only after all checks pass: by the repository owner
+  through the GitHub UI, or by the AI assistant with `gh pr merge --squash`,
+  but only after the owner explicitly approves that specific pull request in
+  chat. Never enable auto-merge.
 - Verify phase acceptance criteria with tests before starting later phase work.
