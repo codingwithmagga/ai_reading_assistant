@@ -27,7 +27,7 @@ from app.extraction_evaluation import (
     main,
 )
 from app.extraction_jobs import create_extraction_job, process_extraction_job
-from app.models import Entity, Fact
+from app.models import Entity, EntityAlias, Fact
 from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
 from tests.summary_fakes import RecordingSummarizer
 from tests.test_backup_api import upload
@@ -75,6 +75,29 @@ def _extract(client: TestClient, answers: list[dict | str]) -> str:
             summarizer=RecordingSummarizer(),
         )
     return book_id
+
+
+def _with_known_alias(answers: list[dict]) -> list[dict]:
+    """The model names the stranger in chapter one, as if it knew the book."""
+    answers[0]["aliases"].append(
+        {"entity_name": "Der Fremde", "alias": "Bert Hansen", "paragraph_ref": "p4"}
+    )
+    return answers
+
+
+def _store_early_alias(client: TestClient, book_id: str) -> None:
+    """An alias stored before the book gives it, as the pipeline once did."""
+    with _session(client) as session:
+        stranger = session.scalars(
+            select(Entity).where(Entity.book_id == book_id, Entity.canonical_name == "Der Fremde")
+        ).one()
+        alias = session.scalars(
+            select(EntityAlias).where(
+                EntityAlias.entity_id == stranger.id, EntityAlias.alias == "Bert Hansen"
+            )
+        ).one()
+        alias.first_position = 4
+        session.commit()
 
 
 def _evaluate(client: TestClient, book_id: str, targets: ReferenceTargets) -> EvaluationReport:
@@ -130,14 +153,19 @@ def test_recorded_answers_reach_the_targets_without_spoilers(client: TestClient)
     assert report.output_tokens > 0
 
 
-def test_alias_the_model_knows_before_the_book_names_it_is_a_spoiler(
+def test_alias_the_model_knows_before_the_book_names_it_is_not_stored(
     client: TestClient,
 ) -> None:
-    answers = _answers()
-    answers[0]["aliases"].append(
-        {"entity_name": "Der Fremde", "alias": "Bert Hansen", "paragraph_ref": "p4"}
-    )
-    book_id = _extract(client, answers)
+    book_id = _extract(client, _with_known_alias(_answers()))
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert report.spoiler_violations == []
+
+
+def test_name_stored_before_the_book_gives_it_is_a_spoiler(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+    _store_early_alias(client, book_id)
 
     report = _evaluate(client, book_id, _targets())
 
@@ -176,11 +204,8 @@ def test_fact_stored_before_its_target_position_is_a_spoiler(client: TestClient)
 
 
 def test_chapter_location_allows_a_name_from_the_chapter_start(client: TestClient) -> None:
-    answers = _answers()
-    answers[0]["aliases"].append(
-        {"entity_name": "Der Fremde", "alias": "Bert Hansen", "paragraph_ref": "p4"}
-    )
-    book_id = _extract(client, answers)
+    book_id = _extract(client, _answers())
+    _store_early_alias(client, book_id)
     targets = _targets(
         {
             "entities": [
@@ -243,11 +268,8 @@ def test_skipped_blocks_and_their_facts_are_counted(client: TestClient) -> None:
 
 
 def test_report_lists_counts_and_cost_without_book_text(client: TestClient) -> None:
-    answers = _answers()
-    answers[0]["aliases"].append(
-        {"entity_name": "Der Fremde", "alias": "Bert Hansen", "paragraph_ref": "p4"}
-    )
-    book_id = _extract(client, answers)
+    book_id = _extract(client, _answers())
+    _store_early_alias(client, book_id)
     report = _evaluate(client, book_id, _targets())
 
     text = format_evaluation(report, input_price=1.0, output_price=4.0)

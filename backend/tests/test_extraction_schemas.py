@@ -13,6 +13,7 @@ from app.extraction_schemas import (
     validate_chapter_references,
     validate_entity_references,
 )
+from app.extraction_yield import DropReason, ExtractionYield
 
 
 def test_chapter_extraction_accepts_supported_data() -> None:
@@ -44,7 +45,9 @@ def test_chapter_extraction_accepts_supported_data() -> None:
             "relationships": [],
         }
     )
-    paragraphs = [ChapterParagraph(reference="p0", text="Marta ist Wirtin.")]
+    paragraphs = [
+        ChapterParagraph(reference="p0", text="Marta ist Wirtin. Alle nennen sie die Wirtin.")
+    ]
 
     assert validate_chapter_references(result, paragraphs) == result
 
@@ -292,6 +295,53 @@ def test_excerpt_shortened_with_an_ellipsis_locates_its_paragraph(ellipsis: str)
     repaired = validate_chapter_references(result, paragraphs)
 
     assert [fact.paragraph_ref for fact in repaired.facts] == ["p1"]
+
+
+def test_alias_the_block_does_not_name_is_dropped_even_if_its_owner_is_named() -> None:
+    # The model may know a later name of the owner, from the book itself or elsewhere.
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "aliases": [
+                {"entity_name": "der Fremde", "alias": "Bert Hansen", "paragraph_ref": "p1"}
+            ],
+            "facts": [],
+            "relationships": [],
+        }
+    )
+    item_yield = ExtractionYield()
+
+    repaired = validate_chapter_references(
+        result,
+        [
+            ChapterParagraph(reference="p0", text="Ein Schiff legt an."),
+            ChapterParagraph(reference="p1", text="Der Fremde fragt nach dem Weg."),
+        ],
+        item_yield,
+    )
+
+    assert repaired.aliases == []
+    assert item_yield.aliases.dropped == {DropReason.EVIDENCE_MISSING: 1}
+
+
+def test_alias_named_in_several_paragraphs_starts_at_the_first_of_them() -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "aliases": [{"entity_name": "Marta", "alias": "die Wirtin", "paragraph_ref": "p2"}],
+            "facts": [],
+            "relationships": [],
+        }
+    )
+    paragraphs = [
+        ChapterParagraph(reference="p0", text="Marta kommt herein."),
+        ChapterParagraph(reference="p1", text="Die Wirtin lacht."),
+        ChapterParagraph(reference="p2", text="Die Wirtin schenkt ein."),
+    ]
+
+    repaired = validate_chapter_references(result, paragraphs)
+
+    assert [alias.paragraph_ref for alias in repaired.aliases] == ["p1"]
 
 
 def test_reference_validation_accepts_non_verbatim_excerpt() -> None:

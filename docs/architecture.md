@@ -201,7 +201,9 @@ model is not authoritative for positions. Before persistence, extraction
 validates entity and alias availability against the supplied paragraph order
 and retries invalid responses with reference-specific feedback. An entity starts
 at the first paragraph of the block that names it, whatever paragraph the model
-gave. A fact is located by the one paragraph that holds its excerpt; an excerpt
+gave, and so does an alias: only the alias itself is evidence for it, never its
+owner's name, so a later name the model already knows (for example of a
+well-known book) is not stored where the owner is first named. A fact is located by the one paragraph that holds its excerpt; an excerpt
 the model shortened with an ellipsis (`…` or `...`) is located by its parts,
 which must all point to the same paragraph. Persistence independently enforces
 the position boundary.

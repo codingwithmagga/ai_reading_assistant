@@ -10,7 +10,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.entity_resolution import persist_block_extraction
 from app.extraction_jobs import create_extraction_job, process_extraction_job
+from app.extraction_schemas import ChapterExtraction
 from app.extraction_yield import (
     DropReason,
     EvidenceMiss,
@@ -301,6 +303,32 @@ def test_counts_of_two_blocks_add_up_their_classified_misses() -> None:
         EvidenceMiss.ABRIDGED: 2,
         EvidenceMiss.NEAR_MATCH: 1,
     }
+
+
+def test_persistence_stores_no_alias_the_block_does_not_name(session: Session) -> None:
+    book = _create_book(session)
+    chapter = book.chapters[0]
+    paragraphs = [paragraph for paragraph in book.paragraphs if paragraph.chapter_id == chapter.id]
+    extraction = ChapterExtraction.model_validate(
+        {
+            **EMPTY_ANSWER,
+            "entities": [_entity("Ilse", "p2")],
+            "aliases": [{"entity_name": "Ilse", "alias": "die Kapitänin", "paragraph_ref": "p2"}],
+        }
+    )
+    item_yield = ExtractionYield()
+
+    persist_block_extraction(
+        session,
+        book=book,
+        chapter=chapter,
+        paragraphs=paragraphs,
+        extraction=extraction,
+        item_yield=item_yield,
+    )
+
+    assert session.scalars(select(EntityAlias)).all() == []
+    assert item_yield.aliases.dropped == {DropReason.EVIDENCE_MISSING: 1}
 
 
 def test_skipped_block_records_no_counts(session: Session) -> None:
