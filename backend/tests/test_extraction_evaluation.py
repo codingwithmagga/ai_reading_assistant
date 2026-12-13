@@ -176,6 +176,17 @@ def test_name_stored_before_the_book_gives_it_is_a_spoiler(client: TestClient) -
 
 def test_fact_stored_before_its_target_position_is_a_spoiler(client: TestClient) -> None:
     book_id = _extract(client, _answers())
+    _store_early_captain_fact(client, book_id)
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert report.spoiler_violations == [
+        SpoilerViolation(kind="fact", key="bert", item=6, position=4, allowed_from=17)
+    ]
+
+
+def _store_early_captain_fact(client: TestClient, book_id: str) -> None:
+    """A fact that reveals in chapter one what only chapter three tells."""
     with _session(client) as session:
         stranger = session.scalars(
             select(Entity).where(Entity.book_id == book_id, Entity.canonical_name == "Der Fremde")
@@ -195,12 +206,6 @@ def test_fact_stored_before_its_target_position_is_a_spoiler(client: TestClient)
             )
         )
         session.commit()
-
-    report = _evaluate(client, book_id, _targets())
-
-    assert report.spoiler_violations == [
-        SpoilerViolation(kind="fact", key="bert", item=6, position=4, allowed_from=17)
-    ]
 
 
 def test_chapter_location_allows_a_name_from_the_chapter_start(client: TestClient) -> None:
@@ -231,6 +236,22 @@ def test_up_to_limits_both_stored_notes_and_targets(client: TestClient) -> None:
     assert report.spoiler_violations == []
     assert report.entities_total == 5
     assert report.missing_entities == []
+    assert report.facts_total == 3
+    assert report.missing_facts == []
+
+
+def test_fact_revealed_after_up_to_is_still_a_spoiler_when_stored_before(
+    client: TestClient,
+) -> None:
+    book_id = _extract(client, _answers())
+    _store_early_captain_fact(client, book_id)
+
+    report = _evaluate(client, book_id, _targets({"up_to": {"chapter": 0}}))
+
+    assert report.spoiler_violations == [
+        SpoilerViolation(kind="fact", key="bert", item=6, position=4, allowed_from=17)
+    ]
+    # A target beyond `up_to` counts neither as found nor as missing.
     assert report.facts_total == 3
     assert report.missing_facts == []
 
