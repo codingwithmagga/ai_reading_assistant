@@ -20,6 +20,7 @@ from app.models import (
     Chapter,
     Entity,
     EntityAlias,
+    EntityLink,
     Fact,
     Paragraph,
     Relationship,
@@ -161,6 +162,44 @@ def _context_entry(
             first.entity.id,
         ),
     )
+
+
+def _merge_from(
+    session: Session, entity: Entity, other: Entity, position: int
+) -> DropReason | None:
+    """Merge two stored entries of one book from `position` on, unless they must stay apart.
+
+    Before `position` both stay separate entries, so the merge reveals nothing early.
+    Entries of different types, or that the reader kept apart, are not merged.
+    """
+    if entity.type != other.type:
+        return DropReason.ALIAS_CONFLICT
+    candidate = EntityLink.between(
+        kind="merge",
+        entity_type=entity.type,
+        first=(entity.book_id, entity.canonical_name),
+        second=(other.book_id, other.canonical_name),
+        position=position,
+    )
+    existing = session.scalar(
+        select(EntityLink).where(
+            EntityLink.entity_type == candidate.entity_type,
+            EntityLink.book_a_id == candidate.book_a_id,
+            EntityLink.name_a == candidate.name_a,
+            EntityLink.book_b_id == candidate.book_b_id,
+            EntityLink.name_b == candidate.name_b,
+        )
+    )
+    if existing is None:
+        session.add(candidate)
+        session.flush()
+        return None
+    if existing.kind == "split":
+        return DropReason.ALIAS_CONFLICT
+    if existing.position is not None and position < existing.position:
+        existing.position = position
+        session.flush()
+    return DropReason.DUPLICATE
 
 
 def _mentions(block_text: str, name: str) -> bool:
@@ -339,16 +378,21 @@ def persist_block_extraction(
             dropped_items += 1
             counts.drop(ItemKind.ALIAS, DropReason.AMBIGUOUS_ENTITY)
             continue
-        if alias_owner is not None and alias_owner.id != entity.id:
-            dropped_items += 1
-            counts.drop(ItemKind.ALIAS, DropReason.ALIAS_CONFLICT)
+        other = alias_owner
+        if other is None and existing_alias is not None:
+            other = session.get(Entity, existing_alias.entity_id)
+        if other is not None and other.id != entity.id:
+            # The block names a stored entry as another one: the model links the two.
+            reason = _merge_from(session, entity, other, alias_position)
+            if reason is None:
+                counts.keep(ItemKind.ALIAS)
+                continue
+            if reason is DropReason.ALIAS_CONFLICT:
+                dropped_items += 1
+            counts.drop(ItemKind.ALIAS, reason)
             continue
         if normalize_entity_name(item.alias) == normalize_entity_name(entity.canonical_name):
             counts.drop(ItemKind.ALIAS, DropReason.DUPLICATE)
-            continue
-        if existing_alias is not None and existing_alias.entity_id != entity.id:
-            dropped_items += 1
-            counts.drop(ItemKind.ALIAS, DropReason.ALIAS_CONFLICT)
             continue
 
         stored_alias = next(

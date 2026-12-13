@@ -50,6 +50,12 @@ supported variant name in alias. Use an alias when the text clearly identifies
 one known person or entity with another name, such as family titles or role
 names. Do not duplicate a known canonical name as a new entity.
 
+When the supplied paragraphs show that two known entities are the same one,
+for example because one person is called by both names, return an alias with
+one of them in entity_name and the other one's name in alias. Do so only when
+the paragraphs themselves show it, never from knowledge of the book or of
+later events; the two entries are merged from this point of the book on.
+
 A relationship is a lasting bond between two persons or groups, such as kinship
 (uncle of, mother of, cousin of), marriage or romance, friendship, enmity or
 rivalry, teacher of or student of, employer of, or member of. Its label names

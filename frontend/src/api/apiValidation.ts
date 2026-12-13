@@ -266,5 +266,6 @@ export function isSkippedBackupBooks(value: unknown): value is SkippedBackupBook
 export function isEntityLink(value: unknown): value is EntityLink {
   return isRecord(value) && isString(value.id) &&
     (value.kind === "merge" || value.kind === "split") &&
-    isLookupEntitySummary(value.entity_a) && isLookupEntitySummary(value.entity_b);
+    isLookupEntitySummary(value.entity_a) && isLookupEntitySummary(value.entity_b) &&
+    isNullableNonNegativeInteger(value.position);
 }

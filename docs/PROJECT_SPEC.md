@@ -136,8 +136,9 @@ Monorepo structure:
   separate table, because SQLite cannot add this to `books` without rebuilding
   it, which would cascade deletes into the notes.
 - `entity_links`: id, kind (`merge` or `split`), entity_type, book_a_id,
-  name_a, book_b_id, name_b, created_at. Manual corrections of linked entries
-  across volumes; entities are referenced by book, type, and canonical name so
+  name_a, book_b_id, name_b, position, created_at. Manual corrections of linked
+  entries across volumes, and merges the extraction found within one book,
+  which alone carry the position they apply from; entities are referenced by book, type, and canonical name so
   corrections survive re-extraction and restore. A pair is stored in a fixed
   order and carries one correction; deleting a book deletes its corrections
   (see `ISSUE_107_PLAN.md`).
@@ -251,7 +252,8 @@ block-setting compatibility checks.
   carries it; links combine transitively). Manual corrections (`entity_links`)
   apply first when both entities are visible: a merge joins two entities, a
   split keeps two entities out of one entry, also against chains of other
-  links; corrections naming an invisible entity are ignored. Entity list items
+  links; corrections naming an invisible entity are ignored. A merge the
+  extraction found within the current book applies only from its position on. Entity list items
   and lookup matches list every linked entity in `members`, with its volume
   label. The entry belongs to its earliest
   volume; its aliases, facts, and relationships are listed volume by volume.

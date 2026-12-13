@@ -251,4 +251,6 @@ export interface EntityLink {
   kind: EntityLinkKind;
   entity_a: LookupEntitySummary;
   entity_b: LookupEntitySummary;
+  /** Set for a merge the extraction found within one book; it applies from here on. */
+  position: number | null;
 }

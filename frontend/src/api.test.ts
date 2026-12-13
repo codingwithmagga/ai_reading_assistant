@@ -40,18 +40,19 @@ describe("entity links API client", () => {
     book_id: "b1", book_title: "Band 1", series_volume: 1 };
   const fremde = { id: "f2", type: "person", canonical_name: "Die Fremde", first_position: 1,
     book_id: null, book_title: null, series_volume: null };
-  const link = { id: "l/1", kind: "merge", entity_a: mara, entity_b: fremde };
+  const link = { id: "l/1", kind: "merge", entity_a: mara, entity_b: fremde, position: null };
+  const foundInBook = { ...link, id: "l/2", entity_a: { ...mara, book_id: null }, position: 4 };
 
   it("lists, merges, detaches, and undoes corrections at a position", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify([link])))
+      .mockResolvedValueOnce(new Response(JSON.stringify([link, foundInBook])))
       .mockResolvedValueOnce(new Response(JSON.stringify([link]), { status: 201 }))
       .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 201 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(getEntityLinks("b/2", 3)).resolves.toEqual([link]);
+    await expect(getEntityLinks("b/2", 3)).resolves.toEqual([link, foundInBook]);
     await expect(mergeEntries("b/2", "f2", "m1", 3)).resolves.toEqual([link]);
     await expect(detachEntry("b/2", "f2", 3)).resolves.toEqual([]);
     await expect(deleteEntityLink("b/2", "l/1", 3)).resolves.toBeUndefined();
@@ -74,6 +75,7 @@ describe("entity links API client", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify([{ ...link, kind: "join" }])))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ ...link, position: "4" }])))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify([{ ...mara, aliases: [], summaries: [], members: [{ id: 1 }] }]),
@@ -87,6 +89,7 @@ describe("entity links API client", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
+    await expect(getEntityLinks("b2", 0)).rejects.toThrow("invalid response");
     await expect(getEntityLinks("b2", 0)).rejects.toThrow("invalid response");
     await expect(getBookEntities("b2", 0)).rejects.toThrow("invalid response");
     await expect(deleteEntityLink("b2", "l1", 0)).rejects.toMatchObject({

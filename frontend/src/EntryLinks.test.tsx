@@ -161,8 +161,8 @@ describe("Entries across volumes", () => {
       entry([mara, fremde]),
     ]);
     vi.mocked(api.getEntityLinks).mockResolvedValue([
-      { id: "split-1", kind: "split", entity_a: lioraOne, entity_b: lioraTwo },
-      { id: "merge-1", kind: "merge", entity_a: mara, entity_b: fremde },
+      { id: "split-1", kind: "split", entity_a: lioraOne, entity_b: lioraTwo, position: null },
+      { id: "merge-1", kind: "merge", entity_a: mara, entity_b: fremde, position: null },
     ]);
     const undo = vi.spyOn(api, "deleteEntityLink").mockResolvedValue();
     const person = within(await openPerson(/^Mara/));

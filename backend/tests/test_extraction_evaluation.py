@@ -27,7 +27,7 @@ from app.extraction_evaluation import (
     main,
 )
 from app.extraction_jobs import create_extraction_job, process_extraction_job
-from app.models import Entity, EntityAlias, Fact
+from app.models import Entity, EntityAlias, EntityLink, Fact
 from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
 from tests.summary_fakes import RecordingSummarizer
 from tests.test_backup_api import upload
@@ -275,6 +275,32 @@ def test_missing_split_and_unexpected_entities_are_reported(client: TestClient) 
     assert report.missing_entities == ["kranichsand"]
     assert report.split_entities == ["ilse"]
     assert report.unexpected_entities == 1
+
+
+@pytest.mark.parametrize(("up_to", "split"), [(6, ["ilse"]), (7, [])])
+def test_entries_merged_within_the_book_count_once_from_the_merge(
+    client: TestClient, up_to: int, split: list[str]
+) -> None:
+    answers = _answers()
+    answers[0]["entities"].append(
+        {"canonical_name": "Fährfrau", "entity_type": "person", "first_mention_ref": "p2"}
+    )
+    book_id = _extract(client, answers)
+    with _session(client) as session:
+        session.add(
+            EntityLink.between(
+                kind="merge",
+                entity_type="person",
+                first=(book_id, "Ilse Brandt"),
+                second=(book_id, "Fährfrau"),
+                position=7,
+            )
+        )
+        session.commit()
+
+    report = _evaluate(client, book_id, _targets({"up_to": {"position": up_to}}))
+
+    assert report.split_entities == split
 
 
 def test_skipped_blocks_and_their_facts_are_counted(client: TestClient) -> None:

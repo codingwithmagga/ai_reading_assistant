@@ -329,3 +329,5 @@ class EntityLinkResponse(BaseModel):
     kind: Literal["merge", "split"]
     entity_a: LookupEntitySummaryResponse
     entity_b: LookupEntitySummaryResponse
+    # Set for a merge the extraction found within one book: it applies from here on.
+    position: int | None = None

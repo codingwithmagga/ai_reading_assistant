@@ -334,6 +334,7 @@ def _export_entity_links(session: Session, books: list[BackupBook]) -> list[Back
             name_a=link.name_a,
             book_b=hash_by_id[link.book_b_id],
             name_b=link.name_b,
+            position=link.position,
         )
         for link in links
     ]
@@ -717,6 +718,7 @@ def _restore_entity_links(
             entity_type=item.entity_type.value,
             first=(targets[item.book_a].id, item.name_a),
             second=(targets[item.book_b].id, item.name_b),
+            position=item.position,
         )
         for item in backup.entity_links
     )

@@ -10,6 +10,7 @@ from app.models import (
     Chapter,
     Entity,
     EntityAlias,
+    EntityLink,
     Event,
     ExtractionCheckpoint,
     Fact,
@@ -114,6 +115,14 @@ def discard_extraction_range(
             EntityAlias.first_position >= start_position,
             EntityAlias.first_position <= end_position,
             EntityAlias.entity_id.in_(select(Entity.id).where(Entity.book_id == book_id)),
+        )
+    )
+    session.execute(
+        delete(EntityLink).where(
+            EntityLink.book_a_id == book_id,
+            EntityLink.book_b_id == book_id,
+            EntityLink.position >= start_position,
+            EntityLink.position <= end_position,
         )
     )
     # An entity first seen in the range stays while notes outside the range still refer to it.
