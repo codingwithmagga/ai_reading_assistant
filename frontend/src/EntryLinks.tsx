@@ -6,20 +6,33 @@ import { LinkedEntry } from "./mergeCandidates";
 import { EntityLinksState } from "./useEntityLinks";
 import { volumeText } from "./volumeLabels";
 
-function entryName(copy: Copy, entity: LookupEntitySummary): string {
+/** Names carry their volume only in a series, where entries can span volumes. */
+function entryName(copy: Copy, entity: LookupEntitySummary, inSeries: boolean): string {
+  if (!inSeries) {
+    return entity.canonical_name;
+  }
   return `${entity.canonical_name} (${volumeText(copy, entity) ?? copy.currentVolume})`;
 }
 
-function linkText(copy: Copy, link: EntityLink): string {
-  const template = link.kind === "merge" ? copy.entityLinkMerged : copy.entityLinkSplit;
+function linkText(copy: Copy, link: EntityLink, inSeries: boolean): string {
+  const template =
+    link.kind === "split"
+      ? copy.entityLinkSplit
+      : link.position === null
+        ? copy.entityLinkMerged
+        : copy.entityLinkMergedFrom.replace(
+            "{position}",
+            `${copy.positionLabel} ${link.position + 1}`,
+          );
   return template
-    .replace("{a}", entryName(copy, link.entity_a))
-    .replace("{b}", entryName(copy, link.entity_b));
+    .replace("{a}", entryName(copy, link.entity_a, inSeries))
+    .replace("{b}", entryName(copy, link.entity_b, inSeries));
 }
 
 /**
- * Shows which entities of the series form an entry and lets the user merge it with
- * another entry, detach a member, or undo a manual correction.
+ * Shows which entities form an entry and lets the user detach a member or undo a
+ * correction. The extraction merges entities of one book from the passage that shows
+ * them to be the same; in a series the user can also merge entries across volumes.
  */
 export function EntryLinks({
   copy,
@@ -44,21 +57,29 @@ export function EntryLinks({
     (link) => memberIds.has(link.entity_a.id) || memberIds.has(link.entity_b.id),
   );
   const selected = candidates.some((candidate) => candidate.id === choice) ? choice : "";
+  const { inSeries } = state;
+  const name = (entity: LookupEntitySummary) => entryName(copy, entity, inSeries);
+  const describe = (link: EntityLink) => linkText(copy, link, inSeries);
+
+  // Outside a series an entry without links offers nothing to correct.
+  if (!inSeries && members.length <= 1 && corrections.length === 0) {
+    return null;
+  }
 
   return (
     <div className="entry-links">
       <Typography component={headingLevel === 3 ? "h3" : "h4"} variant="subtitle1">
-        {copy.linkedEntries}
+        {inSeries ? copy.linkedEntries : copy.mergedEntries}
       </Typography>
       {members.length > 1 ? (
         <ul>
           {members.map((member) => (
             <li key={member.id}>
-              {entryName(copy, member)}{" "}
+              {name(member)}{" "}
               <Button
                 size="small"
                 disabled={state.saving}
-                aria-label={copy.detachEntryLabel.replace("{name}", entryName(copy, member))}
+                aria-label={copy.detachEntryLabel.replace("{name}", name(member))}
                 onClick={() => void state.detach(member.id)}
               >
                 {copy.detachEntry}
@@ -67,7 +88,7 @@ export function EntryLinks({
           ))}
         </ul>
       ) : (
-        <Typography color="text.secondary">{copy.noLinkedEntries}</Typography>
+        inSeries && <Typography color="text.secondary">{copy.noLinkedEntries}</Typography>
       )}
       {corrections.length > 0 && (
         <>
@@ -77,11 +98,11 @@ export function EntryLinks({
           <ul>
             {corrections.map((link) => (
               <li key={link.id}>
-                {linkText(copy, link)}{" "}
+                {describe(link)}{" "}
                 <Button
                   size="small"
                   disabled={state.saving}
-                  aria-label={copy.undoEntityLinkLabel.replace("{link}", linkText(copy, link))}
+                  aria-label={copy.undoEntityLinkLabel.replace("{link}", describe(link))}
                   onClick={() => void state.undo(link.id)}
                 >
                   {copy.undoEntityLink}
@@ -91,7 +112,7 @@ export function EntryLinks({
           </ul>
         </>
       )}
-      {candidates.length > 0 && (
+      {inSeries && candidates.length > 0 && (
         <div className="entry-merge">
           <label htmlFor={selectId}>{copy.mergeWith}</label>
           <select
@@ -103,7 +124,7 @@ export function EntryLinks({
             <option value="">{copy.chooseEntry}</option>
             {candidates.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
-                {entryName(copy, candidate)}
+                {name(candidate)}
               </option>
             ))}
           </select>

@@ -191,11 +191,78 @@ describe("Entries across volumes", () => {
     ).toBeVisible();
   });
 
-  it("offers no corrections for a book without series", async () => {
-    await openPerson(/^Liora/, { ...seriesBook, series_id: null, series_name: null, series_volume: null });
+});
 
-    expect(screen.queryByText("Einträge aus der Reihe")).not.toBeInTheDocument();
-    expect(api.getEntityLinks).not.toHaveBeenCalled();
+describe("Entries the extraction merged within a book", () => {
+  const book: api.Book = {
+    ...seriesBook,
+    series_id: null,
+    series_name: null,
+    series_volume: null,
+  };
+  const dursley: api.LookupEntitySummary = {
+    id: "dursley",
+    type: "person",
+    canonical_name: "Mr Dursley",
+    first_position: 0,
+  };
+  const vernon: api.LookupEntitySummary = {
+    id: "vernon",
+    type: "person",
+    canonical_name: "Onkel Vernon",
+    first_position: 1,
+  };
+  const merged = {
+    id: "merge-1",
+    kind: "merge" as const,
+    entity_a: dursley,
+    entity_b: vernon,
+    position: 1,
+  };
+
+  it("shows the merge with its position and detaches a member", async () => {
+    vi.mocked(api.getBookEntities).mockResolvedValue([entry([dursley, vernon]), entry([mara])]);
+    vi.mocked(api.getEntityLinks).mockResolvedValue([merged]);
+    const detach = vi.spyOn(api, "detachEntry").mockResolvedValue([]);
+    const person = within(await openPerson(/^Mr Dursley/, book));
+
+    expect(person.getByText("Zusammengeführte Einträge")).toBeVisible();
+    expect(
+      await person.findByText("Ab Position 2 zusammengeführt: Mr Dursley und Onkel Vernon", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    expect(person.queryByText(/dieser Band/)).not.toBeInTheDocument();
+    // Entries of one book cannot be merged by hand.
+    expect(person.queryByLabelText("Zusammenführen mit")).not.toBeInTheDocument();
+
+    fireEvent.click(person.getByRole("button", { name: "Onkel Vernon abtrennen" }));
+
+    await waitFor(() => expect(detach).toHaveBeenCalledWith("book-2", "vernon", 2));
+  });
+
+  it("keeps a split entry undoable and shows nothing for entries without links", async () => {
+    vi.mocked(api.getBookEntities).mockResolvedValue([
+      entry([dursley]),
+      entry([vernon]),
+      entry([mara]),
+    ]);
+    vi.mocked(api.getEntityLinks).mockResolvedValue([
+      { ...merged, kind: "split", position: null },
+    ]);
+    const undo = vi.spyOn(api, "deleteEntityLink").mockResolvedValue();
+    const person = within(await openPerson(/^Onkel Vernon/, book));
+
+    const text = "Getrennt: Mr Dursley und Onkel Vernon";
+    fireEvent.click(
+      await person.findByRole("button", { name: `Rückgängig machen – ${text}` }),
+    );
+
+    await waitFor(() => expect(undo).toHaveBeenCalledWith("book-2", "merge-1", 2));
+    cleanup();
+    const other = within(await openPerson(/^Mara/, book));
+    expect(other.queryByText("Zusammengeführte Einträge")).not.toBeInTheDocument();
+    expect(other.queryByText("Einträge aus der Reihe")).not.toBeInTheDocument();
   });
 });
 

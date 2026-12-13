@@ -11,8 +11,8 @@ import { Copy, getErrorMessage } from "./i18n";
 interface UseEntityLinksOptions {
   bookId: string;
   position: number | null;
-  /** Corrections only exist for books of a series. */
-  enabled: boolean;
+  /** Books of a series can also merge entries across volumes. */
+  inSeries: boolean;
   copy: Copy;
   /** Called after a correction changed, so the notes are loaded again. */
   onChanged: () => void;
@@ -22,7 +22,7 @@ interface UseEntityLinksOptions {
 export function useEntityLinks({
   bookId,
   position,
-  enabled,
+  inSeries,
   copy,
   onChanged,
 }: UseEntityLinksOptions) {
@@ -32,7 +32,7 @@ export function useEntityLinks({
   const [reload, setReload] = useState(0);
   const savingRef = useRef(false);
   const copyRef = useRef(copy);
-  const key = enabled && position !== null ? `${bookId}:${position}` : null;
+  const key = position !== null ? `${bookId}:${position}` : null;
 
   useEffect(() => {
     copyRef.current = copy;
@@ -82,6 +82,7 @@ export function useEntityLinks({
   return {
     // Corrections of another position or book are never shown.
     links: loaded !== null && loaded.key === key ? loaded.links : [],
+    inSeries,
     error,
     saving,
     dismissError: () => setError(null),

@@ -259,6 +259,13 @@ are stored, are part of the backup, and apply to all notes views, the export,
 and the extraction context of later volumes (issue #107; API under
 `/api/books/BOOK_ID/entity-links`).
 
+Within one book, the extraction merges two entries when a passage shows them to
+be the same, for example when a person is called by a second name; the merge
+applies only from that passage on. Every book, in a series or not, lists such
+an entry's members ("Zusammengeführte Einträge" / "Merged entries"), with the
+position the merge applies from; a member can be detached, and a detached pair
+stays apart in later extractions until the split is undone.
+
 ### Backup and migration
 
 The library can download a versioned JSON backup of notes, short source
