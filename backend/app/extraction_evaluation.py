@@ -223,17 +223,17 @@ def _match_facts(
 ) -> None:
     for index, target in enumerate(target_facts, start=1):
         allowed_from = resolve(target.at)
-        if not within(allowed_from):
-            continue
-        report.facts_total += 1
         positions = [
             position
             for position in _matching_fact_positions(session, stored_by_key[target.entity], target)
             if within(position)
         ]
-        if not positions:
-            report.missing_facts.append(index)
-        elif min(positions) < allowed_from:
+        # A target revealed after `up_to` is no coverage goal, but still a spoiler trap.
+        if within(allowed_from):
+            report.facts_total += 1
+            if not positions:
+                report.missing_facts.append(index)
+        if positions and min(positions) < allowed_from:
             report.spoiler_violations.append(
                 SpoilerViolation("fact", target.entity, index, min(positions), allowed_from)
             )

@@ -357,7 +357,9 @@ that are not synthetic stay outside the repository.
   match no target; target facts with at least one matching stored fact.
 - Errors and cost: failed extraction jobs, skipped blocks, and the jobs' tokens,
   priced only with prices given on the command line.
-- `up_to` limits both stored notes and targets to a position or chapter end.
+- `up_to` limits stored notes and coverage targets to a position or chapter
+  end. Names and facts the book reveals only later still count as spoiler
+  traps: stored before their position, they are violations.
   Only counts, target keys, and indexes are reported, never book text.
 
 ## API changes
