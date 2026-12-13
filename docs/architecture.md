@@ -199,8 +199,12 @@ Extraction proceeds through chapters in reading order. Model output is
 validated, and the server maps paragraph references to stored positions; the
 model is not authoritative for positions. Before persistence, extraction
 validates entity and alias availability against the supplied paragraph order
-and retries invalid responses with reference-specific feedback. Persistence
-independently enforces the position boundary.
+and retries invalid responses with reference-specific feedback. An entity starts
+at the first paragraph of the block that names it, whatever paragraph the model
+gave. A fact is located by the one paragraph that holds its excerpt; an excerpt
+the model shortened with an ellipsis (`…` or `...`) is located by its parts,
+which must all point to the same paragraph. Persistence independently enforces
+the position boundary.
 
 ### Tolerant extraction
 
@@ -245,13 +249,14 @@ longer matches the book).
   (stored, or matched to an entity or alias that already exists), and the
   dropped ones by reason. Normalization drops items whose entity is unknown or
   ambiguous and merges duplicate entities; reference validation drops items
-  whose evidence is in no paragraph of the block (`evidence_missing`) or in
-  several (`evidence_ambiguous`); persistence adds unknown or ambiguous
+  whose evidence is in no paragraph of the block (`evidence_missing`) or, for
+  facts and aliases, in several (`evidence_ambiguous`); persistence adds unknown or ambiguous
   entities, alias conflicts, missing evidence, and duplicates. Every received
   item is kept or dropped exactly once. Each `evidence_missing` drop is also
   counted by how close its closest evidence came (`EvidenceMiss`): found once
   quotation marks, apostrophes and dashes are unified (`typography`); shortened
-  with an ellipsis whose parts are all in the block (`abridged`); at least 80 %
+  with an ellipsis whose parts are all in the block, but in different
+  paragraphs (`abridged`); at least 80 %
   of its words in one paragraph in runs of two or more (`near_match`); or none
   of these (`not_in_text`). The breakdown only diagnoses; matching itself is
   unchanged. The counts are stored per checkpoint

@@ -343,16 +343,14 @@ def validate_chapter_references(
         raise ValueError("\n".join(issues))
 
     repaired = result.model_copy(deep=True)
-    kept_entities = _resolve_unique_items(
-        repaired.entities,
-        allowed_refs,
-        paragraphs,
-        lambda item: item.canonical_name,
-        "first_mention_ref",
-    )
+    kept_entities = []
     for entity in repaired.entities:
-        if all(entity is not kept for kept in kept_entities):
+        first_mention = _first_paragraph_naming(entity.canonical_name, paragraphs)
+        if first_mention is None:
             drop(ItemKind.ENTITY, [entity.canonical_name])
+            continue
+        entity.first_mention_ref = first_mention.reference
+        kept_entities.append(entity)
     repaired.entities = kept_entities
     kept_aliases = []
     for alias in repaired.aliases:
@@ -431,33 +429,17 @@ def _find_unique_evidence(
     return matches[0] if len(matches) == 1 else None
 
 
-def _resolve_unique_items(
-    items: list,
-    allowed_refs: set[str],
-    paragraphs: list[ChapterParagraph],
-    evidence_for: Callable[[object], str],
-    reference_field: str,
-) -> list:
-    kept = []
-    for item in items:
-        evidence = evidence_for(item)
-        current_ref = getattr(item, reference_field)
-        matched = _find_unique_evidence(evidence, paragraphs)
-        if matched is not None:
-            setattr(item, reference_field, matched.reference)
-            kept.append(item)
-        elif current_ref in allowed_refs:
-            current_paragraph = next(
-                paragraph
-                for paragraph in paragraphs
-                if paragraph.reference == current_ref
-            )
-            if (
-                paragraphs[0].reference == current_ref
-                and _normalized_text(evidence) in _normalized_text(current_paragraph.text)
-            ):
-                kept.append(item)
-    return kept
+def _first_paragraph_naming(
+    name: str, paragraphs: list[ChapterParagraph]
+) -> ChapterParagraph | None:
+    """The block's first paragraph with the name: its earliest mention, never a later one."""
+    needle = _normalized_text(name)
+    if not needle:
+        return None
+    return next(
+        (paragraph for paragraph in paragraphs if needle in _normalized_text(paragraph.text)),
+        None,
+    )
 
 
 def _resolve_fact_reference(
@@ -469,8 +451,8 @@ def _resolve_fact_reference(
     if source_match is not None:
         fact.paragraph_ref = source_match.reference
         return fact
-    if "..." in fact.source_excerpt:
-        segments = excerpt_parts(fact.source_excerpt)
+    segments = excerpt_parts(fact.source_excerpt)
+    if len(segments) > 1:
         matches: list[ChapterParagraph] = []
         for segment in segments:
             segment_match = _find_unique_evidence(segment, paragraphs)

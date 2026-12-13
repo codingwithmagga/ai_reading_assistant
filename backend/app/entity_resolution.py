@@ -14,7 +14,7 @@ from app.extraction_schemas import (
     KnownEntity,
     normalize_entity_name,
 )
-from app.extraction_yield import DropReason, ExtractionYield, ItemKind
+from app.extraction_yield import DropReason, ExtractionYield, ItemKind, excerpt_parts
 from app.models import (
     Book,
     Chapter,
@@ -240,7 +240,7 @@ def persist_block_extraction(
         if paragraph is None:
             return False
         normalized_text = " ".join(paragraph.text.split()).casefold()
-        for evidence in evidence_items:
+        for evidence in (part for item in evidence_items for part in excerpt_parts(item)):
             normalized_evidence = " ".join(evidence.split()).casefold()
             if not normalized_evidence:
                 continue
