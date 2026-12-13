@@ -61,6 +61,7 @@ def _response(link: EntityLink, item_a: ScopedEntity, item_b: ScopedEntity) -> E
         kind=link.kind,
         entity_a=linked_summary(item_a),
         entity_b=linked_summary(item_b),
+        position=link.position,
     )
 
 
@@ -85,6 +86,8 @@ def _store(session: Session, kind: str, first: ScopedEntity, second: ScopedEntit
         session.add(candidate)
         return candidate
     existing.kind = kind
+    # A split replaces a merge the extraction found and then applies everywhere.
+    existing.position = None
     return existing
 
 

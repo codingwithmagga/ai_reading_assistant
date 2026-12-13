@@ -29,7 +29,16 @@ from app.database import SessionLocal
 from app.evaluation.reference_book import build_reference_epub, reference_targets_json
 from app.extraction_schemas import normalize_entity_name
 from app.extraction_yield_report import format_books
-from app.models import Book, Chapter, Entity, EntityAlias, ExtractionCheckpoint, Fact, Job
+from app.models import (
+    Book,
+    Chapter,
+    Entity,
+    EntityAlias,
+    EntityLink,
+    ExtractionCheckpoint,
+    Fact,
+    Job,
+)
 
 TargetText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
@@ -159,7 +168,12 @@ def evaluate_extraction(
     report.entities_total = len(covered_keys)
     stored_by_key = _match_entities(session, book_id, name_owners, within, report)
     report.missing_entities = [key for key in covered_keys if not stored_by_key[key]]
-    report.split_entities = [key for key in covered_keys if len(stored_by_key[key]) > 1]
+    entry_of = _entries_merged_within(session, book_id, within)
+    report.split_entities = [
+        key
+        for key in covered_keys
+        if len({entry_of.get(entity.id, entity.id) for entity in stored_by_key[key]}) > 1
+    ]
     _match_facts(session, targets.facts, stored_by_key, resolve, within, report)
     _count_jobs(session, book_id, report)
     return report
@@ -170,6 +184,36 @@ class _NameOwner:
     key: str
     index: int
     allowed_from: int
+
+
+def _entries_merged_within(
+    session: Session, book_id: str, within: Callable[[int], bool]
+) -> dict[str, str]:
+    """Entity ids mapped to one representative per entry the extraction merged in time."""
+    ids = {
+        (entity.type, entity.canonical_name): entity.id
+        for entity in session.scalars(select(Entity).where(Entity.book_id == book_id))
+    }
+    parent: dict[str, str] = {}
+
+    def find(entity_id: str) -> str:
+        while parent.get(entity_id, entity_id) != entity_id:
+            entity_id = parent[entity_id]
+        return entity_id
+
+    for link in session.scalars(
+        select(EntityLink).where(
+            EntityLink.kind == "merge",
+            EntityLink.book_a_id == book_id,
+            EntityLink.book_b_id == book_id,
+        )
+    ):
+        if link.position is None or not within(link.position):
+            continue
+        end_a, end_b = (link.entity_type, link.name_a), (link.entity_type, link.name_b)
+        if end_a in ids and end_b in ids:
+            parent[find(ids[end_b])] = find(ids[end_a])
+    return {entity_id: find(entity_id) for entity_id in ids.values()}
 
 
 def _match_entities(

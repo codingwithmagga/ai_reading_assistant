@@ -128,13 +128,20 @@ def scope_links(session: Session, scopes: list[VolumeScope]) -> list[EntityLink]
 def resolve_links(
     items: Sequence[ScopedEntity], links: Sequence[EntityLink]
 ) -> list[tuple[EntityLink, ScopedEntity, ScopedEntity]]:
-    """The corrections whose two entities are both among the visible `items`."""
+    """The corrections whose two entities are both among the visible `items`.
+
+    A merge within one book is only visible from the position that linked both.
+    """
     by_end = {item.link_end: item for item in items}
     resolved = []
     for link in links:
         end_a, end_b = link.ends
-        if end_a in by_end and end_b in by_end:
-            resolved.append((link, by_end[end_a], by_end[end_b]))
+        if end_a not in by_end or end_b not in by_end:
+            continue
+        item_a, item_b = by_end[end_a], by_end[end_b]
+        if link.position is not None and link.position > item_a.scope.max_position:
+            continue
+        resolved.append((link, item_a, item_b))
     return resolved
 
 

@@ -85,9 +85,13 @@ class EntityLink(Base):
             "book_a_id < book_b_id OR (book_a_id = book_b_id AND name_a < name_b)",
             name="ck_entity_links_pair_order",
         ),
+        # A merge within one book comes from extraction and applies from `position` on;
+        # merges across volumes and splits apply everywhere.
         CheckConstraint(
-            "kind = 'split' OR book_a_id <> book_b_id",
-            name="ck_entity_links_merge_books",
+            "(kind = 'merge' AND book_a_id = book_b_id AND position IS NOT NULL"
+            " AND position >= 0)"
+            " OR ((kind = 'split' OR book_a_id <> book_b_id) AND position IS NULL)",
+            name="ck_entity_links_merge_position",
         ),
         UniqueConstraint(
             "entity_type",
@@ -111,6 +115,7 @@ class EntityLink(Base):
         ForeignKey("books.id", ondelete="CASCADE"), nullable=False
     )
     name_b: Mapped[str] = mapped_column(String(500), nullable=False)
+    position: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     @classmethod
@@ -121,6 +126,7 @@ class EntityLink(Base):
         entity_type: str,
         first: tuple[str, str],
         second: tuple[str, str],
+        position: int | None = None,
     ) -> "EntityLink":
         (book_a_id, name_a), (book_b_id, name_b) = sorted((first, second))
         return cls(
@@ -130,6 +136,7 @@ class EntityLink(Base):
             name_a=name_a,
             book_b_id=book_b_id,
             name_b=name_b,
+            position=position,
         )
 
     @property

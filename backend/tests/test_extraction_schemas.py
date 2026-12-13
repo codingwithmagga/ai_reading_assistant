@@ -1025,3 +1025,10 @@ def test_alias_with_trailing_period_merges_with_known_alias() -> None:
         ("Petunia", "Tante Petunia")
     ]
     assert normalized.facts[0].entity_name == "Petunia"
+
+
+def test_system_prompt_links_known_entities_only_from_the_paragraphs() -> None:
+    prompt = load_extraction_system_prompt()
+
+    assert "two known entities are the same one" in prompt
+    assert "only when\nthe paragraphs themselves show it" in prompt

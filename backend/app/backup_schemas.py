@@ -42,13 +42,16 @@ class BackupEntityLink(BackupModel):
     name_a: Name
     book_b: SourceHash
     name_b: Name
+    # Only for a merge within one book: the position the extraction linked both from.
+    position: Position | None = None
 
     @model_validator(mode="after")
     def validate_pair(self) -> "BackupEntityLink":
         if (self.book_a, self.name_a) == (self.book_b, self.name_b):
             raise ValueError("A correction needs two entities")
-        if self.kind == "merge" and self.book_a == self.book_b:
-            raise ValueError("A merge needs entities of two books")
+        within_book_merge = self.kind == "merge" and self.book_a == self.book_b
+        if within_book_merge != (self.position is not None):
+            raise ValueError("Only a merge within one book has a position")
         return self
 
     @property

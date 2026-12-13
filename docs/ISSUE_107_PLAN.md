@@ -26,7 +26,9 @@ before.
    book that appears after the position, is ignored and never listed. Creating or
    deleting a correction requires both entities to be visible.
 4. **Merge needs entries without a common book.** Entities of the same book
-   stay separate; this is a matter for extraction, not for the series. Two
+   stay separate; this is a matter for extraction, not for the series.
+   (Later the extraction itself stores merges within a book, with the position
+   they apply from; the manual merge still refuses them.) Two
    entries that both contain an entity of the same book are therefore not
    merged. Split also accepts two entities of one book, because transitive links
    can join them.

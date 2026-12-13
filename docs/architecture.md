@@ -41,7 +41,8 @@ to help contributors navigate the code.
 - `app/series_scope.py` computes the visible scope of a book (itself up to the
   reading position, earlier volumes of its series completely) and links
   entities across volumes by unambiguous name or alias, applying the visible
-  manual corrections (`entity_links`) first. Series-aware reads query each
+  corrections (`entity_links`) first: manual ones and merges the extraction
+  found within one book, the latter only from their position on. Series-aware reads query each
   scope book with the scope's position limit.
 - `app/entity_links.py` lists, creates, and deletes manual merge and split
   corrections inside the visible scope of a book at a position.
@@ -208,6 +209,16 @@ the model shortened with an ellipsis (`…` or `...`) is located by its parts,
 which must all point to the same paragraph. Persistence independently enforces
 the position boundary.
 
+An alias that names another stored entity of the same book and type links the
+two entries: the model says the supplied paragraphs show both names to be the
+same one. Persistence stores a merge (`entity_links`, both ends in the book)
+with the alias's position; reads and the extraction context join both entries
+from that position on, and before it they stay separate, so the merge reveals
+nothing early. An alias naming an entity of another type, or a pair the reader
+split, is dropped as an alias conflict; a repeated link is a duplicate.
+Discarding an extraction range deletes the merges found in it. The reader can
+split such a merge like any other entry.
+
 ### Tolerant extraction
 
 A single invalid model answer or item must not end a whole job; only
@@ -216,7 +227,7 @@ retries, lost lease, and structural inconsistencies such as a checkpoint that no
 longer matches the book).
 
 - Item level: persistence drops a fact, alias, or relationship that names an
-  ambiguous or unknown entity or an alias owned by another entity, and counts
+  ambiguous or unknown entity, and counts
   it (`dropped_items` of the checkpoint and of the job). Duplicate canonical
   names within one answer are merged during normalization: the earliest
   mention, with its spelling and type, wins.
@@ -353,7 +364,8 @@ that are not synthetic stay outside the repository.
   the target allows it, or a fact matching a target fact stored before the
   target's position. The required count is zero.
 - Coverage: target entities found among stored entities by any of their names,
-  split over several entries, or conflated with others; stored entities that
+  split over several entries (entries the extraction merged within `up_to` count
+  as one), or conflated with others; stored entities that
   match no target; target facts with at least one matching stored fact.
 - Errors and cost: failed extraction jobs, skipped blocks, and the jobs' tokens,
   priced only with prices given on the command line.
