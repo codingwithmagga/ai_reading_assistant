@@ -31,7 +31,7 @@ class EvidenceMiss(StrEnum):
     # Found once quotation marks, apostrophes and dashes are unified.
     TYPOGRAPHY = "typography"
     # Shortened with an ellipsis (`…` or `...`); every part is in the block, but the parts
-    # cannot locate the item, being shortened with `…` or spread over several paragraphs.
+    # are spread over several paragraphs, so they locate no single one.
     ABRIDGED = "abridged"
     # Most of its words are in one paragraph, in the same order.
     NEAR_MATCH = "near_match"
@@ -158,10 +158,11 @@ def evidence_drop_reason(evidence: Iterable[str], paragraph_texts: Sequence[str]
 
 
 def excerpt_parts(excerpt: str) -> list[str]:
-    """The whole excerpt, or the parts of one that the model shortened with `...`."""
-    if "..." not in excerpt:
+    """The whole excerpt, or the parts of one that the model shortened with `…` or `...`."""
+    shortened = excerpt.replace("…", "...")
+    if "..." not in shortened:
         return [excerpt]
-    return [segment.strip() for segment in excerpt.split("...") if segment.strip()]
+    return [segment.strip() for segment in shortened.split("...") if segment.strip()]
 
 
 def evidence_miss_reason(evidence: Iterable[str], paragraph_texts: Sequence[str]) -> EvidenceMiss:

@@ -97,8 +97,8 @@ def _fact(name: str, excerpt: str, ref: str = "p0", text: str = "Ein Fakt.") -> 
 FIRST_BLOCK = {
     "entities": [
         _entity("Ilse", "p2"),
-        # Named in two paragraphs of the block, and not in its first one.
-        _entity("Jonas", "p1"),
+        # Named in two paragraphs of the block: it starts at the first of them.
+        _entity("Jonas", "p2"),
         _entity("Kapitän", "p0"),
     ],
     "aliases": [],
@@ -151,22 +151,22 @@ def test_checkpoint_counts_kept_and_dropped_items_by_reason(session: Session) ->
     assert first == ExtractionYield(
         entities=KindYield(
             received=3,
-            kept=1,
-            dropped={DropReason.EVIDENCE_AMBIGUOUS: 1, DropReason.EVIDENCE_MISSING: 1},
+            kept=2,
+            dropped={DropReason.EVIDENCE_MISSING: 1},
             evidence_missing={EvidenceMiss.NOT_IN_TEXT: 1},
         ),
         facts=KindYield(
             received=6,
-            kept=1,
+            kept=2,
             dropped={
                 DropReason.DUPLICATE: 1,
                 DropReason.EVIDENCE_MISSING: 1,
                 DropReason.EVIDENCE_AMBIGUOUS: 1,
-                DropReason.UNKNOWN_ENTITY: 2,
+                DropReason.UNKNOWN_ENTITY: 1,
             },
             evidence_missing={EvidenceMiss.NOT_IN_TEXT: 1},
         ),
-        relationships=KindYield(received=1, dropped={DropReason.UNKNOWN_ENTITY: 1}),
+        relationships=KindYield(received=1, kept=1),
     )
     # A known entity and its new alias are kept; an alias equal to the name adds nothing.
     assert second == ExtractionYield(
@@ -227,6 +227,8 @@ def test_missing_evidence_is_counted_by_how_close_it_comes_to_the_text(
         "entities": [_entity("Jonas", "p1")],
         "facts": [
             _fact("Jonas", "Jonas trägt … an Land."),
+            # The parts are in different paragraphs.
+            _fact("Jonas", "Jonas trägt die Kiste … Jonas grüßt Ilse"),
             _fact("Jonas", "Jonas trägt die schwere Kiste an Land."),
             _fact("Jonas", "Jonas schleppt Gepäck."),
         ],
@@ -237,7 +239,8 @@ def test_missing_evidence_is_counted_by_how_close_it_comes_to_the_text(
     first, _ = _checkpoint_yields(session, job)
     assert first is not None
     assert first.facts == KindYield(
-        received=3,
+        received=4,
+        kept=1,
         dropped={DropReason.EVIDENCE_MISSING: 3},
         evidence_missing={
             EvidenceMiss.ABRIDGED: 1,
@@ -338,8 +341,8 @@ def test_book_yield_report_lists_each_kind_and_reason(session: Session) -> None:
 
     report = format_book_yield(book_extraction_yield(session, book.id))
 
-    assert "facts: received 7, kept 2 (29 %), dropped 5" in report
-    assert "  unknown_entity: 2" in report
+    assert "facts: received 7, kept 3 (43 %), dropped 4" in report
+    assert "  unknown_entity: 1" in report
     assert "  evidence_ambiguous: 1" in report
     assert "  evidence_missing: 1\n    not_in_text: 1\n" in report
     assert "blocks: 2 counted, 0 without counts, 0 skipped" in report

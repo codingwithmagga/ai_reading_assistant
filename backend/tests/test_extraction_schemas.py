@@ -242,6 +242,58 @@ def test_reference_validation_repairs_unknown_entity_reference() -> None:
     assert repaired.entities[0].first_mention_ref == "p0"
 
 
+def test_entity_named_in_several_paragraphs_starts_at_the_first_of_them() -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {"canonical_name": "Marta", "entity_type": "person", "first_mention_ref": "p2"}
+            ],
+            "aliases": [],
+            "facts": [],
+            "relationships": [],
+        }
+    )
+    paragraphs = [
+        ChapterParagraph(reference="p0", text="Der Raum war leer."),
+        ChapterParagraph(reference="p1", text="Marta trat ein."),
+        ChapterParagraph(reference="p2", text="Marta setzte sich."),
+    ]
+
+    repaired = validate_chapter_references(result, paragraphs)
+
+    assert [entity.first_mention_ref for entity in repaired.entities] == ["p1"]
+
+
+@pytest.mark.parametrize("ellipsis", ["…", "...", " … "])
+def test_excerpt_shortened_with_an_ellipsis_locates_its_paragraph(ellipsis: str) -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "Marta",
+                    "text": "Marta bringt Suppe.",
+                    "paragraph_ref": "p0",
+                    "source_excerpt": f"Marta trägt{ellipsis}die heiße Suppe herein.",
+                    "kind": "event",
+                }
+            ],
+            "relationships": [],
+        }
+    )
+    paragraphs = [
+        ChapterParagraph(reference="p0", text="Der Raum war leer."),
+        ChapterParagraph(
+            reference="p1", text="Marta trägt mit beiden Händen die heiße Suppe herein."
+        ),
+    ]
+
+    repaired = validate_chapter_references(result, paragraphs)
+
+    assert [fact.paragraph_ref for fact in repaired.facts] == ["p1"]
+
+
 def test_reference_validation_accepts_non_verbatim_excerpt() -> None:
     result = ChapterExtraction.model_validate(
         {
