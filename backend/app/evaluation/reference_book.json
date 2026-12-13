@@ -1,0 +1,41 @@
+{
+  "identifier": "reading-assistant-reference-book",
+  "title": "Das Licht von Kranichsand",
+  "author": "AI Reading Assistant (synthetisches Referenzbuch)",
+  "language": "de",
+  "chapters": [
+    {
+      "title": "Die Fähre",
+      "paragraphs": [
+        "Im Morgennebel legte die alte Fähre am Steg von Kranichsand an.",
+        "Ilse Brandt, die Fährfrau, warf das Tau über den Poller und zog es fest.",
+        "Ein Fremder in einem grauen Mantel stieg als letzter Fahrgast an Land.",
+        "Der Fremde fragte Ilse nach dem Weg zum Leuchtturm.",
+        "Ilse zeigte über die Dünen und sagte, der Weg dauere eine Stunde.",
+        "Jonas, Ilses jüngerer Bruder, lud währenddessen Kisten mit Lampenöl vom Deck.",
+        "Jonas trug die schweren Kisten in den Schuppen am Hafen."
+      ]
+    },
+    {
+      "title": "Der Leuchtturm",
+      "paragraphs": [
+        "Der Leuchtturm von Kranichsand stand seit vielen Jahren leer.",
+        "Am Abend sah Jonas zum ersten Mal wieder Licht in der Laterne des Leuchtturms.",
+        "Jonas lief zur Fähre und erzählte Ilse von dem Licht.",
+        "Ilse vermutete, dass der Fremde im Leuchtturm wohnte.",
+        "In der Nacht hörte Ilse das Nebelhorn, obwohl kein Schiff in der Nähe war.",
+        "Am Morgen fand Jonas einen Brief am Schuppen, unterschrieben nur mit einem B."
+      ]
+    },
+    {
+      "title": "Der Kapitän",
+      "paragraphs": [
+        "Der Fremde kam zur Fähre und stellte sich als Bert Hansen vor.",
+        "Bert Hansen war früher Kapitän der Fähre gewesen, bevor Ilse sie übernahm.",
+        "Er erzählte, dass er den Leuchtturm wieder in Betrieb nehmen wolle.",
+        "Ilse gab Bert die Hand und versprach, ihm Lampenöl zu bringen.",
+        "Jonas erkannte die Handschrift wieder: Bert hatte den Brief geschrieben."
+      ]
+    }
+  ]
+}

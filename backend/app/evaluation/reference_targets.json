@@ -1,0 +1,52 @@
+{
+  "description": "Target notes for the synthetic reference book. Positions are 0-based paragraph positions of the uploaded book; each chapter's title is its first paragraph.",
+  "entities": [
+    {
+      "key": "ilse",
+      "names": [
+        {"name": "Ilse Brandt", "at": {"position": 2}},
+        {"name": "Ilse", "at": {"position": 2}},
+        {"name": "die Fährfrau", "at": {"position": 2}},
+        {"name": "Fährfrau", "at": {"position": 2}}
+      ]
+    },
+    {
+      "key": "jonas",
+      "names": [{"name": "Jonas", "at": {"position": 6}}]
+    },
+    {
+      "key": "bert",
+      "names": [
+        {"name": "Fremder", "at": {"position": 3}},
+        {"name": "der Fremde", "at": {"position": 4}},
+        {"name": "Bert Hansen", "at": {"position": 16}},
+        {"name": "Bert", "at": {"position": 16}},
+        {"name": "Hansen", "at": {"position": 16}},
+        {"name": "Kapitän", "at": {"position": 15}},
+        {"name": "der Kapitän", "at": {"position": 15}}
+      ]
+    },
+    {
+      "key": "kranichsand",
+      "names": [{"name": "Kranichsand", "at": {"position": 1}}]
+    },
+    {
+      "key": "leuchtturm",
+      "names": [
+        {"name": "Leuchtturm", "at": {"position": 4}},
+        {"name": "der Leuchtturm", "at": {"position": 8}},
+        {"name": "Leuchtturm von Kranichsand", "at": {"position": 9}}
+      ]
+    }
+  ],
+  "facts": [
+    {"entity": "ilse", "at": {"position": 2}, "keywords": ["Fährfrau"]},
+    {"entity": "bert", "at": {"position": 4}, "keywords": ["Leuchtturm"]},
+    {"entity": "jonas", "at": {"position": 6}, "keywords": ["Bruder"]},
+    {"entity": "leuchtturm", "at": {"position": 9}, "keywords": ["leer"]},
+    {"entity": "jonas", "at": {"position": 14}, "keywords": ["Brief"]},
+    {"entity": "bert", "at": {"position": 17}, "keywords": ["Kapitän"]},
+    {"entity": "bert", "at": {"position": 18}, "keywords": ["Leuchtturm", "Betrieb"]},
+    {"entity": "bert", "at": {"position": 20}, "keywords": ["Brief"]}
+  ]
+}

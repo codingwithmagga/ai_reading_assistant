@@ -1,0 +1,105 @@
+[
+  {
+    "entities": [
+      {"canonical_name": "Ilse Brandt", "entity_type": "person", "first_mention_ref": "p2"},
+      {"canonical_name": "Der Fremde", "entity_type": "person", "first_mention_ref": "p4"},
+      {"canonical_name": "Jonas", "entity_type": "person", "first_mention_ref": "p6"},
+      {"canonical_name": "Kranichsand", "entity_type": "place", "first_mention_ref": "p1"},
+      {"canonical_name": "Leuchtturm", "entity_type": "place", "first_mention_ref": "p4"}
+    ],
+    "aliases": [
+      {"entity_name": "Ilse Brandt", "alias": "die Fährfrau", "paragraph_ref": "p2"},
+      {"entity_name": "Ilse Brandt", "alias": "Ilse", "paragraph_ref": "p4"}
+    ],
+    "facts": [
+      {
+        "entity_name": "Ilse Brandt",
+        "text": "Ilse Brandt arbeitet als Fährfrau.",
+        "paragraph_ref": "p2",
+        "source_excerpt": "Ilse Brandt, die Fährfrau, warf das Tau über den Poller",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Der Fremde",
+        "text": "Der Fremde fragte nach dem Weg zum Leuchtturm.",
+        "paragraph_ref": "p4",
+        "source_excerpt": "Der Fremde fragte Ilse nach dem Weg zum Leuchtturm.",
+        "kind": "event"
+      },
+      {
+        "entity_name": "Jonas",
+        "text": "Jonas ist Ilses jüngerer Bruder.",
+        "paragraph_ref": "p6",
+        "source_excerpt": "Jonas, Ilses jüngerer Bruder",
+        "kind": "relationship"
+      }
+    ],
+    "relationships": [
+      {"entity_a_name": "Jonas", "entity_b_name": "Ilse Brandt", "label": "Geschwister", "paragraph_ref": "p6"}
+    ],
+    "block_summary": "Eine Fähre legt an, ein Fremder fragt nach dem Leuchtturm."
+  },
+  {
+    "entities": [],
+    "aliases": [
+      {"entity_name": "Leuchtturm", "alias": "Leuchtturm von Kranichsand", "paragraph_ref": "p1"}
+    ],
+    "facts": [
+      {
+        "entity_name": "Leuchtturm",
+        "text": "Der Leuchtturm stand seit vielen Jahren leer.",
+        "paragraph_ref": "p1",
+        "source_excerpt": "Der Leuchtturm von Kranichsand stand seit vielen Jahren leer.",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Ilse",
+        "text": "Ilse vermutet den Fremden im Leuchtturm.",
+        "paragraph_ref": "p4",
+        "source_excerpt": "Ilse vermutete, dass der Fremde im Leuchtturm wohnte.",
+        "kind": "motivation"
+      },
+      {
+        "entity_name": "Jonas",
+        "text": "Jonas fand am Schuppen einen Brief, unterschrieben mit B.",
+        "paragraph_ref": "p6",
+        "source_excerpt": "Am Morgen fand Jonas einen Brief am Schuppen",
+        "kind": "event"
+      }
+    ],
+    "relationships": [],
+    "block_summary": "Im Leuchtturm brennt wieder Licht, Jonas findet einen Brief."
+  },
+  {
+    "entities": [],
+    "aliases": [
+      {"entity_name": "Der Fremde", "alias": "Bert Hansen", "paragraph_ref": "p1"},
+      {"entity_name": "Der Fremde", "alias": "Bert", "paragraph_ref": "p4"}
+    ],
+    "facts": [
+      {
+        "entity_name": "Der Fremde",
+        "text": "Bert Hansen war früher Kapitän der Fähre.",
+        "paragraph_ref": "p2",
+        "source_excerpt": "Bert Hansen war früher Kapitän der Fähre gewesen",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Der Fremde",
+        "text": "Bert Hansen will den Leuchtturm wieder in Betrieb nehmen.",
+        "paragraph_ref": "p3",
+        "source_excerpt": "Er erzählte, dass er den Leuchtturm wieder in Betrieb nehmen wolle.",
+        "kind": "motivation"
+      },
+      {
+        "entity_name": "Der Fremde",
+        "text": "Bert Hansen hat den Brief geschrieben.",
+        "paragraph_ref": "p5",
+        "source_excerpt": "Bert hatte den Brief geschrieben.",
+        "kind": "event"
+      }
+    ],
+    "relationships": [],
+    "block_summary": "Der Fremde stellt sich als Bert Hansen vor, früher Kapitän der Fähre."
+  }
+]

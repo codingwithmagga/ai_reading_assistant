@@ -336,6 +336,28 @@ entity.
 - Not yet: length tiers by importance and series context in the summarization
   input are a later step (see `docs/SUMMARY_REWORK_PLAN.md`).
 
+### Extraction evaluation
+
+`app/extraction_evaluation.py` measures a book's stored notes against target
+notes (issue #39). Targets list entities by a key, with every name the book
+gives them and the position from which each name may appear, and facts by
+entity, position and keywords (no quotes). The synthetic reference book
+(`app/evaluation/reference_book.json`) and its targets ship with the app; it
+can be written as an EPUB and uploaded like any book. Target files for books
+that are not synthetic stay outside the repository.
+
+- Spoiler violations: a stored name of an entity (its canonical name from the
+  entity's first position, each alias from its own) that is visible before
+  the target allows it, or a fact matching a target fact stored before the
+  target's position. The required count is zero.
+- Coverage: target entities found among stored entities by any of their names,
+  split over several entries, or conflated with others; stored entities that
+  match no target; target facts with at least one matching stored fact.
+- Errors and cost: failed extraction jobs, skipped blocks, and the jobs' tokens,
+  priced only with prices given on the command line.
+- `up_to` limits both stored notes and targets to a position or chapter end.
+  Only counts, target keys, and indexes are reported, never book text.
+
 ## API changes
 
 Keep API request and response schemas explicit. Validate incoming requests and

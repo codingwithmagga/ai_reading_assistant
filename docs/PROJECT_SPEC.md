@@ -582,7 +582,9 @@ to `en`) to request another output language independently of the UI language.
 
 - Small evaluation set: 1–2 books with manually maintained reference notes;
   measure spoiler protection (required: zero violations), character coverage,
-  and error rate.
+  and error rate. A synthetic reference book with target notes ships with the
+  backend; `python -m app.extraction_evaluation` reports these measures, also
+  for a personally owned book with a private target file.
 - Documentation: setup, cost per book, known limitations.
 
 ## 11. Risks and mitigations

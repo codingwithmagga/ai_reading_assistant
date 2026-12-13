@@ -84,6 +84,32 @@ only, no book text. Blocks extracted before the counts existed are reported as
 "without counts", and missing evidence counted before the breakdown existed as
 "unclassified".
 
+## Extraction evaluation
+
+To measure the extraction against target notes (spoiler violations, entity
+and fact coverage, errors, tokens), write the synthetic reference book, upload
+it in the app, extract it, and evaluate it:
+
+```bash
+docker compose exec -T backend python -m app.extraction_evaluation --write-reference-epub - > reference.epub
+```
+
+```bash
+docker compose exec backend python -m app.extraction_evaluation <book-id>
+```
+
+Add `--input-price` and `--output-price` (per million tokens, from the
+provider's current price list) to include the cost. To evaluate your own book,
+write a target file in the format of `backend/app/evaluation/reference_targets.json`
+and pass it on stdin; keep it in the gitignored `evaluation/private/` folder or
+outside the repository, and write no quotes from the book into it:
+
+```bash
+docker compose exec -T backend python -m app.extraction_evaluation <book-id> --targets - < evaluation/private/<book>.json
+```
+
+Without a book id the command lists the books with their ids.
+
 ## Local checks
 
 See [testing.md](./testing.md) for the configured backend and frontend test,
