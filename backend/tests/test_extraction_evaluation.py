@@ -27,6 +27,7 @@ from app.extraction_evaluation import (
     main,
 )
 from app.extraction_jobs import create_extraction_job, process_extraction_job
+from app.extraction_schemas import text_names
 from app.models import Entity, EntityAlias, EntityLink, Fact
 from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
 from tests.summary_fakes import RecordingSummarizer
@@ -122,13 +123,13 @@ def test_every_target_is_where_the_reference_book_says_it_is() -> None:
     texts = [text.casefold() for text in _book_texts()]
     targets = _targets()
 
+    # A name is where the extraction finds it, which includes inflected forms.
     for entity in targets.entities:
         for name in entity.names:
             position = name.at.position
             assert position is not None
-            needle = name.name.casefold()
-            assert needle in texts[position], name.name
-            assert not any(needle in text for text in texts[:position]), name.name
+            assert text_names(texts[position], name.name), name.name
+            assert not any(text_names(text, name.name) for text in texts[:position]), name.name
     for fact in targets.facts:
         assert fact.at.position is not None
         assert all(keyword.casefold() in texts[fact.at.position] for keyword in fact.keywords)

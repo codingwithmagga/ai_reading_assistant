@@ -13,6 +13,7 @@ from app.extraction_schemas import (
     EntityType,
     KnownEntity,
     normalize_entity_name,
+    text_names,
 )
 from app.extraction_yield import DropReason, ExtractionYield, ItemKind, excerpt_parts
 from app.models import (
@@ -300,12 +301,11 @@ def persist_block_extraction(
             return None
         return position
 
-    def first_evidence_position(evidence: str) -> int | None:
-        normalized_evidence = " ".join(evidence.split()).casefold()
-        for paragraph in paragraphs:
-            if normalized_evidence in " ".join(paragraph.text.split()).casefold():
-                return paragraph.position
-        return None
+    def first_evidence_position(name: str) -> int | None:
+        return next(
+            (paragraph.position for paragraph in paragraphs if text_names(paragraph.text, name)),
+            None,
+        )
 
     def relationship_position(entity_a_name: str, entity_b_name: str) -> int | None:
         positions = [

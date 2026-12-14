@@ -2,6 +2,7 @@ import re
 from collections import defaultdict
 from collections.abc import Callable
 from enum import StrEnum
+from functools import lru_cache
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
@@ -19,6 +20,25 @@ _NAME_QUOTES = '"«»“”„‹›'
 # Name endings whose period belongs to the name ("King Jr."), besides initials and dotted
 # abbreviations, which are recognized by their shape.
 _PERIOD_NAME_SUFFIXES = frozenset({"jr", "sr"})
+
+
+# German declension endings: a name the model gives in its base form ("Tropfender Kessel")
+# is found in an inflected passage ("im Tropfenden Kessel").
+_INFLECTION_ENDINGS = ("en", "em", "er", "es", "e", "n", "s")
+# Shorter words are only matched as written; too many other words share their stem.
+_MIN_INFLECTED_STEM = 4
+_ARTICLES = (
+    "der", "die", "das", "den", "dem", "des",
+    "ein", "eine", "einen", "einem", "einer", "eines",
+    "im", "am", "ans", "ins", "zum", "zur", "vom", "beim",
+    "the", "a", "an",
+)  # fmt: skip
+# Aliases are names or titles used as names, never descriptions or phrases.
+_MAX_ALIAS_WORDS = 5
+_DESCRIPTION_WORDS = frozenset({"namens", "named", "called"})
+_LEADING_PREPOSITIONS = frozenset(
+    {"im", "in", "am", "auf", "unter", "hinter", "neben", "zum", "zur", "beim", "at", "on"}
+)
 
 
 def _period_belongs_to_name(name: str) -> bool:
@@ -215,6 +235,9 @@ def normalize_extraction(
     merge_targets: dict[str, tuple[str, EntityType]] = {}
     kept_aliases = []
     for alias in normalized.aliases:
+        if not _is_name(alias.alias):
+            counts.drop(ItemKind.ALIAS, DropReason.NOT_A_NAME)
+            continue
         owner = resolve_name(alias.entity_name)
         target = resolve_name(alias.alias)
         if owner is None:
@@ -391,6 +414,58 @@ def validate_chapter_references(
     return repaired
 
 
+def text_names(text: str, name: str) -> bool:
+    """Whether `text` contains `name`, as written or in an inflected form."""
+    needle = _normalized_text(name)
+    if not needle:
+        return False
+    haystack = _normalized_text(text)
+    if needle in haystack:
+        return True
+    pattern = _inflected_name_pattern(needle)
+    return pattern is not None and pattern.search(haystack) is not None
+
+
+@lru_cache(maxsize=4_096)
+def _inflected_name_pattern(needle: str) -> re.Pattern[str] | None:
+    words = needle.split(" ")
+    article = ""
+    if len(words) > 1 and words[0] in _ARTICLES:
+        words = words[1:]
+        any_article = "(?:" + "|".join(_ARTICLES) + r")\s"
+        # Without its article a single word is often an ordinary adjective ("fremd").
+        article = any_article if len(words) == 1 else f"(?:{any_article})?"
+    parts = [_inflected_word(word) for word in words]
+    if not any(inflected for _, inflected in parts):
+        return None
+    body = r"\s".join(part for part, _ in parts)
+    return re.compile(rf"(?<!\w){article}{body}(?!\w)")
+
+
+def _inflected_word(word: str) -> tuple[str, bool]:
+    if len(word) < _MIN_INFLECTED_STEM or not word.isalpha():
+        return re.escape(word), False
+    stem = next(
+        (
+            word[: -len(ending)]
+            for ending in _INFLECTION_ENDINGS
+            if word.endswith(ending) and len(word) - len(ending) >= _MIN_INFLECTED_STEM
+        ),
+        word,
+    )
+    return re.escape(stem) + "(?:" + "|".join(_INFLECTION_ENDINGS) + ")?", True
+
+
+def _is_name(alias: str) -> bool:
+    words = alias.casefold().split()
+    return (
+        "," not in alias
+        and len(words) <= _MAX_ALIAS_WORDS
+        and words[0] not in _LEADING_PREPOSITIONS
+        and not _DESCRIPTION_WORDS.intersection(words)
+    )
+
+
 def _normalize_whitespace(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
@@ -418,13 +493,7 @@ def _first_paragraph_naming(
     name: str, paragraphs: list[ChapterParagraph]
 ) -> ChapterParagraph | None:
     """The block's first paragraph with the name: its earliest mention, never a later one."""
-    needle = _normalized_text(name)
-    if not needle:
-        return None
-    return next(
-        (paragraph for paragraph in paragraphs if needle in _normalized_text(paragraph.text)),
-        None,
-    )
+    return next((paragraph for paragraph in paragraphs if text_names(paragraph.text, name)), None)
 
 
 def _resolve_fact_reference(
@@ -460,11 +529,8 @@ def _resolve_relationship_reference(
 ) -> RelationshipExtraction | None:
     matched_positions: list[int] = []
     for paragraph in paragraphs:
-        text = _normalized_text(paragraph.text)
-        for index, evidence in enumerate(
-            (relationship.entity_a_name, relationship.entity_b_name)
-        ):
-            if _normalized_text(evidence) in text:
+        for evidence in (relationship.entity_a_name, relationship.entity_b_name):
+            if text_names(paragraph.text, evidence):
                 matched_positions.append(paragraphs.index(paragraph))
     if matched_positions:
         relationship.paragraph_ref = paragraphs[max(matched_positions)].reference
@@ -481,10 +547,8 @@ def _resolve_relationship_reference(
     )
     if current is None:
         return None
-    text = _normalized_text(current.text)
-    if (
-        _normalized_text(relationship.entity_a_name) in text
-        and _normalized_text(relationship.entity_b_name) in text
+    if text_names(current.text, relationship.entity_a_name) and text_names(
+        current.text, relationship.entity_b_name
     ):
         return relationship
     return None

@@ -200,7 +200,12 @@ Extraction proceeds through chapters in reading order. Model output is
 validated, and the server maps paragraph references to stored positions; the
 model is not authoritative for positions. Before persistence, extraction
 validates entity and alias availability against the supplied paragraph order
-and retries invalid responses with reference-specific feedback. An entity starts
+and retries invalid responses with reference-specific feedback. A name counts as
+in a paragraph as written or in an inflected form: words of at least four
+letters may differ by a German declension ending (`-e`, `-en`, `-em`, `-er`,
+`-es`, `-n`, `-s`), and a leading article may be another article or missing
+(a single word after it still needs one), so "Der Tropfende Kessel" is found in
+"im Tropfenden Kessel". An entity starts
 at the first paragraph of the block that names it, whatever paragraph the model
 gave, and so does an alias: only the alias itself is evidence for it, never its
 owner's name, so a later name the model already knows (for example of a
@@ -261,7 +266,9 @@ longer matches the book).
   (entities, aliases, facts, relationships) the received items, the kept ones
   (stored, or matched to an entity or alias that already exists), and the
   dropped ones by reason. Normalization drops items whose entity is unknown or
-  ambiguous and merges duplicate entities; reference validation drops items
+  ambiguous, drops aliases that are no name (`not_a_name`: a comma, more than
+  five words, a leading preposition, or "namens"/"named"/"called"), and merges
+  duplicate entities; reference validation drops items
   whose evidence is in no paragraph of the block (`evidence_missing`) or, for
   facts and aliases, in several (`evidence_ambiguous`); persistence adds unknown or ambiguous
   entities, alias conflicts, missing evidence, and duplicates. Every received
