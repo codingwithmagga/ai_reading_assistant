@@ -84,7 +84,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
   const entityLinks = useEntityLinks({
     bookId: book.id,
     position: activeNotesPosition,
-    enabled: book.series_id != null,
+    inSeries: book.series_id != null,
     copy,
     onChanged: () => {
       notes.retryChapterOverview();
@@ -93,7 +93,6 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
       }
     },
   });
-  const isSeriesBook = book.series_id != null;
   const progress = useReadingProgress({
     bookId: book.id,
     copy,
@@ -311,7 +310,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           loading={notes.chapterOverviewLoading}
           error={notes.lookupEntityError ?? notes.chapterOverviewError}
           sections={sections}
-          entityLinks={isSeriesBook ? entityLinks : undefined}
+          entityLinks={entityLinks}
           onRetry={notes.retryChapterOverview}
           onErrorDismiss={notes.clearChapterOverviewError}
           onJumpToSource={showSource}
@@ -413,7 +412,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onJumpToSource={showSource}
           entityLinks={
             // Corrections use the notes position; a lookup of selected text may be earlier.
-            isSeriesBook && notes.lookupResponse?.position === activeNotesPosition
+            notes.lookupResponse?.position === activeNotesPosition
               ? entityLinks
               : undefined
           }
