@@ -1,6 +1,7 @@
 export type * from "./apiTypes";
+export { BOOK_SUBJECTS } from "./api/bookKinds";
 export { ApiError } from "./api/apiRequest";
-export { getBooks, deleteBook, uploadBook, getBackup, restoreBackup } from "./api/books";
+export { getBooks, deleteBook, uploadBook, updateBookKind, getBackup, restoreBackup } from "./api/books";
 export {
   getSeries,
   createSeries,

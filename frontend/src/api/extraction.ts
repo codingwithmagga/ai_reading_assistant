@@ -1,4 +1,4 @@
-import type { Chapter, ExtractionJob } from "../apiTypes";
+import type { BookKindChoice, Chapter, ExtractionJob } from "../apiTypes";
 import { isArrayOf, isChapter, isExtractionJob } from "./apiValidation";
 import { requestJson, responseError } from "./apiRequest";
 
@@ -43,20 +43,34 @@ export function getChapters(bookId: string): Promise<Chapter[]> {
   );
 }
 
-/** Discards the notes of a chapter range (default: the whole book) and extracts it again. */
+/**
+ * Discards the notes of a chapter range (default: the whole book) and extracts it again.
+ * A new book kind is only valid together with the whole book.
+ */
 export function reExtractBook(
   bookId: string,
   minChapterIndex = 0,
   maxChapterIndex: number | null = null,
+  kindChoice?: BookKindChoice,
 ): Promise<ExtractionJob> {
   assertChapterRange(minChapterIndex, maxChapterIndex);
+  if (kindChoice && (minChapterIndex !== 0 || maxChapterIndex !== null)) {
+    throw new RangeError("A new book kind needs the whole book to be extracted again.");
+  }
   return requestJson(
     `/books/${encodeURIComponent(bookId)}/re-extraction`,
     isExtractionJob,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ min_chapter_index: minChapterIndex, max_chapter_index: maxChapterIndex }),
+      body: JSON.stringify({
+        min_chapter_index: minChapterIndex,
+        max_chapter_index: maxChapterIndex,
+        ...(kindChoice && {
+          kind: kindChoice.kind,
+          ...(kindChoice.subject !== null && { subject: kindChoice.subject }),
+        }),
+      }),
     },
   );
 }

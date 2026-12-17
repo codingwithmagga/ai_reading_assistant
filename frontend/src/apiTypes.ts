@@ -1,5 +1,12 @@
+import type { BOOK_SUBJECTS } from "./api/bookKinds";
+
 export type BookKind = "fiction" | "nonfiction";
-export type BookSubject = "programming" | "finance";
+export type BookSubject = (typeof BOOK_SUBJECTS)[number];
+
+/** A novel has no subject; a non-fiction book always has one. */
+export type BookKindChoice =
+  | { kind: "fiction"; subject: null }
+  | { kind: "nonfiction"; subject: BookSubject };
 
 export interface Book {
   id: string;

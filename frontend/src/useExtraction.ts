@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   Book,
+  BookKindChoice,
   Chapter,
   ExtractionJob,
   getBookJobs,
@@ -207,6 +208,14 @@ export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => v
     }
   }
 
+  /** Gives the book a new kind and extracts the whole book again; errors go to the caller. */
+  async function reExtractWithKind(kindChoice: BookKindChoice) {
+    const newJob = await reExtractBook(book.id, 0, null, kindChoice);
+    setJob(newJob);
+    setChapterStart("0");
+    setChapterLimit("all");
+  }
+
   async function runJobAction(action: () => Promise<void>) {
     if (startingRef.current) {
       return;
@@ -305,6 +314,9 @@ export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => v
     setChapterLimit,
     submitExtraction,
     reExtract,
+    reExtractWithKind,
+    // The backend refuses a kind change while a job is pending, running, or paused.
+    jobBlocksKindChange: job?.status === "pending" || job?.status === "running",
     canReExtract,
     reExtractDialogOpen,
     reExtractStart,

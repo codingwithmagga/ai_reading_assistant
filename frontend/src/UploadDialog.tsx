@@ -8,6 +8,7 @@ import {
   FormControlLabel,
   Typography,
 } from "@mui/material";
+import { BookKindFields } from "./BookKindFields";
 import { Copy } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
 import { useUpload } from "./useUpload";
@@ -26,6 +27,7 @@ export function UploadDialog({
     uploadError,
     selectedFile,
     setSelectedFile,
+    kindFields,
     importFailed,
     retryFailed,
     setRetryFailed,
@@ -75,6 +77,15 @@ export function UploadDialog({
           <Typography color="text.secondary" className="file-name">
             {selectedFile?.name ?? copy.noFile}
           </Typography>
+          <BookKindFields
+            copy={copy}
+            idPrefix="upload"
+            kind={kindFields.kind}
+            subject={kindFields.subject}
+            onKindChange={kindFields.changeKind}
+            onSubjectChange={kindFields.setSubject}
+            disabled={uploading || backupBusy}
+          />
           {importFailed && (
             <FormControlLabel
               control={
@@ -95,7 +106,7 @@ export function UploadDialog({
           <Button
             type="submit"
             variant="contained"
-            disabled={!selectedFile || uploading || backupBusy}
+            disabled={!selectedFile || !kindFields.choice || uploading || backupBusy}
           >
             {uploading ? copy.uploading : copy.upload}
           </Button>

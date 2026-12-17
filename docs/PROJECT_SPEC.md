@@ -491,7 +491,14 @@ Views:
 1. **Library:** books and processing status, with upload and note extraction in
    dialogs. Books of a series are listed together in volume order under the
    series name, others under "Ohne Reihe"; the card menu assigns a book to a
-   new or existing series with a volume number or removes it from its series. A settings page holds language, theme, and backup.
+   new or existing series with a volume number or removes it from its series. The upload dialog asks whether the book is a
+   novel (default) or non-fiction; non-fiction needs a subject (no preselected
+   value), and switching back to novel clears it. The card shows the kind (and
+   subject) as a label, and its menu changes both. The change is tried with
+   `PATCH /books/{id}`; if the book has notes (`book_has_notes`), the dialog
+   asks for confirmation and re-extracts the whole book with the new kind. The
+   action is disabled while an extraction job is pending or running. A settings
+   page holds language, theme, and backup.
 2. **Reader:** render stored chapter paragraphs with safe plain-text fallback
    and approved inline formatting, navigate chapters (including previous and
    next below the text), track the current paragraph while the page scrolls,

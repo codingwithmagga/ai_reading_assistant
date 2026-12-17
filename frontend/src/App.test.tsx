@@ -741,7 +741,10 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "EPUB hochladen" }));
 
     expect(await screen.findByText("Buch wurde hochgeladen.")).toBeInTheDocument();
-    expect(api.uploadBook).toHaveBeenLastCalledWith(file, true);
+    expect(api.uploadBook).toHaveBeenLastCalledWith(file, true, {
+      kind: "fiction",
+      subject: null,
+    });
     await expectNoDialog();
     openUpload();
     expect(screen.queryByRole("checkbox", retryName)).not.toBeInTheDocument();
@@ -1555,7 +1558,10 @@ describe("App", () => {
 
     await expectNoDialog();
     await screen.findByRole("heading", { name: "Test Book" });
-    expect(api.uploadBook).toHaveBeenCalledWith(file, false);
+    expect(api.uploadBook).toHaveBeenCalledWith(file, false, {
+      kind: "fiction",
+      subject: null,
+    });
     fireEvent.click(screen.getByRole("button", { name: "Lesen" }));
 
     expect(await screen.findByText("The restored paragraph.")).toBeInTheDocument();

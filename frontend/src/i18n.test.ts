@@ -32,3 +32,27 @@ describe("backup error messages", () => {
     expect(getErrorMessage(error, translations.de)).toContain("„?“");
   });
 });
+
+describe("book kind copy", () => {
+  it("has the same keys in German and English", () => {
+    expect(Object.keys(translations.en).sort()).toEqual(
+      Object.keys(translations.de).sort(),
+    );
+  });
+
+  it.each([
+    ["extraction_job_active", "de", "Extraktion"],
+    ["series_kind_mismatch", "de", "Reihe"],
+    ["invalid_book_kind", "de", "Fachgebiet"],
+    ["kind_change_needs_whole_book", "de", "ganze Buch"],
+    ["extraction_job_active", "en", "extraction"],
+    ["series_kind_mismatch", "en", "series"],
+    ["invalid_book_kind", "en", "subject"],
+    ["kind_change_needs_whole_book", "en", "whole book"],
+  ] as const)("explains %s in %s without backend text", (code, language, expected) => {
+    const message = getErrorMessage(new ApiError("backend text", code), translations[language]);
+
+    expect(message).toContain(expected);
+    expect(message).not.toContain("backend text");
+  });
+});

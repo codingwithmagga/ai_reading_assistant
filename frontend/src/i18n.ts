@@ -27,6 +27,20 @@ export const translations = {
     seriesName: "Name der neuen Reihe",
     seriesVolume: "Band",
     seriesDialogTitle: "Reihe",
+    bookKindNovel: "Roman",
+    bookKindNonfiction: "Sachbuch",
+    bookKindLabel: "Art des Buchs",
+    bookSubject: "Fachgebiet",
+    bookSubjectPlaceholder: "Fachgebiet wählen…",
+    bookSubjects: { programming: "Programmierung", finance: "Finanzen" },
+    changeBookKind: "Buchart ändern…",
+    bookKindDialogTitle: "Buchart ändern",
+    bookKindNeedsReExtraction: "Dieses Buch hat bereits Notizen. Beim Ändern der Buchart werden die Notizen verworfen und das ganze Buch neu extrahiert. Die neue Extraktion verursacht erneut Kosten für KI-Aufrufe. Lesetext und Leseposition bleiben erhalten.",
+    bookKindSaveFailed: "Die Buchart konnte nicht geändert werden.",
+    bookKindJobActive: "Solange eine Extraktion läuft, lässt sich die Buchart nicht ändern.",
+    bookKindSeriesMismatch: "Eine Reihe enthält nur Bücher derselben Art. Ein anderer Band dieser Reihe hat die andere Buchart; nimm das Buch erst aus der Reihe.",
+    bookKindInvalid: "Ein Sachbuch braucht ein Fachgebiet, ein Roman darf keines haben.",
+    bookKindNeedsWholeBook: "Die Buchart lässt sich nur ändern, wenn das ganze Buch neu extrahiert wird.",
     assignSeries: "Reihe zuordnen…",
     leaveSeries: "Aus Reihe entfernen",
     save: "Speichern",
@@ -313,6 +327,20 @@ export const translations = {
     seriesName: "Name of the new series",
     seriesVolume: "Volume",
     seriesDialogTitle: "Series",
+    bookKindNovel: "Novel",
+    bookKindNonfiction: "Non-fiction",
+    bookKindLabel: "Kind of book",
+    bookSubject: "Subject",
+    bookSubjectPlaceholder: "Choose a subject…",
+    bookSubjects: { programming: "Programming", finance: "Finance" },
+    changeBookKind: "Change kind of book…",
+    bookKindDialogTitle: "Change kind of book",
+    bookKindNeedsReExtraction: "This book already has notes. Changing its kind discards the notes and extracts the whole book again. The new extraction incurs the cost of AI calls again. The book text and reading position are kept.",
+    bookKindSaveFailed: "The kind of book could not be changed.",
+    bookKindJobActive: "The kind of book cannot be changed while an extraction is running.",
+    bookKindSeriesMismatch: "A series only holds books of the same kind. Another volume of this series has the other kind; remove the book from the series first.",
+    bookKindInvalid: "A non-fiction book needs a subject, and a novel must not have one.",
+    bookKindNeedsWholeBook: "The kind of book can only change when the whole book is extracted again.",
     assignSeries: "Assign to series…",
     leaveSeries: "Remove from series",
     save: "Save",
@@ -650,6 +678,14 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
       case "extraction_job_busy":
       case "job_not_found":
         return copy.extractionJobChanged;
+      case "extraction_job_active":
+        return copy.bookKindJobActive;
+      case "series_kind_mismatch":
+        return copy.bookKindSeriesMismatch;
+      case "invalid_book_kind":
+        return copy.bookKindInvalid;
+      case "kind_change_needs_whole_book":
+        return copy.bookKindNeedsWholeBook;
       case "series_name_taken":
         return copy.seriesNameTaken;
       case "series_volume_taken":

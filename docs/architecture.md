@@ -95,9 +95,14 @@ navigation boundaries is rejected instead of silently remapping saved data.
   literal that a test keeps in sync.
 - `src/LibraryView.tsx` renders the book list and library notices.
   `src/BookCard.tsx` holds the open button and the card menu (note extraction,
-  deletion).
-- `src/UploadDialog.tsx` renders EPUB upload; retry parsing is offered only
-  after a failed import.
+  deletion, changing the kind). `src/BookKindDialog.tsx` and
+  `src/useBookKind.ts` change a book's kind and subject: the change is tried
+  with `PATCH`, and on `book_has_notes` the dialog switches to re-extracting the
+  whole book (`useExtraction.reExtractWithKind`).
+- `src/UploadDialog.tsx` renders EPUB upload with the kind choice; retry
+  parsing is offered only after a failed import. `src/BookKindFields.tsx` and
+  `src/useBookKindChoice.ts` hold the kind and subject fields both dialogs
+  share; the subject list is `BOOK_SUBJECTS` in `src/api/bookKinds.ts`.
 - `src/SettingsView.tsx` renders the language and theme pickers and
   `src/BackupSection.tsx` for backup download and restore. It is reachable only
   from the library, so the reader is never open while the language changes.
