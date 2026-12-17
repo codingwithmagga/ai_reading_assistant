@@ -12,6 +12,7 @@ from app.extraction_schemas import (
     ChapterExtraction,
     EntityType,
     KnownEntity,
+    inflection_key,
     normalize_entity_name,
     text_names,
 )
@@ -364,6 +365,12 @@ def persist_block_extraction(
             dropped_items += 1
             counts.drop(ItemKind.ENTITY, DropReason.AMBIGUOUS_ENTITY)
             continue
+        if entity is None:
+            # Another grammatical form of a stored name ("im Goldenen Hirsch") is that
+            # entry, not a new one; the type must agree, so a group keeps apart.
+            entity = resolver.find_inflected(
+                item.canonical_name, entity_position, item.entity_type
+            )
         counts.keep(ItemKind.ENTITY)
         if entity is not None:
             if entity.type != item.entity_type.value:
@@ -557,6 +564,7 @@ class _EntityResolver:
         self._known = _unambiguous_known_names(known_entities)
         self._canonical: dict[str, list[Entity]] = defaultdict(list)
         self._aliases: dict[str, list[tuple[EntityAlias, Entity]]] = defaultdict(list)
+        self._inflected: dict[str, list[tuple[Entity, int]]] = defaultdict(list)
 
         entities = list(
             session.scalars(
@@ -576,11 +584,15 @@ class _EntityResolver:
         candidates = self._canonical[normalize_entity_name(entity.canonical_name)]
         if all(candidate.id != entity.id for candidate in candidates):
             candidates.append(entity)
+            self._inflected[inflection_key(entity.canonical_name)].append(
+                (entity, entity.first_position)
+            )
 
     def add_alias(self, entity: Entity, alias: EntityAlias) -> None:
         candidates = self._aliases[normalize_entity_name(alias.alias)]
         if all(candidate[0].id != alias.id for candidate in candidates):
             candidates.append((alias, entity))
+            self._inflected[inflection_key(alias.alias)].append((entity, alias.first_position))
 
     def find(self, name: str, position: int) -> Entity | None:
         normalized = normalize_entity_name(name)
@@ -598,13 +610,33 @@ class _EntityResolver:
             )
         return next(iter(candidates.values()), None)
 
+    def find_inflected(
+        self, name: str, position: int, entity_type: EntityType | None = None
+    ) -> Entity | None:
+        """The one stored entry whose name `name` is another grammatical form of.
+
+        Several matching entries stay apart: nothing is merged on a guess. A name some
+        entry has as written is never read as another entry's form.
+        """
+        normalized = normalize_entity_name(name)
+        if normalized in self._canonical or normalized in self._aliases:
+            return None
+        matches = {
+            entity.id: entity
+            for entity, name_position in self._inflected.get(inflection_key(name), [])
+            if name_position <= position
+            and entity.first_position <= position
+            and (entity_type is None or entity.type == entity_type.value)
+        }
+        return next(iter(matches.values())) if len(matches) == 1 else None
+
     def find_or_inherit(self, name: str, position: int) -> Entity | None:
         """Find an entity, or create one the model was told about from an earlier volume.
 
         It is created at `position`, its first use in this book, under the canonical
         name it has in the earlier volume; linking at query time joins both.
         """
-        entity = self.find(name, position)
+        entity = self.find(name, position) or self.find_inflected(name, position)
         if entity is not None:
             return entity
         known = self._known.get(normalize_entity_name(name))

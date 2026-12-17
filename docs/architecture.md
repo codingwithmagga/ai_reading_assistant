@@ -212,7 +212,13 @@ letters may differ by a German declension ending (`-e`, `-en`, `-em`, `-er`,
 (a single word after it still needs one), so "Der Tropfende Kessel" is found in
 "im Tropfenden Kessel". A leading definite article is no part of a name's
 identity (`normalize_entity_name`), so "die Dursleys" and "Dursleys" are one
-entity. An entity starts
+entity. A name that matches no stored entry as written is checked once more by
+its inflection-free form (`inflection_key`, the same endings): if exactly one
+stored entry of the same type has a name or alias of that form, the name is that
+entry, so "Goldenen Hirsch" in a later block adds nothing new to "Goldener
+Hirsch"; references from facts, aliases, and relationships resolve the same way.
+Several matching entries, or another type, keep the name apart, and the other
+form is not stored as an alias. An entity starts
 at the first paragraph of the block that names it, whatever paragraph the model
 gave, and so does an alias: only the alias itself is evidence for it, never its
 owner's name, so a later name the model already knows (for example of a
