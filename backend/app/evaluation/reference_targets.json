@@ -18,7 +18,7 @@
       "key": "bert",
       "names": [
         {"name": "Fremder", "at": {"position": 3}},
-        {"name": "der Fremde", "at": {"position": 4}},
+        {"name": "der Fremde", "at": {"position": 3}},
         {"name": "Bert Hansen", "at": {"position": 16}},
         {"name": "Bert", "at": {"position": 16}},
         {"name": "Hansen", "at": {"position": 16}},
@@ -34,7 +34,7 @@
       "key": "leuchtturm",
       "names": [
         {"name": "Leuchtturm", "at": {"position": 4}},
-        {"name": "der Leuchtturm", "at": {"position": 8}},
+        {"name": "der Leuchtturm", "at": {"position": 4}},
         {"name": "Leuchtturm von Kranichsand", "at": {"position": 9}}
       ]
     }

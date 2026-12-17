@@ -1032,3 +1032,14 @@ def test_system_prompt_links_known_entities_only_from_the_paragraphs() -> None:
 
     assert "two known entities are the same one" in prompt
     assert "only when\nthe paragraphs themselves show it" in prompt
+
+
+def test_system_prompt_keeps_aliases_to_names_and_quoted_material_apart() -> None:
+    prompt = load_extraction_system_prompt()
+
+    assert "never a description, a phrase, or a place expression" in prompt
+    assert "new name, return that\nname as an alias" in prompt
+    assert "authors. Never\nattach their names or facts to a character" in prompt
+    assert "Not an\n  unnamed room" in prompt
+    assert "a ring, a letter" not in prompt
+    assert "record it for both" in prompt
