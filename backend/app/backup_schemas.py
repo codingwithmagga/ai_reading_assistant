@@ -63,6 +63,21 @@ class BackupEntityLink(BackupModel):
         )
 
 
+class BackupMergeProposal(BackupModel):
+    """A merge within the book that one extraction block proposed and none confirmed yet."""
+
+    entity_type: EntityType
+    name_a: Name
+    name_b: Name
+    position: Position
+
+    @model_validator(mode="after")
+    def validate_pair(self) -> "BackupMergeProposal":
+        if not self.name_a < self.name_b:
+            raise ValueError("A proposal names two entities in order")
+        return self
+
+
 class BackupChapter(BackupModel):
     index: Position
     start_position: Position
@@ -177,6 +192,8 @@ class BackupBook(BackupModel):
     summary_checkpoints: list[BackupSummaryCheckpoint] = Field(default_factory=list)
     # Backups made before chapter summaries existed lack the field: none until rebuilt.
     chapter_summaries: list[BackupChapterSummary] = Field(default_factory=list)
+    # Backups made before merge proposals existed lack the field: none pending.
+    merge_proposals: list[BackupMergeProposal] = Field(default_factory=list)
     jobs: list[BackupJob]
 
     @model_validator(mode="after")

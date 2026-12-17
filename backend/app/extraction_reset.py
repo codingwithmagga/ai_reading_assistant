@@ -11,6 +11,7 @@ from app.models import (
     Entity,
     EntityAlias,
     EntityLink,
+    EntityMergeProposal,
     Event,
     ExtractionCheckpoint,
     Fact,
@@ -123,6 +124,13 @@ def discard_extraction_range(
             EntityLink.book_b_id == book_id,
             EntityLink.position >= start_position,
             EntityLink.position <= end_position,
+        )
+    )
+    session.execute(
+        delete(EntityMergeProposal).where(
+            EntityMergeProposal.book_id == book_id,
+            EntityMergeProposal.position >= start_position,
+            EntityMergeProposal.position <= end_position,
         )
     )
     # An entity first seen in the range stays while notes outside the range still refer to it.

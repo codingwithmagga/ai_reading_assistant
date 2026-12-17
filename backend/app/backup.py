@@ -16,6 +16,7 @@ from app.backup_schemas import (
     BackupEntityLink,
     BackupFact,
     BackupJob,
+    BackupMergeProposal,
     BackupRelationship,
     BackupSeries,
     BackupSummary,
@@ -35,6 +36,7 @@ from app.models import (
     Entity,
     EntityAlias,
     EntityLink,
+    EntityMergeProposal,
     EntitySummary,
     ExtractionCheckpoint,
     Fact,
@@ -209,6 +211,19 @@ def _export_book(session: Session, book: Book) -> BackupBook:
             )
             for summary in chapter_summaries
         ],
+        merge_proposals=[
+            BackupMergeProposal(
+                entity_type=proposal.entity_type,
+                name_a=proposal.name_a,
+                name_b=proposal.name_b,
+                position=proposal.position,
+            )
+            for proposal in session.scalars(
+                select(EntityMergeProposal)
+                .where(EntityMergeProposal.book_id == book.id)
+                .order_by(EntityMergeProposal.position, EntityMergeProposal.id)
+            )
+        ],
         jobs=[BackupJob.model_validate(job) for job in jobs],
     )
 
@@ -224,6 +239,7 @@ def _is_empty_parsing_failure(session: Session, data: BackupBook, book: Book) ->
         and not data.summaries
         and not data.summary_checkpoints
         and not data.chapter_summaries
+        and not data.merge_proposals
         and bool(data.jobs)
         and all(
             job.type == "parsing"
@@ -395,6 +411,13 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
             or relation.position < max(first.first_position, second.first_position)
         ):
             raise BackupBookError("backup_notes_mismatch")
+    proposal_keys = [
+        (item.entity_type, item.name_a, item.name_b) for item in data.merge_proposals
+    ]
+    if len(set(proposal_keys)) != len(proposal_keys) or any(
+        item.position not in paragraphs for item in data.merge_proposals
+    ):
+        raise BackupBookError("backup_notes_mismatch")
     _validate_summaries(data, chapters, entities)
     for job in data.jobs:
         _validate_job(job, chapters, paragraphs)
@@ -582,6 +605,7 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
     session.execute(delete(EntitySummary).where(EntitySummary.book_id == book.id))
     session.execute(delete(SummaryCheckpoint).where(SummaryCheckpoint.book_id == book.id))
     session.execute(delete(ChapterSummary).where(ChapterSummary.book_id == book.id))
+    session.execute(delete(EntityMergeProposal).where(EntityMergeProposal.book_id == book.id))
     session.execute(delete(Entity).where(Entity.book_id == book.id))
     session.execute(delete(Job).where(Job.book_id == book.id))
     session.flush()
@@ -644,6 +668,10 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
                 **item.model_dump(exclude={"chapter_index"}),
             )
         )
+    session.add_all(
+        EntityMergeProposal(book_id=book.id, **item.model_dump(mode="json"))
+        for item in data.merge_proposals
+    )
     for item in data.jobs:
         values = item.model_dump(exclude={"extraction_checkpoints"})
         job = Job(book_id=book.id, **values)

@@ -146,6 +146,10 @@ Monorepo structure:
   corrections survive re-extraction and restore. A pair is stored in a fixed
   order and carries one correction; deleting a book deletes its corrections
   (see `ISSUE_107_PLAN.md`).
+- `entity_merge_proposals`: id, book_id, entity_type, name_a, name_b, position,
+  created_at. A merge within one book that one extraction block proposed; a
+  later block confirming it creates the merge in `entity_links`. Part of the
+  book in the backup.
 
 Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
 `relationships`; `(book_id, canonical_name)` on `entities`; full-text search

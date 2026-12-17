@@ -22,6 +22,7 @@ from app.models import (
     Entity,
     EntityAlias,
     EntityLink,
+    EntityMergeProposal,
     Fact,
     Paragraph,
     Relationship,
@@ -166,12 +167,15 @@ def _context_entry(
 
 
 def _merge_from(
-    session: Session, entity: Entity, other: Entity, position: int
+    session: Session, entity: Entity, other: Entity, position: int, *, block_start: int
 ) -> DropReason | None:
     """Merge two stored entries of one book from `position` on, unless they must stay apart.
 
-    Before `position` both stay separate entries, so the merge reveals nothing early.
-    Entries of different types, or that the reader kept apart, are not merged.
+    One block that names both as the same only proposes the merge: a single model answer
+    may be a slip that would fuse two people. A later block (its paragraphs start at
+    `block_start`) confirms it. Before `position` both stay separate entries, so the
+    merge reveals nothing early. Entries of different types, or that the reader kept
+    apart, are not merged.
     """
     if entity.type != other.type:
         return DropReason.ALIAS_CONFLICT
@@ -192,15 +196,43 @@ def _merge_from(
         )
     )
     if existing is None:
-        session.add(candidate)
-        session.flush()
-        return None
+        return _propose_or_confirm(session, candidate, position, block_start=block_start)
     if existing.kind == "split":
         return DropReason.ALIAS_CONFLICT
     if existing.position is not None and position < existing.position:
         existing.position = position
         session.flush()
     return DropReason.DUPLICATE
+
+
+def _propose_or_confirm(
+    session: Session, merge: EntityLink, position: int, *, block_start: int
+) -> DropReason | None:
+    proposal = session.scalar(
+        select(EntityMergeProposal).where(
+            EntityMergeProposal.book_id == merge.book_a_id,
+            EntityMergeProposal.entity_type == merge.entity_type,
+            EntityMergeProposal.name_a == merge.name_a,
+            EntityMergeProposal.name_b == merge.name_b,
+        )
+    )
+    if proposal is None:
+        session.add(
+            EntityMergeProposal.between(
+                book_id=merge.book_a_id,
+                entity_type=merge.entity_type,
+                names=(merge.name_a, merge.name_b),
+                position=position,
+            )
+        )
+        session.flush()
+        return None
+    if proposal.position >= block_start:
+        # The same block cannot confirm what it proposed.
+        return DropReason.DUPLICATE
+    session.add(merge)
+    session.flush()
+    return None
 
 
 def _mentions(block_text: str, name: str) -> bool:
@@ -237,6 +269,7 @@ def persist_block_extraction(
     paragraph_texts = [paragraph.text for paragraph in paragraphs]
     if not paragraphs:
         raise ValueError("Eine Extraktion benötigt mindestens einen Absatz.")
+    block_start = min(paragraph.position for paragraph in paragraphs)
     if chapter.book_id != book.id:
         raise ValueError("Das Kapitel gehört nicht zum Buch der Extraktion.")
 
@@ -383,7 +416,9 @@ def persist_block_extraction(
             other = session.get(Entity, existing_alias.entity_id)
         if other is not None and other.id != entity.id:
             # The block names a stored entry as another one: the model links the two.
-            reason = _merge_from(session, entity, other, alias_position)
+            reason = _merge_from(
+                session, entity, other, alias_position, block_start=block_start
+            )
             if reason is None:
                 counts.keep(ItemKind.ALIAS)
                 continue

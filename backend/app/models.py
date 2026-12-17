@@ -148,6 +148,47 @@ class EntityLink(Base):
         )
 
 
+class EntityMergeProposal(Base):
+    """One extraction block named two stored entries of a book as the same.
+
+    A single model answer may be a slip, so the entries are merged (an `EntityLink`)
+    only when a later block confirms it. The proposal stays after that, so discarding
+    only the confirming block leaves it for the next run.
+    """
+
+    __tablename__ = "entity_merge_proposals"
+    __table_args__ = (
+        CheckConstraint("name_a < name_b", name="ck_entity_merge_proposals_pair_order"),
+        CheckConstraint("position >= 0", name="ck_entity_merge_proposals_position"),
+        UniqueConstraint(
+            "book_id", "entity_type", "name_a", "name_b", name="uq_entity_merge_proposals_pair"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    book_id: Mapped[str] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"), nullable=False
+    )
+    entity_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    name_a: Mapped[str] = mapped_column(String(500), nullable=False)
+    name_b: Mapped[str] = mapped_column(String(500), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    @classmethod
+    def between(
+        cls, *, book_id: str, entity_type: str, names: tuple[str, str], position: int
+    ) -> "EntityMergeProposal":
+        name_a, name_b = sorted(names)
+        return cls(
+            book_id=book_id,
+            entity_type=entity_type,
+            name_a=name_a,
+            name_b=name_b,
+            position=position,
+        )
+
+
 class Book(Base):
     __tablename__ = "books"
     __table_args__ = (
