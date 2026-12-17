@@ -170,6 +170,22 @@ class Book(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="uploaded")
     source_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     current_position: Mapped[int | None] = mapped_column(Integer)
+    # Plain columns with inline CHECKs, like the migration: see 0019_book_kind_and_subject.
+    kind: Mapped[str] = mapped_column(
+        String(16),
+        CheckConstraint("kind IN ('fiction', 'nonfiction')", name="ck_books_kind"),
+        nullable=False,
+        default="fiction",
+        server_default="fiction",
+    )
+    subject: Mapped[str | None] = mapped_column(
+        String(32),
+        CheckConstraint(
+            "(kind = 'fiction' AND subject IS NULL)"
+            " OR (kind = 'nonfiction' AND subject IS NOT NULL)",
+            name="ck_books_subject_matches_kind",
+        ),
+    )
 
     series_membership: Mapped[SeriesVolume | None] = relationship(
         back_populates="book",

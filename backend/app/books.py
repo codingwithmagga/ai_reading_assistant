@@ -20,6 +20,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.backup import _lock_library
+from app.book_kind import (
+    has_active_extraction_job,
+    has_extraction_results,
+    invalid_book_kind,
+    parse_kind_and_subject,
+    require_kind_fits_series,
+    require_valid_kind_and_subject,
+)
 from app.config import get_settings
 from app.database import SessionLocal, get_session
 from app.epub_parser import EpubParsingError, parse_epub
@@ -42,6 +50,7 @@ from app.extraction_jobs import (
 from app.extraction_reset import discard_extraction_range
 from app.models import Book, Chapter, Job, Paragraph
 from app.schemas import (
+    BookKindUpdate,
     BookResponse,
     ChapterContentResponse,
     ChapterResponse,
@@ -50,6 +59,7 @@ from app.schemas import (
     JobResponse,
     ReadingProgressResponse,
     ReadingProgressUpdate,
+    ReExtractionRequest,
     UploadResponse,
 )
 
@@ -76,8 +86,11 @@ def upload_book(
     response: Response,
     file: UploadFile = File(...),
     retry_failed: bool = Form(False),
+    kind: str | None = Form(None),
+    subject: str | None = Form(None),
     session: Session = Depends(get_session),
 ) -> UploadResponse:
+    book_kind, book_subject = parse_kind_and_subject(kind, subject)
     settings = get_settings()
     max_upload_bytes = settings.epub_max_upload_bytes
     content = file.file.read(max_upload_bytes + 1)
@@ -145,6 +158,8 @@ def upload_book(
                 title=fallback_title,
                 source_hash=source_hash,
                 status="error",
+                kind=book_kind.value,
+                subject=book_subject.value if book_subject else None,
             )
             session.add(failed_book)
             session.add(
@@ -189,6 +204,8 @@ def upload_book(
             language=parsed.language,
             source_hash=source_hash,
             status="parsing",
+            kind=book_kind.value,
+            subject=book_subject.value if book_subject else None,
         )
     for parsed_chapter in parsed.chapters:
         chapter = Chapter(
@@ -242,6 +259,47 @@ def get_book(book_id: str, session: Session = Depends(get_session)) -> Book:
             status_code=404,
             detail={"code": "book_not_found", "message": "Buch nicht gefunden."},
         )
+    return book
+
+
+@router.patch("/{book_id}", response_model=BookResponse)
+def update_book_kind(
+    book_id: str,
+    payload: BookKindUpdate,
+    session: Session = Depends(get_session),
+) -> Book:
+    """Change kind and subject of a book that has no notes yet.
+
+    A book with notes changes its kind only through re-extraction, because the notes and the
+    checkpoints were made for the old kind.
+    """
+    if session.get_bind().dialect.name == "sqlite":
+        _lock_library(session)
+    book = _require_book(session, book_id)
+    require_valid_kind_and_subject(payload.kind, payload.subject)
+    if has_active_extraction_job(session, book_id):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "extraction_job_active",
+                "message": "Für dieses Buch läuft bereits ein Extraktionsjob.",
+            },
+        )
+    if has_extraction_results(session, book_id):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "book_has_notes",
+                "message": (
+                    "Das Buch hat bereits Notizen. Die Buchart ändert sich nur mit einer "
+                    "neuen Extraktion."
+                ),
+            },
+        )
+    require_kind_fits_series(session, book, payload.kind)
+    book.kind = payload.kind.value
+    book.subject = payload.subject.value if payload.subject else None
+    session.commit()
     return book
 
 
@@ -383,13 +441,18 @@ def start_extraction_job(
 def re_extract_book(
     book_id: str,
     background_tasks: BackgroundTasks,
-    request: ExtractionJobStartRequest | None = None,
+    request: ReExtractionRequest | None = None,
     session: Session = Depends(get_session),
 ) -> Job:
-    """Discard the notes of a chapter range and start a new extraction for it."""
+    """Discard the notes of a chapter range and start a new extraction for it.
+
+    With a kind (and subject), the whole book is extracted again for that kind.
+    """
     if session.get_bind().dialect.name == "sqlite":
         _lock_library(session)
-    _require_book(session, book_id)
+    book = _require_book(session, book_id)
+    if request is not None and (request.kind is not None or request.subject is not None):
+        _apply_kind_change(session, book, request)
     try:
         discarded = discard_extraction_range(
             session,
@@ -416,6 +479,24 @@ def re_extract_book(
 
     background_tasks.add_task(run_extraction_queue_background, session.get_bind())
     return job
+
+
+def _apply_kind_change(session: Session, book: Book, request: ReExtractionRequest) -> None:
+    """Set the new kind on the book, uncommitted: the discard commits it with its deletions."""
+    if request.kind is None:
+        raise invalid_book_kind("Ein Fachgebiet braucht die Angabe der Buchart.")
+    require_valid_kind_and_subject(request.kind, request.subject)
+    if request.min_chapter_index != 0 or request.max_chapter_index is not None:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "kind_change_needs_whole_book",
+                "message": "Die Buchart ändert sich nur bei einer Extraktion des ganzen Buchs.",
+            },
+        )
+    require_kind_fits_series(session, book, request.kind)
+    book.kind = request.kind.value
+    book.subject = request.subject.value if request.subject else None
 
 
 def _job_action_error(error: Exception) -> HTTPException:
@@ -589,6 +670,8 @@ def _upload_response(book: Book, session: Session, *, reused: bool) -> UploadRes
         series_id=book.series_id,
         series_name=book.series_name,
         series_volume=book.series_volume,
+        kind=book.kind,
+        subject=book.subject,
         source_hash=book.source_hash,
         reused=reused,
         error=parsing_job.error if parsing_job is not None else None,

@@ -10,8 +10,9 @@ from pydantic import (
     model_validator,
 )
 
+from app.book_kind import kind_and_subject_problem
 from app.extraction_schemas import EntityType, FactKind
-from app.schemas import SERIES_NAME_MAX_LENGTH
+from app.schemas import SERIES_NAME_MAX_LENGTH, BookKind, BookSubject
 
 Position = Annotated[int, Field(strict=True, ge=0, le=2**63 - 1)]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=500, pattern=r"\S")]
@@ -163,6 +164,9 @@ class BackupBook(BackupModel):
     # Backups made before series existed lack both fields: no series.
     series_name: str | None = None
     series_volume: Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)] | None = None
+    # Backups made before non-fiction books existed lack both fields: a novel.
+    kind: BookKind = BookKind.FICTION
+    subject: BookSubject | None = None
     chapters: list[BackupChapter]
     entities: list[BackupEntity]
     facts: list[BackupFact]
@@ -174,6 +178,13 @@ class BackupBook(BackupModel):
     # Backups made before chapter summaries existed lack the field: none until rebuilt.
     chapter_summaries: list[BackupChapterSummary] = Field(default_factory=list)
     jobs: list[BackupJob]
+
+    @model_validator(mode="after")
+    def validate_kind_and_subject(self) -> "BackupBook":
+        problem = kind_and_subject_problem(self.kind, self.subject)
+        if problem is not None:
+            raise ValueError(problem)
+        return self
 
 
 class LibraryBackup(BackupModel):
@@ -189,6 +200,7 @@ class LibraryBackup(BackupModel):
         if len(set(names)) != len(names):
             raise ValueError("Duplicate series name")
         volumes: set[tuple[str, int]] = set()
+        kinds: dict[str, BookKind] = {}
         for book in self.books:
             if (book.series_name is None) != (book.series_volume is None):
                 raise ValueError("A series needs a name and a volume")
@@ -198,6 +210,8 @@ class LibraryBackup(BackupModel):
             if key[0] not in names or key in volumes:
                 raise ValueError("Unknown series or duplicate volume")
             volumes.add(key)
+            if kinds.setdefault(key[0], book.kind) != book.kind:
+                raise ValueError("A series cannot mix fiction and non-fiction")
         return self
 
     @model_validator(mode="after")

@@ -115,7 +115,11 @@ Monorepo structure:
 ## 6. Data model (SQLite)
 
 - `books`: id, title, author, language, created_at, status
-  (`uploaded|parsing|extracting|ready|error`), source_hash
+  (`uploaded|parsing|extracting|ready|error`), source_hash, kind
+  (`fiction|nonfiction`, default `fiction`), subject (`programming|finance`;
+  required for non-fiction, `null` for fiction; the list lives in the
+  `BookSubject` enum). Both are plain added columns, so existing books are
+  fiction; a CHECK keeps kind and subject consistent. See `NONFICTION_PLAN.md`.
 - `chapters`: id, book_id, index, title, start_position, end_position
 - `paragraphs`: id, book_id, chapter_id, position, text
 - `entities`: id, book_id, type
@@ -331,14 +335,29 @@ block-setting compatibility checks.
   paragraphs. Identical uploads reuse the existing record. The optional
   multipart `retry_failed=true` retries only an empty failed-parsing record,
   retaining its book ID; successfully parsed books and extraction data are
-  never replaced by this option.
+  never replaced by this option. The optional multipart fields `kind`
+  (`fiction|nonfiction`, default `fiction`) and `subject` set the book kind;
+  non-fiction requires a subject and fiction must not have one (HTTP 422
+  `invalid_book_kind`). An upload that reuses an existing record never changes
+  its kind or subject.
 - `GET /books`, `GET /books/{id}`, `DELETE /books/{id}`. Books report
-  `series_id`, `series_name`, and `series_volume` (all `null` without a series).
+  `series_id`, `series_name`, and `series_volume` (all `null` without a series),
+  and `kind` and `subject`.
+- `PATCH /books/{id} {kind, subject}` changes kind and subject. Errors:
+  `book_not_found` (HTTP 404), `invalid_book_kind` (HTTP 422),
+  `extraction_job_active` while an extraction job is pending, running, or paused,
+  `book_has_notes` once the book has entities, facts, or extraction checkpoints
+  (the kind of such a book changes only through re-extraction), and
+  `series_kind_mismatch` if another volume of its series has the other kind
+  (all HTTP 409).
 - `GET /series`, `POST /series {name}`, `PATCH /series/{id} {name}`,
   `DELETE /series/{id}` (its books stay). `PUT /books/{id}/series
   {series_id, volume}` places or moves a book; `DELETE /books/{id}/series`
-  removes it from its series. Errors: `series_not_found`, `book_not_found`
-  (HTTP 404), `series_name_taken` and `series_volume_taken` (HTTP 409); a volume
+  removes it from its series. A series never mixes kinds: adding a book of
+  another kind than the series' volumes is refused with `series_kind_mismatch`.
+  Errors: `series_not_found`, `book_not_found`
+  (HTTP 404), `series_name_taken`, `series_volume_taken`, and
+  `series_kind_mismatch` (HTTP 409); a volume
   below 1 is a validation error (HTTP 422). How series change the notes
   responses is described under lookup above and in `ISSUE_106_PLAN.md`.
 - `GET /books/{id}/entity-links?position=` lists the manual corrections whose
@@ -361,7 +380,11 @@ block-setting compatibility checks.
   checkpoints of a chapter range, then start a new extraction for it; same
   optional range fields; the range grows to cover every overlapping job, and the
   returned job shows the actual range; book text and reading position are kept;
-  HTTP 409 while a job is pending or running)
+  HTTP 409 while a job is pending or running). The optional `kind` and
+  `subject` give the book a new kind in the same transaction as the discard;
+  they follow the rules of `PATCH /books/{id}`, are only accepted for the whole
+  book (`min_chapter_index` 0, no `max_chapter_index`; otherwise HTTP 422
+  `kind_change_needs_whole_book`), and a `subject` needs a `kind`.
 - `POST /books/{id}/extraction-jobs/{job_id}/pause`, `.../resume`, and
   `.../cancel {keep_notes}`: a queued job is paused or cancelled at once; a
   running one records a stop request that its worker honors before the next
@@ -421,10 +444,14 @@ block-setting compatibility checks.
   mismatched books and active jobs with HTTP 409, and oversized backups with
   HTTP 413. No partial restore is performed. Restore also replaces the series
   assignment of the restored books (series are created by name or reused; a
-  backup made before series existed leaves the books without one) and the
+  backup made before series existed leaves the books without one), the kind and
+  subject of the books (a backup made before they existed restores fiction; an
+  invalid combination, or a series with mixed kinds, is rejected with HTTP 422),
+  and the
   manual entry corrections that involve a restored book. A volume
   number that a book outside the backup already holds is refused with
-  `backup_series_conflict` (HTTP 409).
+  `backup_series_conflict` (HTTP 409). A restored book whose kind differs from a volume of the existing series
+  that is not in the backup is refused with `backup_series_kind_mismatch` (HTTP 409).
 - A parser update can change the chapter layout of a newly uploaded copy of an
   EPUB. Existing books are reused by source hash and are not automatically
   reparsed, so their saved positions and extraction checkpoints are not

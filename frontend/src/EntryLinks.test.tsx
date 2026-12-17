@@ -15,6 +15,8 @@ const seriesBook: api.Book = {
   series_id: "series-1",
   series_name: "Die Saga",
   series_volume: 2,
+  kind: "fiction",
+  subject: null,
 };
 
 const chapter = {

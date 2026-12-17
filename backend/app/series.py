@@ -3,9 +3,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.book_kind import require_kind_fits_series
 from app.database import get_session
 from app.models import Book, Series, SeriesVolume
 from app.schemas import (
+    BookKind,
     BookResponse,
     SeriesCreate,
     SeriesResponse,
@@ -111,6 +113,7 @@ def set_book_series(
     )
     if holder is not None:
         raise _volume_taken()
+    require_kind_fits_series(session, book, BookKind(book.kind), series_id=series.id)
 
     if book.series_membership is None:
         book.series_membership = SeriesVolume(series=series, volume=payload.volume)

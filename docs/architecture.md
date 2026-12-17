@@ -33,6 +33,11 @@ to help contributors navigate the code.
   endpoints.
 - `app/series.py` provides series management and the place of a book in a
   series (`series` and `series_volumes` tables).
+- `app/book_kind.py` holds the rules for a book's kind and subject (the
+  `BookKind` and `BookSubject` enums are in `app/schemas.py`): non-fiction needs
+  a subject, fiction has none, kind changes need no active job and no notes, and
+  a series never mixes kinds. Upload, `PATCH /books/{id}`, re-extraction, series
+  assignment, and backup all use them.
 - `app/book_queries.py` provides entity, lookup, recap, and position-bounded
   notes-export endpoints.
 - `app/entity_resolution.py` selects the extraction context (for books in a

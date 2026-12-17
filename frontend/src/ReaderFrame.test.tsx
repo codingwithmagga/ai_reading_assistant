@@ -25,6 +25,8 @@ const book: api.Book = {
   series_id: null,
   series_name: null,
   series_volume: null,
+  kind: "fiction",
+  subject: null,
 };
 
 const chapters = [0, 1].map((index) => ({

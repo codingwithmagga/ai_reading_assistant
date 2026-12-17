@@ -491,3 +491,53 @@ def test_entity_link_constraints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
             ).scalars().all() == ["split-in-book"]
     finally:
         engine.dispose()
+
+
+def test_book_kind_migration_keeps_books_and_their_notes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'kind.db').as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    command.upgrade(config, "0018_entity_link_position")
+
+    engine = create_database_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO books (id, title, created_at, status, source_hash) "
+                "VALUES ('book', 'Test', '2026-01-01', 'parsed', 'hash')"
+            ))
+            connection.execute(text(
+                "INSERT INTO entities (id, book_id, type, canonical_name, first_position) "
+                "VALUES ('entity', 'book', 'person', 'Marta', 0)"
+            ))
+
+        command.upgrade(config, "head")
+
+        with engine.begin() as connection:
+            row = connection.exec_driver_sql("SELECT kind, subject FROM books").one()
+            assert tuple(row) == ("fiction", None)
+            assert connection.exec_driver_sql("SELECT id FROM entities").scalar_one() == "entity"
+            connection.exec_driver_sql(
+                "UPDATE books SET kind = 'nonfiction', subject = 'finance'"
+            )
+        for statement in (
+            "UPDATE books SET kind = 'poetry'",
+            "UPDATE books SET kind = 'nonfiction', subject = NULL",
+            "UPDATE books SET kind = 'fiction', subject = 'finance'",
+        ):
+            with pytest.raises(IntegrityError), engine.begin() as connection:
+                connection.exec_driver_sql(statement)
+
+        command.downgrade(config, "0018_entity_link_position")
+
+        with engine.begin() as connection:
+            columns = {column["name"] for column in inspect(connection).get_columns("books")}
+            assert not {"kind", "subject"} & columns
+            assert connection.exec_driver_sql("SELECT id FROM entities").scalar_one() == "entity"
+    finally:
+        engine.dispose()

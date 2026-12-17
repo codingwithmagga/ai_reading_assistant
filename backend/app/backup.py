@@ -166,6 +166,8 @@ def _export_book(session: Session, book: Book) -> BackupBook:
         current_position=book.current_position,
         series_name=book.series_name,
         series_volume=book.series_volume,
+        kind=book.kind,
+        subject=book.subject,
         chapters=_chapters(session, book),
         entities=[BackupEntity.model_validate(entity) for entity in entities],
         facts=[
@@ -589,6 +591,8 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
     book.created_at = data.created_at
     book.status = data.status
     book.current_position = data.current_position
+    book.kind = data.kind.value
+    book.subject = data.subject.value if data.subject else None
     entity_map = {}
     for item in data.entities:
         entity = Entity(
@@ -671,6 +675,21 @@ def _check_series_conflicts(
                 409,
                 "backup_series_conflict",
                 "A volume number in the backup is already used by another book.",
+            )
+        mixed = session.scalar(
+            select(SeriesVolume.book_id)
+            .join(Book, Book.id == SeriesVolume.book_id)
+            .where(
+                SeriesVolume.series_id == series.id,
+                SeriesVolume.book_id.not_in(restored_ids),
+                Book.kind != item.kind.value,
+            )
+        )
+        if mixed is not None:
+            raise _error(
+                409,
+                "backup_series_kind_mismatch",
+                "A series in the backup contains books of another kind.",
             )
 
 
