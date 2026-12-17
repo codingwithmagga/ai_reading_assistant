@@ -200,7 +200,9 @@ def normalize_extraction(
 
     kept_entities = []
     for entity in normalized.entities:
-        known_match = _resolve_known_name(entity.canonical_name, candidates)
+        known_match = _resolve_known_name(
+            entity.canonical_name, candidates
+        ) or _resolve_inflected_name(entity.canonical_name, candidates, entity.entity_type)
         if known_match is not None:
             canonical, entity_type = known_match
             entity.canonical_name = canonical
@@ -224,7 +226,7 @@ def normalize_extraction(
         for entity in normalized.entities:
             if normalize_entity_name(entity.canonical_name) == normalized_name:
                 return entity.canonical_name, entity.entity_type
-        return None
+        return _resolve_inflected_name(name, candidates)
 
     def unresolved_reason(name: str) -> DropReason:
         if len(candidates.get(normalize_entity_name(name), [])) > 1:
@@ -356,6 +358,28 @@ def _resolve_known_name(
     return None
 
 
+def _resolve_inflected_name(
+    name: str,
+    candidates: dict[str, list[tuple[str, EntityType]]],
+    entity_type: EntityType | None = None,
+) -> tuple[str, EntityType] | None:
+    """The one candidate that `name` is another grammatical form of, if any.
+
+    A name some candidate has as written is settled by that alone, ambiguous or not.
+    """
+    if normalize_entity_name(name) in candidates:
+        return None
+    key = inflection_key(name)
+    matches = {
+        candidate
+        for candidate_name, named in candidates.items()
+        if inflection_key(candidate_name) == key
+        for candidate in named
+        if entity_type is None or candidate[1] == entity_type
+    }
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
 def validate_chapter_references(
     result: ChapterExtraction,
     paragraphs: list[ChapterParagraph],
@@ -458,7 +482,13 @@ def _inflected_name_pattern(needle: str) -> re.Pattern[str] | None:
 def _inflected_word(word: str) -> tuple[str, bool]:
     if len(word) < _MIN_INFLECTED_STEM or not word.isalpha():
         return re.escape(word), False
-    stem = next(
+    return re.escape(_word_stem(word)) + "(?:" + "|".join(_INFLECTION_ENDINGS) + ")?", True
+
+
+def _word_stem(word: str) -> str:
+    if len(word) < _MIN_INFLECTED_STEM or not word.isalpha():
+        return word
+    return next(
         (
             word[: -len(ending)]
             for ending in _INFLECTION_ENDINGS
@@ -466,7 +496,15 @@ def _inflected_word(word: str) -> tuple[str, bool]:
         ),
         word,
     )
-    return re.escape(stem) + "(?:" + "|".join(_INFLECTION_ENDINGS) + ")?", True
+
+
+def inflection_key(name: str) -> str:
+    """The identity of a name regardless of its grammatical form.
+
+    "Goldener Hirsch" and "Goldenen Hirsch" share it; words shorter than the minimum
+    stem are kept as written, as in `text_names`.
+    """
+    return " ".join(_word_stem(word) for word in normalize_entity_name(name).split())
 
 
 def _starts_as_a_name(name: str) -> bool:

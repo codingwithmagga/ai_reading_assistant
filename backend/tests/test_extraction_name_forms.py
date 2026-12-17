@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.entity_resolution import persist_block_extraction
 from app.extraction_jobs import create_extraction_job, process_extraction_job
 from app.extraction_schemas import (
     ChapterExtraction,
@@ -19,7 +20,7 @@ from app.extraction_schemas import (
     validate_chapter_references,
 )
 from app.extraction_yield import DropReason, ExtractionYield
-from app.models import Book, Chapter, Entity, EntityAlias, Paragraph
+from app.models import Book, Chapter, Entity, EntityAlias, Fact, Paragraph
 from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
 from tests.summary_fakes import RecordingSummarizer
 from tests.test_openai_extractor import FakeResponses
@@ -210,3 +211,157 @@ def test_name_with_an_article_resolves_to_the_known_entity() -> None:
 
     assert normalized.entities == []
     assert [fact.entity_name for fact in normalized.facts] == ["Dursleys"]
+
+
+@pytest.mark.parametrize(
+    ("entity_type", "expected_entities", "expected_fact_owner"),
+    [("place", [], "Goldener Hirsch"), ("object", ["Goldenen Hirsch"], "Goldenen Hirsch")],
+)
+def test_inflected_name_resolves_to_the_known_entity_of_its_type(
+    entity_type: str, expected_entities: list[str], expected_fact_owner: str
+) -> None:
+    fact = "Sie saßen lange im Goldenen Hirsch."
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [{"canonical_name": "Goldenen Hirsch", "entity_type": entity_type}],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "Goldenen Hirsch",
+                    "text": fact,
+                    "source_excerpt": fact,
+                    "kind": "event",
+                }
+            ],
+            "relationships": [],
+        }
+    )
+
+    normalized = normalize_extraction(
+        result,
+        [ChapterParagraph(reference="p0", text=fact)],
+        [KnownEntity(canonical_name="Goldener Hirsch", entity_type="place")],
+    )
+
+    assert [entity.canonical_name for entity in normalized.entities] == expected_entities
+    assert [item.entity_name for item in normalized.facts] == [expected_fact_owner]
+
+
+INN_TEXTS = [
+    "Der Goldene Hirsch war voll.",
+    "Sie saßen lange im Goldenen Hirsch.",
+]
+
+
+def _inn_book(session: Session, texts: list[str]) -> Book:
+    book = Book(title="Gasthaus", source_hash="d" * 64, status="parsed")
+    chapter = Chapter(
+        book=book, index=0, start_position=0, end_position=len(texts) - 1, title="Eins"
+    )
+    for position, text in enumerate(texts):
+        book.paragraphs.append(Paragraph(chapter=chapter, position=position, text=text))
+    session.add(book)
+    session.commit()
+    return book
+
+
+def _extract_paragraph_by_paragraph(session: Session, book: Book, answers: list[dict]) -> None:
+    settings = Settings(
+        _env_file=None, extraction_max_paragraphs_per_block=1, openai_max_attempts=1
+    )
+    job = create_extraction_job(session, book.id)
+    process_extraction_job(
+        session,
+        job.id,
+        extractor=OpenAIChapterExtractor(
+            settings,
+            client=cast(ResponsesAPI, FakeResponses([json.dumps(answer) for answer in answers])),
+        ),
+        settings=settings,
+        summarizer=RecordingSummarizer(),
+    )
+
+
+def _entity_answer(name: str, entity_type: str, fact: str | None = None) -> dict:
+    facts = (
+        [{"entity_name": name, "text": fact, "source_excerpt": fact, "kind": "event"}]
+        if fact
+        else []
+    )
+    return {
+        "entities": [{"canonical_name": name, "entity_type": entity_type}],
+        "aliases": [],
+        "facts": facts,
+        "relationships": [],
+    }
+
+
+def test_inflected_name_of_a_stored_entry_is_that_entry(session: Session) -> None:
+    book = _inn_book(session, INN_TEXTS)
+
+    _extract_paragraph_by_paragraph(
+        session,
+        book,
+        [
+            _entity_answer("Goldener Hirsch", "place"),
+            _entity_answer("Goldenen Hirsch", "place", "Sie saßen lange im Goldenen Hirsch."),
+        ],
+    )
+
+    entity = session.scalars(select(Entity)).one()
+    assert (entity.canonical_name, entity.first_position) == ("Goldener Hirsch", 0)
+    assert session.scalars(select(EntityAlias)).all() == []
+    assert [fact.entity_id for fact in session.scalars(select(Fact))] == [entity.id]
+
+
+def test_inflected_name_of_another_type_stays_its_own_entry(session: Session) -> None:
+    book = _inn_book(session, INN_TEXTS)
+
+    _extract_paragraph_by_paragraph(
+        session,
+        book,
+        [_entity_answer("Goldener Hirsch", "place"), _entity_answer("Goldenen Hirsch", "object")],
+    )
+
+    assert sorted(
+        (entity.canonical_name, entity.type) for entity in session.scalars(select(Entity))
+    ) == [("Goldenen Hirsch", "object"), ("Goldener Hirsch", "place")]
+
+
+def test_inflected_name_matching_two_stored_entries_merges_neither(session: Session) -> None:
+    # Two stored names of one stem can come from an earlier run or a restore.
+    book = _inn_book(session, ["Goldener Hirsch.", "Goldenes Hirsch.", *INN_TEXTS[1:]])
+    for position, name in enumerate(["Goldener Hirsch", "Goldenes Hirsch"]):
+        session.add(
+            Entity(book_id=book.id, type="place", canonical_name=name, first_position=position)
+        )
+    session.commit()
+
+    persist_block_extraction(
+        session,
+        book=book,
+        chapter=book.chapters[0],
+        paragraphs=[book.paragraphs[2]],
+        extraction=ChapterExtraction.model_validate(_entity_answer("Goldenen Hirsch", "place")),
+    )
+
+    assert sorted(entity.canonical_name for entity in session.scalars(select(Entity))) == [
+        "Goldenen Hirsch",
+        "Goldener Hirsch",
+        "Goldenes Hirsch",
+    ]
+
+
+def test_short_words_are_compared_only_as_written(session: Session) -> None:
+    book = _inn_book(session, ["Ein Bär lief vorbei.", "Dann kamen die Bären."])
+
+    _extract_paragraph_by_paragraph(
+        session,
+        book,
+        [_entity_answer("Bär", "concept"), _entity_answer("Bären", "concept")],
+    )
+
+    assert sorted(entity.canonical_name for entity in session.scalars(select(Entity))) == [
+        "Bär",
+        "Bären",
+    ]
