@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
@@ -14,6 +15,18 @@ SeriesName = Annotated[
 ]
 
 
+class BookKind(StrEnum):
+    FICTION = "fiction"
+    NONFICTION = "nonfiction"
+
+
+class BookSubject(StrEnum):
+    """The subjects a non-fiction book can have; a new subject is a new member."""
+
+    PROGRAMMING = "programming"
+    FINANCE = "finance"
+
+
 class BookResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -26,6 +39,13 @@ class BookResponse(BaseModel):
     series_id: str | None = None
     series_name: str | None = None
     series_volume: int | None = None
+    kind: BookKind
+    subject: BookSubject | None
+
+
+class BookKindUpdate(BaseModel):
+    kind: BookKind
+    subject: BookSubject | None = None
 
 
 class SeriesCreate(BaseModel):
@@ -105,6 +125,13 @@ class ReadingProgressUpdate(BaseModel):
 class ExtractionJobStartRequest(BaseModel):
     min_chapter_index: int = Field(default=0, strict=True, ge=0)
     max_chapter_index: int | None = Field(default=None, strict=True, ge=0)
+
+
+class ReExtractionRequest(ExtractionJobStartRequest):
+    """A re-extraction can also give the book a new kind; both fields are given or omitted."""
+
+    kind: BookKind | None = None
+    subject: BookSubject | None = None
 
 
 class ExtractionJobCancelRequest(BaseModel):

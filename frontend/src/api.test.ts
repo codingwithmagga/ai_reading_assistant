@@ -111,6 +111,8 @@ describe("series API client", () => {
     series_id: "s1",
     series_name: "Saga",
     series_volume: 2,
+    kind: "fiction",
+    subject: null,
   };
 
   it("lists and creates series and validates the responses", async () => {
@@ -156,6 +158,29 @@ describe("series API client", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...seriesBook, series_volume: 0 }))),
+    );
+
+    await expect(setBookSeries("b", "s1", 1)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("accepts a non-fiction book with a subject", async () => {
+    const book = { ...seriesBook, kind: "nonfiction", subject: "finance" };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(book))));
+
+    await expect(setBookSeries("b", "s1", 2)).resolves.toEqual(book);
+  });
+
+  it.each([
+    ["no kind", { kind: undefined }],
+    ["no subject", { subject: undefined }],
+    ["an unknown kind", { kind: "poetry" }],
+    ["an unknown subject", { kind: "nonfiction", subject: "cooking" }],
+    ["non-fiction without a subject", { kind: "nonfiction", subject: null }],
+    ["fiction with a subject", { kind: "fiction", subject: "finance" }],
+  ])("rejects a book with %s", async (_name, changes) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...seriesBook, ...changes }))),
     );
 
     await expect(setBookSeries("b", "s1", 1)).rejects.toBeInstanceOf(ApiError);
@@ -882,6 +907,8 @@ describe("notes API client", () => {
           series_id: null,
           series_name: null,
           series_volume: null,
+          kind: "fiction",
+          subject: null,
         },
       ]),
       JSON.stringify({
@@ -894,6 +921,8 @@ describe("notes API client", () => {
         series_id: null,
         series_name: null,
         series_volume: null,
+        kind: "fiction",
+        subject: null,
         source_hash: "hash",
         reused: false,
         error: null,
@@ -968,6 +997,8 @@ describe("notes API client", () => {
         series_id: null,
         series_name: null,
         series_volume: null,
+        kind: "fiction",
+        subject: null,
         source_hash: "hash",
         reused: false,
         error: null,

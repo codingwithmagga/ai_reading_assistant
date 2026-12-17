@@ -71,13 +71,21 @@ export function isArrayOf<T>(
   return Array.isArray(value) && value.every(isItem);
 }
 
+function isBookKindWithSubject(kind: unknown, subject: unknown): boolean {
+  if (kind === "fiction") {
+    return subject === null;
+  }
+  return kind === "nonfiction" && (subject === "programming" || subject === "finance");
+}
+
 export function isBook(value: unknown): value is Book & Record<string, unknown> {
   return isRecord(value) && isString(value.id) && isString(value.title) &&
     isNullableString(value.author) && isNullableString(value.language) &&
     isString(value.created_at) && isString(value.status) &&
     isNullableString(value.series_id) && isNullableString(value.series_name) &&
     (value.series_volume === null ||
-      (isNonNegativeInteger(value.series_volume) && value.series_volume >= 1));
+      (isNonNegativeInteger(value.series_volume) && value.series_volume >= 1)) &&
+    isBookKindWithSubject(value.kind, value.subject);
 }
 export function isSeries(value: unknown): value is Series {
   return isRecord(value) && isString(value.id) && isString(value.name) &&

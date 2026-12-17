@@ -1,3 +1,6 @@
+export type BookKind = "fiction" | "nonfiction";
+export type BookSubject = "programming" | "finance";
+
 export interface Book {
   id: string;
   title: string;
@@ -8,6 +11,8 @@ export interface Book {
   series_id: string | null;
   series_name: string | null;
   series_volume: number | null;
+  kind: BookKind;
+  subject: BookSubject | null;
 }
 
 export interface Series {
