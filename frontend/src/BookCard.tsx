@@ -1,14 +1,16 @@
 import { useId, useState } from "react";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { Button, Card, IconButton, Menu, MenuItem, Typography } from "@mui/material";
+import { Button, Card, Chip, IconButton, Menu, MenuItem, Typography } from "@mui/material";
 import { Book } from "./api";
 import { Copy, getStatusLabel } from "./i18n";
+import { BookKindDialog } from "./BookKindDialog";
 import { CancelExtractionDialog } from "./CancelExtractionDialog";
 import { ExtractionDialog } from "./ExtractionDialog";
 import { ReExtractDialog } from "./ReExtractDialog";
 import { ExtractionStatus } from "./ExtractionStatus";
 import { SeriesDialog } from "./SeriesDialog";
 import { StatusNotice } from "./StatusNotice";
+import { useBookKind } from "./useBookKind";
 import { useBookSeries } from "./useBookSeries";
 import { useExtraction } from "./useExtraction";
 
@@ -18,6 +20,7 @@ export function BookCard({
   onOpen,
   onDelete,
   onSeriesChanged,
+  onKindChanged,
   onJobPhaseChanged,
   openDisabled,
   deleteDisabled,
@@ -28,6 +31,7 @@ export function BookCard({
   onOpen: () => void;
   onDelete: () => void;
   onSeriesChanged: () => void;
+  onKindChanged: () => void;
   onJobPhaseChanged: () => void;
   openDisabled: boolean;
   deleteDisabled: boolean;
@@ -37,6 +41,11 @@ export function BookCard({
   const menuId = useId();
   const extraction = useExtraction(book, copy, onJobPhaseChanged);
   const series = useBookSeries(book, copy, onSeriesChanged);
+  const bookKind = useBookKind(book, copy, extraction, onKindChanged);
+  const kindLabel =
+    book.subject === null
+      ? copy.bookKindNovel
+      : `${copy.bookKindNonfiction} · ${copy.bookSubjects[book.subject]}`;
 
   return (
     <Card component="li" variant="outlined" className="book-card">
@@ -53,6 +62,7 @@ export function BookCard({
                 .replace("{name}", book.series_name)
                 .replace("{volume}", String(book.series_volume))}
         </Typography>
+        <Chip size="small" variant="outlined" label={kindLabel} />
       </div>
       <div className="book-card-actions">
         <Button variant="contained" onClick={onOpen} disabled={openDisabled}>
@@ -126,6 +136,15 @@ export function BookCard({
             {copy.assignSeries}
           </MenuItem>
           <MenuItem
+            disabled={extraction.loading || extraction.starting || extraction.jobBlocksKindChange}
+            onClick={() => {
+              setMenuAnchor(null);
+              bookKind.openDialog();
+            }}
+          >
+            {copy.changeBookKind}
+          </MenuItem>
+          <MenuItem
             disabled={deleteDisabled}
             sx={{ color: "error.main" }}
             onClick={() => {
@@ -143,6 +162,7 @@ export function BookCard({
       <ReExtractDialog book={book} copy={copy} extraction={extraction} />
       <CancelExtractionDialog copy={copy} extraction={extraction} />
       <SeriesDialog book={book} copy={copy} series={series} />
+      <BookKindDialog book={book} copy={copy} bookKind={bookKind} />
     </Card>
   );
 }

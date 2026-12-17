@@ -25,6 +25,7 @@ import {
   reExtractBook,
   startExtractionJob,
   uploadBook,
+  updateBookKind,
   getEntityLinks,
   mergeEntries,
   detachEntry,
@@ -1013,6 +1014,91 @@ describe("notes API client", () => {
     expect(url).toBe("/api/books");
     expect(options.body.get("file")).toBe(file);
     expect(options.body.get("retry_failed")).toBe("true");
+  });
+
+  it("sends the book kind and, for non-fiction, the subject with the EPUB", async () => {
+    const stored = {
+      id: "book-id", title: "Book", author: null, language: "en",
+      created_at: "2026-11-10T00:00:00Z", status: "parsed", series_id: null,
+      series_name: null, series_volume: null, kind: "nonfiction", subject: "finance",
+      source_hash: "hash", reused: false, error: null,
+    };
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify(stored), { status: 200 })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File(["epub"], "book.epub");
+
+    await uploadBook(file);
+    await uploadBook(file, false, { kind: "nonfiction", subject: "finance" });
+
+    const [, novelRequest] = fetchMock.mock.calls[0];
+    expect(novelRequest.body.get("kind")).toBe("fiction");
+    expect(novelRequest.body.has("subject")).toBe(false);
+    const [, guideRequest] = fetchMock.mock.calls[1];
+    expect(guideRequest.body.get("kind")).toBe("nonfiction");
+    expect(guideRequest.body.get("subject")).toBe("finance");
+  });
+
+  it("changes the book kind and validates the returned book", async () => {
+    const stored = {
+      id: "book/one", title: "Book", author: null, language: "en",
+      created_at: "2026-11-10T00:00:00Z", status: "parsed", series_id: null,
+      series_name: null, series_volume: null, kind: "nonfiction", subject: "programming",
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(stored)))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...stored, subject: null })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        detail: { code: "series_kind_mismatch", message: "backend text" },
+      }), { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const choice = { kind: "nonfiction", subject: "programming" } as const;
+
+    await expect(updateBookKind("book/one", choice)).resolves.toEqual(stored);
+    expect(fetchMock).toHaveBeenCalledWith("/api/books/book%2Fone", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "nonfiction", subject: "programming" }),
+    });
+    await expect(updateBookKind("book/one", choice)).rejects.toThrow(
+      "The server returned an invalid response.",
+    );
+    await expect(updateBookKind("book/one", choice)).rejects.toMatchObject({
+      code: "series_kind_mismatch",
+    });
+  });
+
+  it("sends a new kind with a whole-book re-extraction", async () => {
+    const job = {
+      id: "job-id", book_id: "book-id", type: "extraction", status: "pending",
+      progress: 0, min_chapter_index: 0, max_chapter_index: null,
+      last_completed_chapter_index: null, last_completed_block_index: null,
+      error_code: null, error: null, input_tokens: 0, output_tokens: 0,
+      lease_expires_at: null, paused: false, stop_request: null, skipped_blocks: 0,
+      dropped_items: 0, skipped_summaries: 0, created_at: "2026-11-11T00:00:00Z",
+    };
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify(job), { status: 202 })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await reExtractBook("book-id", 0, null, { kind: "nonfiction", subject: "finance" });
+    await reExtractBook("book-id", 0, null, { kind: "fiction", subject: null });
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      min_chapter_index: 0, max_chapter_index: null, kind: "nonfiction", subject: "finance",
+    });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      min_chapter_index: 0, max_chapter_index: null, kind: "fiction",
+    });
+    expect(() =>
+      reExtractBook("book-id", 1, null, { kind: "fiction", subject: null }),
+    ).toThrow(RangeError);
+    expect(() =>
+      reExtractBook("book-id", 0, 2, { kind: "fiction", subject: null }),
+    ).toThrow(RangeError);
   });
 
   it("rejects malformed nested lookup facts in successful responses", async () => {

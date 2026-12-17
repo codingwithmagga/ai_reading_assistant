@@ -29,6 +29,7 @@ import type {
   NotesExportResponse,
   EntityLink,
 } from "../apiTypes";
+import { isBookSubject } from "./bookKinds";
 
 export interface ApiErrorDetail {
   code?: string;
@@ -75,7 +76,7 @@ function isBookKindWithSubject(kind: unknown, subject: unknown): boolean {
   if (kind === "fiction") {
     return subject === null;
   }
-  return kind === "nonfiction" && (subject === "programming" || subject === "finance");
+  return kind === "nonfiction" && isBookSubject(subject);
 }
 
 export function isBook(value: unknown): value is Book & Record<string, unknown> {

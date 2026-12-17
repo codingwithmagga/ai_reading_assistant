@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { ApiError, uploadBook } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
+import { useBookKindChoice } from "./useBookKindChoice";
 
 export function useUpload(copy: Copy, onUploaded: () => Promise<void>) {
   const [uploading, setUploading] = useState(false);
@@ -10,10 +11,12 @@ export function useUpload(copy: Copy, onUploaded: () => Promise<void>) {
   const [importFailed, setImportFailed] = useState(false);
   const [retryFailed, setRetryFailed] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const kindFields = useBookKindChoice();
+  const { choice: kindChoice, reset: resetKindChoice } = kindFields;
 
   async function submitUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedFile || uploading) {
+    if (!selectedFile || !kindChoice || uploading) {
       return;
     }
     const form = event.currentTarget;
@@ -21,7 +24,7 @@ export function useUpload(copy: Copy, onUploaded: () => Promise<void>) {
     setUploadError(null);
     setUploadMessage(null);
     try {
-      const uploadedBook = await uploadBook(selectedFile, retryFailed);
+      const uploadedBook = await uploadBook(selectedFile, retryFailed, kindChoice);
       if (uploadedBook.status === "error" && uploadedBook.error) {
         setImportFailed(true);
         setUploadError(copy.previousParsingFailed);
@@ -34,6 +37,7 @@ export function useUpload(copy: Copy, onUploaded: () => Promise<void>) {
       setImportFailed(false);
       setRetryFailed(false);
       form.reset();
+      resetKindChoice();
       setDialogOpen(false);
       await onUploaded();
     } catch (error) {
@@ -52,6 +56,7 @@ export function useUpload(copy: Copy, onUploaded: () => Promise<void>) {
     uploadMessage,
     selectedFile,
     setSelectedFile,
+    kindFields,
     importFailed,
     retryFailed,
     setRetryFailed,
@@ -62,6 +67,9 @@ export function useUpload(copy: Copy, onUploaded: () => Promise<void>) {
       setUploadMessage(null);
       setDialogOpen(true);
     },
-    closeDialog: () => setDialogOpen(false),
+    closeDialog: () => {
+      resetKindChoice();
+      setDialogOpen(false);
+    },
   };
 }

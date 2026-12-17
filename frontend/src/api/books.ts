@@ -1,4 +1,4 @@
-import type { BackupDownload, Book, UploadedBook } from "../apiTypes";
+import type { BackupDownload, Book, BookKindChoice, UploadedBook } from "../apiTypes";
 import {
   isArrayOf,
   isBook,
@@ -21,11 +21,29 @@ export async function deleteBook(bookId: string): Promise<void> {
   }
 }
 
-export function uploadBook(file: File, retryFailed = false): Promise<UploadedBook> {
+const NOVEL: BookKindChoice = { kind: "fiction", subject: null };
+
+export function uploadBook(
+  file: File,
+  retryFailed = false,
+  kindChoice: BookKindChoice = NOVEL,
+): Promise<UploadedBook> {
   const body = new FormData();
   body.append("file", file);
   body.append("retry_failed", String(retryFailed));
+  body.append("kind", kindChoice.kind);
+  if (kindChoice.subject !== null) {
+    body.append("subject", kindChoice.subject);
+  }
   return requestJson("/books", isUploadedBook, { method: "POST", body });
+}
+
+export function updateBookKind(bookId: string, kindChoice: BookKindChoice): Promise<Book> {
+  return requestJson(`/books/${encodeURIComponent(bookId)}`, isBook, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(kindChoice),
+  });
 }
 
 const SKIPPED_BOOKS_HEADER = "X-Backup-Skipped-Books";
