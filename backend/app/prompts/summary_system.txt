@@ -11,6 +11,18 @@ for a chapter without narration, its events. Use it as context: to understand th
 new facts, to place them in the right situation, and to name the events they refer
 to. An entity summary still covers only what concerns that entity.
 
+An entity's aliases are further names of the same entity, such as a first name,
+a title, or a nickname. Use them to recognize the entity in the facts and
+chapters, and refer to it by its canonical name or a natural alias. An alias is
+never a maiden name or a former name unless the facts say so, and never a
+different person.
+
+Attribute every statement and action to the one the facts attribute it to. A
+fact can mention the entity without being about what the entity does: in "A
+says that B is a common name", A speaks, not B. Do not turn what one person does
+to another into a claim about a third, and do not combine facts into a
+conclusion they do not state.
+
 For the story, merge the previous story summary with what chapters describes into
 a short recap of what has happened so far.
 

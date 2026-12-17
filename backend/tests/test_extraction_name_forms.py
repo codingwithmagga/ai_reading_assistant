@@ -12,6 +12,8 @@ from app.extraction_jobs import create_extraction_job, process_extraction_job
 from app.extraction_schemas import (
     ChapterExtraction,
     ChapterParagraph,
+    KnownEntity,
+    normalize_entity_name,
     normalize_extraction,
     text_names,
     validate_chapter_references,
@@ -137,3 +139,74 @@ def test_extraction_stores_an_inflected_name_at_its_paragraph(session: Session) 
     entity = session.scalars(select(Entity)).one()
     assert (entity.canonical_name, entity.first_position) == ("Der Tropfende Kessel", 1)
     assert [alias.alias for alias in session.scalars(select(EntityAlias))] == ["Kneipe"]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("Die Dursleys", "Dursleys"), ("der Küchenkamin", "die Küchenkamin"), ("The Ferry", "ferry")],
+)
+def test_leading_definite_article_is_no_part_of_a_names_identity(
+    first: str, second: str
+) -> None:
+    assert normalize_entity_name(first) == normalize_entity_name(second)
+
+
+def test_article_alone_stays_a_name() -> None:
+    assert normalize_entity_name("Die") == "die"
+
+
+def test_names_with_an_indefinite_article_are_no_names() -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {"canonical_name": "ein Wald", "entity_type": "place"},
+                {"canonical_name": "Eine Hängebrücke", "entity_type": "place"},
+                {"canonical_name": "Kobold", "entity_type": "concept"},
+                {"canonical_name": "der Küchenkamin", "entity_type": "object"},
+                {"canonical_name": "die Küchenkamin", "entity_type": "object"},
+            ],
+            "aliases": [{"entity_name": "Kobold", "alias": "ein Kobold"}],
+            "facts": [],
+            "relationships": [],
+        }
+    )
+    item_yield = ExtractionYield()
+
+    normalized = normalize_extraction(
+        result, [ChapterParagraph(reference="p0", text="Text.")], [], item_yield
+    )
+
+    assert [entity.canonical_name for entity in normalized.entities] == [
+        "Kobold",
+        "der Küchenkamin",
+    ]
+    assert normalized.aliases == []
+    assert item_yield.entities.dropped == {DropReason.NOT_A_NAME: 2, DropReason.DUPLICATE: 1}
+    assert item_yield.aliases.dropped == {DropReason.NOT_A_NAME: 1}
+
+
+def test_name_with_an_article_resolves_to_the_known_entity() -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [{"canonical_name": "die Dursleys", "entity_type": "group"}],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "die Dursleys",
+                    "text": "Die Dursleys fahren weg.",
+                    "source_excerpt": "Die Dursleys fahren weg.",
+                    "kind": "event",
+                }
+            ],
+            "relationships": [],
+        }
+    )
+
+    normalized = normalize_extraction(
+        result,
+        [ChapterParagraph(reference="p0", text="Die Dursleys fahren weg.")],
+        [KnownEntity(canonical_name="Dursleys", entity_type="group")],
+    )
+
+    assert normalized.entities == []
+    assert [fact.entity_name for fact in normalized.facts] == ["Dursleys"]

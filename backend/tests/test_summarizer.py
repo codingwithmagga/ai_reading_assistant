@@ -211,3 +211,11 @@ def test_story_summary_must_be_null_without_story() -> None:
         _summarize(_summarizer(responses, max_attempts=1), story=None)
 
     assert (raised.value.input_tokens, raised.value.output_tokens) == (12, 5)
+
+
+def test_system_prompt_explains_aliases_and_keeps_statements_with_their_speaker() -> None:
+    prompt = load_summary_system_prompt()
+
+    assert "aliases are further names of the same entity" in prompt
+    assert "never a maiden name" in prompt
+    assert "Attribute every statement and action" in prompt
