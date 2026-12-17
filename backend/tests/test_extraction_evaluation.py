@@ -266,6 +266,10 @@ def test_missing_split_and_unexpected_entities_are_reported(client: TestClient) 
     first["entities"].append(
         {"canonical_name": "Fährfrau", "entity_type": "person", "first_mention_ref": "p2"}
     )
+    # Without the alias "die Fährfrau", which would make "Fährfrau" a name of Ilse.
+    first["aliases"] = [
+        alias for alias in first["aliases"] if alias["alias"] != "die Fährfrau"
+    ]
     first["entities"].append(
         {"canonical_name": "Steg", "entity_type": "place", "first_mention_ref": "p1"}
     )
@@ -286,6 +290,10 @@ def test_entries_merged_within_the_book_count_once_from_the_merge(
     answers[0]["entities"].append(
         {"canonical_name": "Fährfrau", "entity_type": "person", "first_mention_ref": "p2"}
     )
+    # Without the alias "die Fährfrau", which would make "Fährfrau" a name of Ilse.
+    answers[0]["aliases"] = [
+        alias for alias in answers[0]["aliases"] if alias["alias"] != "die Fährfrau"
+    ]
     book_id = _extract(client, answers)
     with _session(client) as session:
         session.add(

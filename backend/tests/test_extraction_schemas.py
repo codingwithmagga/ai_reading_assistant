@@ -1043,3 +1043,9 @@ def test_system_prompt_keeps_aliases_to_names_and_quoted_material_apart() -> Non
     assert "Not an\n  unnamed room" in prompt
     assert "a ring, a letter" not in prompt
     assert "record it for both" in prompt
+
+
+def test_system_prompt_keeps_descriptions_out_of_entities() -> None:
+    prompt = load_extraction_system_prompt()
+
+    assert 'A description such as "an old man"' in prompt

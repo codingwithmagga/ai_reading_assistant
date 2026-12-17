@@ -33,6 +33,12 @@ _ARTICLES = (
     "im", "am", "ans", "ins", "zum", "zur", "vom", "beim",
     "the", "a", "an",
 )  # fmt: skip
+# A leading definite article is no part of a name's identity ("die Dursleys" = "Dursleys").
+_DEFINITE_ARTICLES = frozenset({"der", "die", "das", "den", "dem", "des", "the"})
+# A name never starts with an indefinite article: "ein Wald" describes, it does not name.
+_INDEFINITE_ARTICLES = frozenset(
+    {"ein", "eine", "einen", "einem", "einer", "eines", "a", "an"}
+)
 # Aliases are names or titles used as names, never descriptions or phrases.
 _MAX_ALIAS_WORDS = 5
 _DESCRIPTION_WORDS = frozenset({"namens", "named", "called"})
@@ -165,8 +171,15 @@ def normalize_extraction(
     """
     counts = item_yield if item_yield is not None else ExtractionYield()
     normalized = result.model_copy(deep=True)
+    named_entities = []
+    for entity in normalized.entities:
+        if _starts_as_a_name(entity.canonical_name):
+            named_entities.append(entity)
+        else:
+            counts.drop(ItemKind.ENTITY, DropReason.NOT_A_NAME)
+    normalized.entities = named_entities
     merged_entities = _merge_duplicate_entities(normalized.entities)
-    for _ in range(len(normalized.entities) - len(merged_entities)):
+    for _ in range(len(named_entities) - len(merged_entities)):
         counts.drop(ItemKind.ENTITY, DropReason.DUPLICATE)
     normalized.entities = merged_entities
     candidates: dict[str, list[tuple[str, EntityType]]] = {}
@@ -456,10 +469,16 @@ def _inflected_word(word: str) -> tuple[str, bool]:
     return re.escape(stem) + "(?:" + "|".join(_INFLECTION_ENDINGS) + ")?", True
 
 
+def _starts_as_a_name(name: str) -> bool:
+    words = name.casefold().split()
+    return len(words) < 2 or words[0] not in _INDEFINITE_ARTICLES
+
+
 def _is_name(alias: str) -> bool:
     words = alias.casefold().split()
     return (
-        "," not in alias
+        _starts_as_a_name(alias)
+        and "," not in alias
         and len(words) <= _MAX_ALIAS_WORDS
         and words[0] not in _LEADING_PREPOSITIONS
         and not _DESCRIPTION_WORDS.intersection(words)
@@ -596,7 +615,10 @@ def _resolve_later_relationship_reference(
     return fallback_ref or current_ref
 
 def normalize_entity_name(value: str) -> str:
-    return " ".join(value.split()).casefold()
+    words = value.casefold().split()
+    if len(words) > 1 and words[0] in _DEFINITE_ARTICLES:
+        words = words[1:]
+    return " ".join(words)
 
 
 def validate_entity_references(

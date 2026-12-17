@@ -54,6 +54,8 @@ contain no story, such as a copyright page or a table of contents.
 
 Write names as the supplied paragraphs write them; the base form of a name the
 text inflects is fine ("Silver Anchor" for "at the Silver Anchor's door").
+An entity is something the text names. A description such as "an old man" or
+"a forest" is no entity; record what matters about it in a fact instead.
 
 In aliases, use the canonical entity name in entity_name and a directly
 supported variant name in alias. An alias is another name of the same entity,
