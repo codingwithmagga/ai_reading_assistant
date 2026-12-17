@@ -223,13 +223,18 @@ the position boundary.
 
 An alias that names another stored entity of the same book and type links the
 two entries: the model says the supplied paragraphs show both names to be the
-same one. Persistence stores a merge (`entity_links`, both ends in the book)
-with the alias's position; reads and the extraction context join both entries
-from that position on, and before it they stay separate, so the merge reveals
-nothing early. An alias naming an entity of another type, or a pair the reader
-split, is dropped as an alias conflict; a repeated link is a duplicate.
-Discarding an extraction range deletes the merges found in it. The reader can
-split such a merge like any other entry.
+same one. One block only proposes the merge (`entity_merge_proposals`), because
+a single slip of the model would otherwise fuse two people for good; a later
+block that links the same pair confirms it, and the same block cannot confirm
+its own proposal. Persistence then stores a merge (`entity_links`, both ends in
+the book) with the confirming alias's position; reads and the extraction
+context join both entries from that position on, and before it they stay
+separate, so the merge reveals nothing early. The proposal stays, so discarding
+only the confirming range keeps it for the next run. An alias naming an entity
+of another type, or a pair the reader split, is dropped as an alias conflict; a
+repeated link is a duplicate. Discarding an extraction range deletes the merges
+and proposals found in it. The reader can split such a merge like any other
+entry.
 
 ### Tolerant extraction
 
