@@ -6,10 +6,7 @@ from openai.types.responses import ResponseInputParam
 from pydantic import ValidationError
 
 from app.config import Settings, get_settings
-from app.extraction_prompt import (
-    build_chapter_input,
-    load_extraction_system_prompt,
-)
+from app.extraction_prompt import build_chapter_input, extraction_system_prompt
 from app.extraction_schemas import (
     ChapterExtraction,
     ChapterParagraph,
@@ -26,6 +23,7 @@ from app.openai_client import (
     json_schema_format,
     validation_feedback,
 )
+from app.schemas import BookKind, BookSubject
 
 __all__ = [
     "ExtractionConfigurationError",
@@ -75,11 +73,15 @@ class OpenAIChapterExtractor:
     def extract(
         self,
         *,
+        kind: BookKind,
+        subject: BookSubject | None,
         chapter_title: str | None,
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
     ) -> ChapterExtraction:
         return self.extract_with_usage(
+            kind=kind,
+            subject=subject,
             chapter_title=chapter_title,
             paragraphs=paragraphs,
             known_entities=known_entities,
@@ -88,18 +90,22 @@ class OpenAIChapterExtractor:
     def extract_with_usage(
         self,
         *,
+        kind: BookKind,
+        subject: BookSubject | None,
         chapter_title: str | None,
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
     ) -> ExtractionResponse:
+        system_prompt = extraction_system_prompt(kind, subject)
         user_input = build_chapter_input(
+            kind=kind,
             chapter_title=chapter_title,
             paragraphs=paragraphs,
             known_entities=known_entities,
             output_language=self._settings.app_output_language,
         )
         base_input: ResponseInputParam = [
-            {"role": "system", "content": load_extraction_system_prompt()},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_input},
         ]
         text_format = json_schema_format(

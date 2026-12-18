@@ -13,6 +13,7 @@ from app.openai_extractor import (
     OpenAIChapterExtractor,
     ResponsesAPI,
 )
+from app.schemas import BookKind
 
 VALID_OUTPUT = json.dumps(
     {
@@ -69,6 +70,8 @@ def _extractor(
 
 def _extract(extractor: OpenAIChapterExtractor):
     return extractor.extract(
+        kind=BookKind.FICTION,
+        subject=None,
         chapter_title="Kapitel 1",
         paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
         known_entities=[KnownEntity(canonical_name="Marta", entity_type="person")],
@@ -172,6 +175,8 @@ def test_known_entity_errors_are_normalized_without_a_retry() -> None:
         client=cast(ResponsesAPI, responses),
     )
     extractor.extract(
+        kind=BookKind.FICTION,
+        subject=None,
         chapter_title="Kapitel 1",
         paragraphs=[ChapterParagraph(reference="p0", text="Nora and Marta appear.")],
         known_entities=[
@@ -211,6 +216,8 @@ def test_extraction_response_usage_does_not_add_repair_retry() -> None:
     extractor = _extractor(responses)
 
     result = extractor.extract_with_usage(
+        kind=BookKind.FICTION,
+        subject=None,
         chapter_title="Kapitel 1",
         paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
         known_entities=[],
@@ -324,6 +331,8 @@ def test_missing_reference_fields_are_not_retried() -> None:
     }
     responses = FakeResponses([json.dumps(invalid)])
     result = _extractor(responses).extract_with_usage(
+        kind=BookKind.FICTION,
+        subject=None,
         chapter_title=None,
         paragraphs=[
             ChapterParagraph(reference="p0", text="Marta kommt herein."),

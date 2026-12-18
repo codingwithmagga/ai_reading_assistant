@@ -272,7 +272,7 @@ def test_restore_failed_job_resumes_from_checkpoint(
     calls = []
 
     class Extractor:
-        def extract_with_usage(self, *, chapter_title, paragraphs, known_entities):
+        def extract_with_usage(self, *, kind, subject, chapter_title, paragraphs, known_entities):
             calls.append(paragraphs[0].text)
             if len(calls) == 2:
                 raise ValueError("interrupted")
@@ -390,7 +390,7 @@ def test_resume_settings_mismatch_is_rejected(client: TestClient, monkeypatch: p
     class InterruptedExtractor:
         calls = 0
 
-        def extract_with_usage(self, *, chapter_title, paragraphs, known_entities):
+        def extract_with_usage(self, *, kind, subject, chapter_title, paragraphs, known_entities):
             self.calls += 1
             if self.calls == 2:
                 raise ValueError("interrupted")

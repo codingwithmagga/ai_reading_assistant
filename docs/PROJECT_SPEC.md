@@ -237,7 +237,24 @@ validated server-side against the supplied block text. Repeated names or
 mentions do not prove that a later fact was already known. Missing or ambiguous
 evidence is omitted; existing stored data is not silently re-positioned or
 reclassified as verified. Resumable checkpoints and backups remain subject to
-block-setting compatibility checks.
+block-setting compatibility checks. A book's checkpoints always belong to its
+current kind: the kind changes only for a book without notes, checkpoints, and
+active job, or together with a whole-book re-extraction that discards them, and
+a backup restores kind and checkpoints together, so no checkpoint is checked
+against a kind.
+
+The extraction system prompt is composed per book: a shared core (evidence,
+untrusted text, known entities, names, aliases, self-contained facts) whose
+slots are filled by the section of the book's kind (`fiction` today;
+non-fiction sections and their subject sections follow with their prompt). The
+composed novel prompt is guarded by a test against a frozen copy, so novel
+extraction stays unchanged. Until a non-fiction prompt exists, extraction work
+for a non-fiction book is refused: `POST /books/{id}/extraction-jobs`,
+`/re-extraction` (also with a new non-fiction `kind`, before anything is
+discarded), `.../resume`, and `.../retry-skipped` answer HTTP 409
+`book_kind_not_supported`, and a worker that meets such a book (for example from
+a restored backup) ends the job in `error` with the code
+`UnsupportedBookKindError`.
 
 ## 7a. Query API
 

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.entity_resolution import known_entities_at_position, persist_block_extraction
+from app.extraction_prompt import UnsupportedBookKindError, require_extraction_supported
 from app.extraction_schemas import (
     ChapterExtraction,
     ChapterParagraph,
@@ -27,6 +28,7 @@ from app.openai_extractor import (
     OpenAIChapterExtractor,
     received_items,
 )
+from app.schemas import BookKind, BookSubject
 from app.summaries import (
     discard_skipped_summaries,
     discard_summaries_from,
@@ -77,6 +79,8 @@ class ChapterExtractor(Protocol):
     def extract_with_usage(
         self,
         *,
+        kind: BookKind,
+        subject: BookSubject | None,
         chapter_title: str | None,
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
@@ -179,6 +183,7 @@ def create_extraction_job(
     book = session.get(Book, book_id)
     if book is None:
         raise ExtractionBookNotReadyError("Buch nicht gefunden.")
+    require_extraction_supported(book.kind)
     chapters = list(
         session.scalars(
             select(Chapter).where(Chapter.book_id == book_id).order_by(Chapter.index, Chapter.id)
@@ -526,6 +531,8 @@ def _process_chapters(
     settings: Settings,
     worker_id: str,
 ) -> None:
+    # A book of this kind can only reach the worker through a restored backup.
+    require_extraction_supported(book.kind)
     paragraph_map = {
         chapter.id: list(
             session.scalars(
@@ -607,6 +614,8 @@ def _process_chapters(
             )
             try:
                 response = extractor.extract_with_usage(
+                    kind=BookKind(book.kind),
+                    subject=BookSubject(book.subject) if book.subject else None,
                     chapter_title=chapter.title,
                     paragraphs=[
                         ChapterParagraph(reference=f"p{index}", text=paragraph.text)
@@ -828,7 +837,7 @@ def _lease_seconds(settings: Settings) -> int:
 def _safe_error_message(error: Exception) -> str:
     if isinstance(error, ExtractionConfigurationError):
         return str(error)
-    if isinstance(error, InvalidExtractionOutputError):
+    if isinstance(error, InvalidExtractionOutputError | UnsupportedBookKindError):
         return str(error)
     return f"Extraktionsjob fehlgeschlagen ({type(error).__name__})."
 

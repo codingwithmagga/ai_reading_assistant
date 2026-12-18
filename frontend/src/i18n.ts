@@ -41,6 +41,7 @@ export const translations = {
     bookKindSeriesMismatch: "Eine Reihe enthält nur Bücher derselben Art. Ein anderer Band dieser Reihe hat die andere Buchart; nimm das Buch erst aus der Reihe.",
     bookKindInvalid: "Ein Sachbuch braucht ein Fachgebiet, ein Roman darf keines haben.",
     bookKindNeedsWholeBook: "Die Buchart lässt sich nur ändern, wenn das ganze Buch neu extrahiert wird.",
+    bookKindNotSupported: "Notizen für Sachbücher sind noch nicht verfügbar.",
     assignSeries: "Reihe zuordnen…",
     leaveSeries: "Aus Reihe entfernen",
     save: "Speichern",
@@ -341,6 +342,7 @@ export const translations = {
     bookKindSeriesMismatch: "A series only holds books of the same kind. Another volume of this series has the other kind; remove the book from the series first.",
     bookKindInvalid: "A non-fiction book needs a subject, and a novel must not have one.",
     bookKindNeedsWholeBook: "The kind of book can only change when the whole book is extracted again.",
+    bookKindNotSupported: "Notes for non-fiction books are not available yet.",
     assignSeries: "Assign to series…",
     leaveSeries: "Remove from series",
     save: "Save",
@@ -625,6 +627,8 @@ export function getExtractionErrorMessage(code: string | null, copy: Copy): stri
       return copy.extractionErrorConnection;
     case "InvalidExtractionOutputError":
       return copy.extractionErrorResponse;
+    case "UnsupportedBookKindError":
+      return copy.bookKindNotSupported;
     case "ValueError":
     case "ValidationError":
     case "ExtractionBookNotReadyError":
@@ -686,6 +690,8 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
         return copy.bookKindInvalid;
       case "kind_change_needs_whole_book":
         return copy.bookKindNeedsWholeBook;
+      case "book_kind_not_supported":
+        return copy.bookKindNotSupported;
       case "series_name_taken":
         return copy.seriesNameTaken;
       case "series_volume_taken":

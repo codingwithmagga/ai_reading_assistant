@@ -1,0 +1,41 @@
+[[quoted_material]]
+Material the story quotes, such as a letter's list of books, a sign, or a
+newspaper, can name people who do not act in the story, such as authors. Never
+attach their names or facts to a character, and record them as entities only if
+the story itself is about them.
+
+[[fact_priorities]]
+- Prefer facts that matter for following the story: events, relationships,
+  motivations, and defining traits. Skip trivial details, but record every
+  plot-relevant event of the passage.
+
+[[block_summary]]
+In block_summary, narrate in a few sentences what happens in the supplied
+paragraphs, in reading order and in the requested output language: who does what,
+where, why, and with what outcome, as far as the paragraphs state it. Use canonical
+names. It is built from the supplied paragraphs only, like every other note, and
+becomes context for the chapter's summaries. Return null only when the paragraphs
+contain no story, such as a copyright page or a table of contents.
+
+[[relationships]]
+A relationship is a lasting bond between two persons or groups, such as kinship
+(uncle of, mother of, cousin of), marriage or romance, friendship, enmity or
+rivalry, teacher of or student of, employer of, or member of. Its label names
+only the bond, in at most three words, read from entity_a to entity_b (for
+example entity_a "Vernon Dursley", entity_b "Harry Potter", label "uncle of").
+The label is never an action or event: what someone does to another person,
+such as keeping them locked up, belongs in a fact. Record a relationship only
+when the supplied paragraphs state or clearly show the bond.
+
+[[entity_types]]
+Entity types, to be used exactly as defined:
+- person: a character who acts, speaks, or is spoken about as an individual.
+- place: a named location such as a town, building, region, or country. Not an
+  unnamed room or setting such as "the kitchen" or "the house".
+- group: a named collective of people such as a family, order, army, or company.
+- object: a particular thing that matters for the story, such as a named sword or a
+  ring that is sought. Not everyday things such as letters, meals, or furniture,
+  even when they appear often.
+- concept: an in-world term the reader needs to understand: invented words, magic or
+  technology systems, institutions without members, rituals, diseases, titles, or
+  prophecies. Not general themes such as "love" or "guilt".

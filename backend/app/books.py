@@ -24,6 +24,7 @@ from app.book_kind import (
     has_active_extraction_job,
     has_extraction_results,
     invalid_book_kind,
+    kind_not_supported,
     parse_kind_and_subject,
     require_kind_fits_series,
     require_valid_kind_and_subject,
@@ -47,9 +48,11 @@ from app.extraction_jobs import (
     next_pending_extraction_job_id,
     process_extraction_job,
 )
+from app.extraction_prompt import UnsupportedBookKindError, require_extraction_supported
 from app.extraction_reset import discard_extraction_range
 from app.models import Book, Chapter, Job, Paragraph
 from app.schemas import (
+    BookKind,
     BookKindUpdate,
     BookResponse,
     ChapterContentResponse,
@@ -411,6 +414,8 @@ def start_extraction_job(
             min_chapter_index=request.min_chapter_index if request else 0,
             max_chapter_index=request.max_chapter_index if request else None,
         )
+    except UnsupportedBookKindError as error:
+        raise kind_not_supported(error) from error
     except ExtractionJobAlreadyActiveError as error:
         raise HTTPException(
             status_code=409,
@@ -453,6 +458,8 @@ def re_extract_book(
     book = _require_book(session, book_id)
     if request is not None and (request.kind is not None or request.subject is not None):
         _apply_kind_change(session, book, request)
+    else:
+        _require_extraction_supported(book.kind)
     try:
         discarded = discard_extraction_range(
             session,
@@ -466,6 +473,8 @@ def re_extract_book(
             min_chapter_index=discarded.min_chapter_index,
             max_chapter_index=discarded.max_chapter_index,
         )
+    except UnsupportedBookKindError as error:
+        raise kind_not_supported(error) from error
     except ExtractionJobAlreadyActiveError as error:
         raise HTTPException(
             status_code=409,
@@ -495,8 +504,17 @@ def _apply_kind_change(session: Session, book: Book, request: ReExtractionReques
             },
         )
     require_kind_fits_series(session, book, request.kind)
+    # Before the discard: a refused extraction must leave the notes and the kind as they are.
+    _require_extraction_supported(request.kind)
     book.kind = request.kind.value
     book.subject = request.subject.value if request.subject else None
+
+
+def _require_extraction_supported(kind: BookKind | str) -> None:
+    try:
+        require_extraction_supported(kind)
+    except UnsupportedBookKindError as error:
+        raise kind_not_supported(error) from error
 
 
 def _job_action_error(error: Exception) -> HTTPException:
@@ -535,6 +553,8 @@ def resume_extraction_job(
     _require_book(session, book_id)
     try:
         job = resume_job(session, get_extraction_job(session, book_id, job_id))
+    except UnsupportedBookKindError as error:
+        raise kind_not_supported(error) from error
     except (ExtractionJobNotFoundError, ExtractionJobStateError, ExtractionJobBusyError) as error:
         raise _job_action_error(error) from error
     background_tasks.add_task(run_extraction_queue_background, session.get_bind())
@@ -564,6 +584,8 @@ def retry_skipped_extraction_blocks(
             status_code=409,
             detail={"code": "extraction_job_active", "message": str(error)},
         ) from error
+    except UnsupportedBookKindError as error:
+        raise kind_not_supported(error) from error
     except (ExtractionJobNotFoundError, ExtractionJobStateError, ExtractionJobBusyError) as error:
         raise _job_action_error(error) from error
     background_tasks.add_task(run_extraction_queue_background, session.get_bind())

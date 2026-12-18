@@ -15,6 +15,7 @@ from app.extraction_schemas import (
 )
 from app.models import Book
 from app.openai_extractor import ExtractionResponse
+from app.schemas import BookKind, BookSubject
 from tests.api_helpers import build_test_epub
 from tests.summary_fakes import RecordingSummarizer
 
@@ -23,6 +24,8 @@ class FakeExtractor:
     def extract_with_usage(
         self,
         *,
+        kind: BookKind,
+        subject: BookSubject | None,
         chapter_title: str | None,
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
