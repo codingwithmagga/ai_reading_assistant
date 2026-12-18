@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, Self
 
+from openai import RateLimitError
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -27,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.evaluation.reference_book import build_reference_epub, reference_targets_json
+from app.extraction_jobs import CANCELLED_ERROR_CODE
 from app.extraction_schemas import normalize_entity_name
 from app.extraction_yield_report import format_books
 from app.models import (
@@ -39,6 +41,7 @@ from app.models import (
     Fact,
     Job,
 )
+from app.openai_extractor import InvalidExtractionOutputError
 
 TargetText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
@@ -137,10 +140,22 @@ class EvaluationReport:
     missing_facts: list[int] = field(default_factory=list)
     extraction_jobs: int = 0
     failed_jobs: int = 0
+    # Failed jobs by cause, in the order of `FAILURE_CAUSES`; causes without jobs are left out.
+    failed_jobs_by_cause: dict[str, int] = field(default_factory=dict)
     blocks: int = 0
     skipped_blocks: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+
+
+# A job stores the class name of the error that ended it as its error code. A skipped
+# block always stayed an invalid model answer.
+_CAUSE_OF_ERROR_CODE = {
+    RateLimitError.__name__: "rate_limit",
+    InvalidExtractionOutputError.__name__: "invalid_output",
+    CANCELLED_ERROR_CODE: "cancelled",
+}
+FAILURE_CAUSES = ("rate_limit", "invalid_output", "cancelled", "other")
 
 
 def evaluate_extraction(
@@ -323,7 +338,12 @@ def _count_jobs(session: Session, book_id: str, report: EvaluationReport) -> Non
         session.scalars(select(Job).where(Job.book_id == book_id, Job.type == "extraction"))
     )
     report.extraction_jobs = len(jobs)
-    report.failed_jobs = sum(job.status == "error" for job in jobs)
+    failed = [job for job in jobs if job.status == "error"]
+    report.failed_jobs = len(failed)
+    causes = [_CAUSE_OF_ERROR_CODE.get(job.error_code or "", "other") for job in failed]
+    report.failed_jobs_by_cause = {
+        cause: causes.count(cause) for cause in FAILURE_CAUSES if cause in causes
+    }
     report.input_tokens = sum(job.input_tokens for job in jobs)
     report.output_tokens = sum(job.output_tokens for job in jobs)
     skipped = list(
@@ -363,9 +383,12 @@ def format_evaluation(
     lines.append(f"facts: {found} of {report.facts_total} found{_share(found, report.facts_total)}")
     if report.missing_facts:
         lines.append(f"  missing: {', '.join(f'#{index}' for index in report.missing_facts)}")
+    causes = ", ".join(f"{cause} {count}" for cause, count in report.failed_jobs_by_cause.items())
     lines.append(
-        f"jobs: {report.extraction_jobs} extraction, {report.failed_jobs} failed; "
+        f"jobs: {report.extraction_jobs} extraction, {report.failed_jobs} failed"
+        f"{f' ({causes})' if causes else ''}; "
         f"blocks: {report.blocks}, {report.skipped_blocks} skipped"
+        f"{' (invalid_output)' if report.skipped_blocks else ''}"
     )
     lines.append(f"tokens: {report.input_tokens} input, {report.output_tokens} output")
     if input_price is not None and output_price is not None:
