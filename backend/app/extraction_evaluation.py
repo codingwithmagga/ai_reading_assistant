@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.evaluation.reference_book import build_reference_epub, reference_targets_json
 from app.extraction_schemas import normalize_entity_name
+from app.extraction_yield import excerpt_parts
 from app.extraction_yield_report import format_books
 from app.models import (
     Book,
@@ -38,6 +39,7 @@ from app.models import (
     ExtractionCheckpoint,
     Fact,
     Job,
+    Paragraph,
 )
 
 TargetText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -135,6 +137,11 @@ class EvaluationReport:
     facts_total: int = 0
     # 1-based indexes into the target file's facts.
     missing_facts: list[int] = field(default_factory=list)
+    # Stored facts whose evidence the model shortened with an ellipsis, and those of them
+    # with a part that is not in the fact's paragraph: only one part has to locate a fact.
+    stored_facts: int = 0
+    abridged_facts: int = 0
+    altered_facts: int = 0
     extraction_jobs: int = 0
     failed_jobs: int = 0
     blocks: int = 0
@@ -175,6 +182,7 @@ def evaluate_extraction(
         if len({entry_of.get(entity.id, entity.id) for entity in stored_by_key[key]}) > 1
     ]
     _match_facts(session, targets.facts, stored_by_key, resolve, within, report)
+    _count_fact_evidence(session, book_id, within, report)
     _count_jobs(session, book_id, report)
     return report
 
@@ -283,6 +291,34 @@ def _match_facts(
             )
 
 
+def _count_fact_evidence(
+    session: Session, book_id: str, within: Callable[[int], bool], report: EvaluationReport
+) -> None:
+    texts = {
+        position: _comparable(text)
+        for position, text in session.execute(
+            select(Paragraph.position, Paragraph.text).where(Paragraph.book_id == book_id)
+        )
+    }
+    for position, excerpt in session.execute(
+        select(Fact.position, Fact.source_excerpt).where(Fact.book_id == book_id)
+    ):
+        if not within(position):
+            continue
+        report.stored_facts += 1
+        parts = excerpt_parts(excerpt)
+        if len(parts) == 1 and parts[0] == excerpt:
+            continue
+        report.abridged_facts += 1
+        if any(_comparable(part) not in texts[position] for part in parts):
+            report.altered_facts += 1
+
+
+def _comparable(text: str) -> str:
+    # The same comparison that located the fact when it was stored.
+    return " ".join(text.split()).casefold()
+
+
 def _location_resolver(session: Session, book_id: str) -> Callable[..., int]:
     chapters = {
         chapter.index: chapter
@@ -363,6 +399,11 @@ def format_evaluation(
     lines.append(f"facts: {found} of {report.facts_total} found{_share(found, report.facts_total)}")
     if report.missing_facts:
         lines.append(f"  missing: {', '.join(f'#{index}' for index in report.missing_facts)}")
+    lines.append(
+        f"fact evidence: {report.stored_facts} stored, {report.abridged_facts} abridged"
+        f"{_share(report.abridged_facts, report.stored_facts)}, {report.altered_facts} with "
+        f"altered parts{_share(report.altered_facts, report.stored_facts)}"
+    )
     lines.append(
         f"jobs: {report.extraction_jobs} extraction, {report.failed_jobs} failed; "
         f"blocks: {report.blocks}, {report.skipped_blocks} skipped"
