@@ -101,7 +101,11 @@ docker compose exec backend python -m app.extraction_evaluation <book-id>
 Failed extraction jobs are broken down by cause: `rate_limit`, `invalid_output`
 (the model's answer stayed invalid), `cancelled`, and `other`. Skipped blocks
 always had an invalid answer. A job that was resumed after an error counts by
-its current state only. Add `--input-price` and `--output-price` (per million
+its current state only. The `fact evidence` line counts the stored facts whose
+excerpt the model shortened with an ellipsis (`abridged`) and, of those, the
+ones with a part that is not in the fact's paragraph (`with altered parts`):
+one part that locates the paragraph is enough to store a fact. Add
+`--input-price` and `--output-price` (per million
 tokens, from the provider's current price list) to include the cost. To evaluate your own book,
 write a target file in the format of `backend/app/evaluation/reference_targets.json`
 and pass it on stdin; keep it in the gitignored `evaluation/private/` folder or

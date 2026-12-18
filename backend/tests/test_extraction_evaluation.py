@@ -28,7 +28,7 @@ from app.extraction_evaluation import (
 )
 from app.extraction_jobs import create_extraction_job, process_extraction_job
 from app.extraction_schemas import text_names
-from app.models import Entity, EntityAlias, EntityLink, Fact, Job
+from app.models import Entity, EntityAlias, EntityLink, Fact, Job, Paragraph
 from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
 from tests.summary_fakes import RecordingSummarizer
 from tests.test_backup_api import upload
@@ -351,6 +351,38 @@ def test_failed_jobs_are_counted_by_cause(client: TestClient) -> None:
     assert (
         "jobs: 6 extraction, 5 failed (rate_limit 2, invalid_output 1, cancelled 1, other 1); "
         "blocks: 3, 1 skipped (invalid_output)"
+    ) in text
+
+
+def test_stored_fact_evidence_is_counted_by_form(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+    with _session(client) as session:
+        facts = list(
+            session.scalars(select(Fact).where(Fact.book_id == book_id).order_by(Fact.position))
+        )
+        texts = {
+            paragraph.position: paragraph.text
+            for paragraph in session.scalars(
+                select(Paragraph).where(Paragraph.book_id == book_id)
+            )
+        }
+        abridged, altered = facts[0], facts[1]
+        words = texts[abridged.position].split()
+        abridged.source_excerpt = f"{' '.join(words[:2])} … {' '.join(words[-2:])}"
+        altered.source_excerpt = f"{altered.source_excerpt} … erfundene Worte"
+        session.commit()
+
+    report = _evaluate(client, book_id, _targets())
+    text = format_evaluation(report)
+
+    assert (report.stored_facts, report.abridged_facts, report.altered_facts) == (
+        len(facts),
+        2,
+        1,
+    )
+    assert (
+        f"fact evidence: {len(facts)} stored, 2 abridged ({round(200 / len(facts))} %), "
+        f"1 with altered parts ({round(100 / len(facts))} %)"
     ) in text
 
 
