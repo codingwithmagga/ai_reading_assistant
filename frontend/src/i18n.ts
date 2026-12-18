@@ -1,4 +1,4 @@
-import { ApiError, ExtractionJobStatus } from "./api";
+import { ApiError, EntityType, ExtractionJobStatus, FactKind } from "./api";
 
 export const translations = {
   de: {
@@ -292,7 +292,15 @@ export const translations = {
     loadingChapterOverview: "Kapitelübersicht wird geladen …",
     noChapterOverview: "Bis zu dieser Position gibt es keine Kapitelübersicht.",
     viewPositionPrefix: "Stand bei Position",
-    factKinds: { description: "Beschreibung", relationship: "Beziehung", event: "Ereignis", motivation: "Motivation" },
+    factKinds: {
+      description: "Beschreibung",
+      relationship: "Beziehung",
+      event: "Ereignis",
+      motivation: "Motivation",
+      definition: "Definition",
+      example: "Beispiel",
+      claim: "Aussage des Autors",
+    } satisfies Record<FactKind, string>,
     notesLoadFailed: "Notizen konnten nicht geladen werden.",
     entityTypes: {
       person: "Person",
@@ -300,7 +308,10 @@ export const translations = {
       group: "Gruppe",
       object: "Gegenstand",
       concept: "Begriff",
-    },
+      term: "Begriff",
+      tool: "Werkzeug",
+      work: "Werk",
+    } satisfies Record<EntityType, string>,
   },
   en: {
     heading: "Spoiler-Free Reading Assistant",
@@ -593,7 +604,15 @@ export const translations = {
     loadingChapterOverview: "Loading chapter overview …",
     noChapterOverview: "No chapter overview is available up to this position.",
     viewPositionPrefix: "As of position",
-    factKinds: { description: "Description", relationship: "Relationship", event: "Event", motivation: "Motivation" },
+    factKinds: {
+      description: "Description",
+      relationship: "Relationship",
+      event: "Event",
+      motivation: "Motivation",
+      definition: "Definition",
+      example: "Example",
+      claim: "Author's claim",
+    } satisfies Record<FactKind, string>,
     notesLoadFailed: "Notes could not be loaded.",
     entityTypes: {
       person: "Person",
@@ -601,7 +620,10 @@ export const translations = {
       group: "Group",
       object: "Object",
       concept: "Concept",
-    },
+      term: "Term",
+      tool: "Tool",
+      work: "Work",
+    } satisfies Record<EntityType, string>,
   },
 } as const;
 
@@ -748,10 +770,8 @@ export function getStatusLabel(status: string, copy: Copy): string {
   );
 }
 
-export function getEntityTypeLabel(type: string, copy: Copy): string {
-  return type in copy.entityTypes
-    ? copy.entityTypes[type as keyof Copy["entityTypes"]]
-    : type;
+export function getEntityTypeLabel(type: EntityType, copy: Copy): string {
+  return copy.entityTypes[type];
 }
 
 export function getSavedLanguage(): Language {

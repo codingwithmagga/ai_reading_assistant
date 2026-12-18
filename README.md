@@ -302,7 +302,7 @@ position-filtered JSON and Markdown exports cannot be restored as backups.
 
 Reading positions are inclusive and must fall within the book's stored
 paragraph positions. `entities` supports `person`, `place`, `group`, `object`,
-and `concept`; entities and aliases are sorted deterministically and shown
+`concept`, `term`, `tool`, and `work`; entities and aliases are sorted deterministically and shown
 only from their respective introduction positions onward. Lookup uses
 normalized exact names and aliases (no substring matching) and returns facts
 with their kind, position, chapter reference, and source excerpt. A

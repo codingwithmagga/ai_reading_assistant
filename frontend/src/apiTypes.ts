@@ -1,4 +1,5 @@
 import type { BOOK_SUBJECTS } from "./api/bookKinds";
+import type { ENTITY_TYPES, FACT_KINDS } from "./api/entityKinds";
 
 export type BookKind = "fiction" | "nonfiction";
 export type BookSubject = (typeof BOOK_SUBJECTS)[number];
@@ -115,8 +116,8 @@ export interface ReadingProgress {
   current_position: number | null;
 }
 
-export type EntityType = "person" | "place" | "group" | "object" | "concept";
-export type FactKind = "description" | "relationship" | "event" | "motivation";
+export type EntityType = (typeof ENTITY_TYPES)[number];
+export type FactKind = (typeof FACT_KINDS)[number];
 
 /** Names the earlier volume an entry comes from; empty for the current book. */
 export interface VolumeLabel {

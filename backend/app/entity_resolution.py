@@ -14,6 +14,8 @@ from app.extraction_schemas import (
     KnownEntity,
     inflection_key,
     normalize_entity_name,
+    require_allowed_entity_type,
+    require_allowed_fact_kind,
     text_names,
 )
 from app.extraction_yield import DropReason, ExtractionYield, ItemKind, excerpt_parts
@@ -281,6 +283,13 @@ def persist_block_extraction(
         for paragraph in paragraphs
     ):
         raise ValueError("Ein Absatz der Extraktion liegt außerhalb des aktuellen Kapitels.")
+
+    # The extractor validates against the book's kind; a stored answer (a checkpoint) or a
+    # caller that skipped it must not put types of another kind of book into the notes.
+    for entity in extraction.entities:
+        require_allowed_entity_type(entity.entity_type, book.kind)
+    for fact in extraction.facts:
+        require_allowed_fact_kind(fact.kind, book.kind)
 
     resolver = _EntityResolver(session, book.id, known_entities)
     dropped_items = 0

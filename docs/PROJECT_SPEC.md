@@ -123,12 +123,21 @@ Monorepo structure:
 - `chapters`: id, book_id, index, title, start_position, end_position
 - `paragraphs`: id, book_id, chapter_id, position, text
 - `entities`: id, book_id, type
-  (`person|place|group|object|concept`), canonical_name, first_position
+  (`person|place|group|object|concept|term|tool|work`), canonical_name,
+  first_position. Each kind of book allows its own types: a novel
+  `person|place|group|object|concept`; non-fiction
+  `person|group|place|term|tool|work`. The CHECK holds the union; the
+  allowed set per kind is `allowed_entity_types` in `extraction_schemas.py`.
 - `entity_aliases`: id, entity_id, alias, first_position (aliases such as
   "the innkeeper" or "Mrs Keller" are valid only from their introduction)
 - `facts`: id, book_id, entity_id, text, position, chapter_id, source_excerpt
   (short excerpt for verification, max. approx. 200 characters), kind
-  (`description|relationship|event|motivation`)
+  (`description|relationship|event|motivation|definition|example|claim`; a
+  novel allows `description|relationship|event|motivation`, non-fiction
+  `definition|description|example|claim|relationship|event`; see
+  `allowed_fact_kinds`). Changing the CHECKs rebuilds `entities` and `facts`;
+  the migration turns SQLite foreign keys off for the rebuild so the cascades
+  do not delete the notes, and verifies `PRAGMA foreign_key_check` afterwards.
 - `relationships`: id, book_id, entity_a_id, entity_b_id, label, position
 - `reading_progress`: id, book_id, position, updated_at
 - `jobs`: id, book_id, type, status, progress, error, created_at
@@ -175,6 +184,9 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
      names only, never text.
    - Validated JSON output (Pydantic schema): new entities, aliases, facts
      (with paragraph reference and short source excerpt), and relationships.
+     An entity type or fact kind that the book's kind does not allow fails
+     validation like an unknown value (the output schema offers only the
+     allowed values), and persistence refuses it with an explicit error.
      A relationship is a lasting bond (kinship, romance, friendship, enmity,
      teacher/student, employer, membership) with a label of at most three
      words; actions and events between entities are facts, not relationships.
@@ -294,7 +306,7 @@ a restored backup) ends the job in `error` with the code
   this and covers the current book only.
 - `GET /books/{id}/entities?position=1234&type=person`: returns entities with
   `first_position <= position`; optional types are `person`, `place`, `group`,
-  `object`, and `concept`. Aliases are also included only up to their
+  `object`, `concept`, `term`, `tool`, and `work`. Aliases are also included only up to their
   `first_position`. Ordering: first position, canonical name, ID; aliases:
   first position, name, ID.
 - Summaries: `entities` items, `lookup` matches, and `recap` characters carry
@@ -482,6 +494,8 @@ a restored backup) ends the job in `error` with the code
 - Download and upload share a JSON size limit of `EPUB_MAX_UPLOAD_MB` minus
   64 KiB, reserving room for normal multipart framing under the proxy's
   request limit. Oversized multipart headers may still exceed the proxy limit.
+- Restore rejects (`invalid_backup`) an entity type, merge proposal type, or
+  fact kind that its book's kind does not allow.
 - Export validates persisted data for safe restoration. Export and restore reject
   resumable checkpoints incompatible with current extraction block settings;
   completed jobs remain portable across such setting changes. Inconsistent

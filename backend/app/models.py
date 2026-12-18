@@ -19,6 +19,12 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
+from app.extraction_schemas import EntityType, FactKind
+
+
+def _one_of(column: str, values: type[EntityType] | type[FactKind]) -> str:
+    return f"{column} IN ({', '.join(repr(member.value) for member in values)})"
+
 
 class Base(DeclarativeBase):
     pass
@@ -498,10 +504,9 @@ Job.dropped_items = column_property(
 class Entity(Base):
     __tablename__ = "entities"
     __table_args__ = (
-        CheckConstraint(
-            "type IN ('person', 'place', 'group', 'object', 'concept')",
-            name="ck_entities_type",
-        ),
+        # The union over all kinds of book; which of them a book may have is checked by
+        # `allowed_entity_types`.
+        CheckConstraint(_one_of("type", EntityType), name="ck_entities_type"),
         CheckConstraint("first_position >= 0", name="ck_entities_first_position"),
         UniqueConstraint(
             "book_id",
@@ -568,10 +573,7 @@ class EntityAlias(Base):
 class Fact(Base):
     __tablename__ = "facts"
     __table_args__ = (
-        CheckConstraint(
-            "kind IN ('description', 'relationship', 'event', 'motivation')",
-            name="ck_facts_kind",
-        ),
+        CheckConstraint(_one_of("kind", FactKind), name="ck_facts_kind"),
         CheckConstraint("position >= 0", name="ck_facts_position"),
         CheckConstraint("length(source_excerpt) <= 200", name="ck_facts_excerpt_length"),
         UniqueConstraint(
