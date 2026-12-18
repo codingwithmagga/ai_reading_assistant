@@ -28,7 +28,7 @@ from app.extraction_evaluation import (
 )
 from app.extraction_jobs import create_extraction_job, process_extraction_job
 from app.extraction_schemas import text_names
-from app.models import Entity, EntityAlias, EntityLink, Fact
+from app.models import Entity, EntityAlias, EntityLink, Fact, Job
 from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
 from tests.summary_fakes import RecordingSummarizer
 from tests.test_backup_api import upload
@@ -321,6 +321,37 @@ def test_skipped_blocks_and_their_facts_are_counted(client: TestClient) -> None:
 
     assert (report.blocks, report.skipped_blocks) == (3, 1)
     assert report.missing_facts == [4, 5]
+
+
+def test_failed_jobs_are_counted_by_cause(client: TestClient) -> None:
+    answers: list[dict | str] = [*_answers()]
+    answers[1] = "kein JSON"
+    book_id = _extract(client, answers)
+    with _session(client) as session:
+        for code in [
+            "RateLimitError",
+            "RateLimitError",
+            "InvalidExtractionOutputError",
+            "ExtractionCancelled",
+            "APIConnectionError",
+        ]:
+            session.add(Job(book_id=book_id, type="extraction", status="error", error_code=code))
+        session.commit()
+
+    report = _evaluate(client, book_id, _targets())
+    text = format_evaluation(report)
+
+    assert report.failed_jobs == 5
+    assert report.failed_jobs_by_cause == {
+        "rate_limit": 2,
+        "invalid_output": 1,
+        "cancelled": 1,
+        "other": 1,
+    }
+    assert (
+        "jobs: 6 extraction, 5 failed (rate_limit 2, invalid_output 1, cancelled 1, other 1); "
+        "blocks: 3, 1 skipped (invalid_output)"
+    ) in text
 
 
 def test_report_lists_counts_and_cost_without_book_text(client: TestClient) -> None:
