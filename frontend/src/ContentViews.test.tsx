@@ -338,6 +338,55 @@ describe("Content views", () => {
     expect(await screen.findByText(/^Beschreibung ·/)).toBeVisible();
   });
 
+  it.each([
+    { language: "de" as const, tab: "Lesen", type: "Begriff", kind: "Definition" },
+    { language: "en" as const, tab: "Read", type: "Term", kind: "Definition" },
+  ])(
+    "shows a term with a definition in lookup results in $language",
+    async ({ language, tab, type, kind }) => {
+      const lever: api.LookupEntitySummary = {
+        id: "lever",
+        type: "term",
+        canonical_name: "Lever",
+        first_position: 1,
+      };
+      vi.spyOn(api, "lookupBookEntity").mockResolvedValue({
+        query: "Lever",
+        position: 4,
+        matches: [
+          {
+            entity: lever,
+            aliases: [],
+            summaries: [],
+            facts: [
+              {
+                ...fact("fact-lever", "A lever is a rigid bar.", 1, lever),
+                kind: "definition",
+                chapter_id: "chapter-0",
+                chapter_index: 0,
+                chapter_title: "Chapter 0",
+              },
+            ],
+            relationships: [],
+          },
+        ],
+      });
+      await openView(tab, language);
+      const copy = translations[language];
+
+      fireEvent.click(screen.getByRole("button", { name: copy.openLookup }));
+      fireEvent.change(screen.getByRole("combobox", { name: copy.searchEntity }), {
+        target: { value: "Lever" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: copy.search }));
+
+      expect(await screen.findByRole("heading", { name: "Lever" })).toBeVisible();
+      expect(screen.getByText(type)).toBeVisible();
+      expect(screen.getByText(new RegExp(`^${kind} ·`))).toBeVisible();
+      expect(screen.getByText("A lever is a rigid bar.")).toBeVisible();
+    },
+  );
+
   it("labels notes of earlier volumes and offers no source jump for them", async () => {
     const earlier = { book_id: "book-0", book_title: "Band Eins", series_volume: 1 };
     vi.spyOn(api, "lookupBookEntity").mockResolvedValue({

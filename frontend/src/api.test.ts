@@ -625,6 +625,57 @@ describe("notes API client", () => {
     await expect(lookupBookEntity("book-id", "Liora", 2)).rejects.toThrow();
   });
 
+  it.each(["person", "place", "group", "object", "concept", "term", "tool", "work"])(
+    "accepts the entity type %s and rejects an unknown one",
+    async (type) => {
+      const entity = { id: "e1", type, canonical_name: "Hebel", first_position: 0 };
+      const respond = (body: unknown) =>
+        vi.stubGlobal(
+          "fetch",
+          vi.fn().mockResolvedValue(new Response(JSON.stringify(body))),
+        );
+
+      respond([{ ...entity, aliases: [], summaries: [], members: [entity] }]);
+      await expect(getBookEntities("book-id", 2)).resolves.toHaveLength(1);
+      const unknown = { ...entity, type: "theory" };
+      respond([{ ...unknown, aliases: [], summaries: [], members: [unknown] }]);
+      await expect(getBookEntities("book-id", 2)).rejects.toThrow("invalid response");
+    },
+  );
+
+  it.each([
+    "description", "relationship", "event", "motivation", "definition", "example", "claim",
+  ])("accepts the fact kind %s and rejects an unknown one", async (kind) => {
+    const lookup = (factKind: string) => ({
+      query: "Hebel",
+      position: 2,
+      matches: [
+        {
+          entity: { id: "e1", type: "term", canonical_name: "Hebel", first_position: 0 },
+          aliases: [],
+          summaries: [],
+          facts: [
+            {
+              id: "f1", text: "Ein Hebel.", kind: factKind, position: 1, chapter_id: "c1",
+              chapter_index: 0, chapter_title: null, source_excerpt: "Ein Hebel.",
+            },
+          ],
+          relationships: [],
+        },
+      ],
+    });
+    const respond = (body: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify(body))),
+      );
+
+    respond(lookup(kind));
+    await expect(lookupBookEntity("book-id", "Hebel", 2)).resolves.toBeDefined();
+    respond(lookup("opinion"));
+    await expect(lookupBookEntity("book-id", "Hebel", 2)).rejects.toThrow("invalid response");
+  });
+
   it("requests recap with an explicit position", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

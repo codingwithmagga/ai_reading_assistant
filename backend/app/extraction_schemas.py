@@ -3,9 +3,17 @@ from collections import defaultdict
 from collections.abc import Callable
 from enum import StrEnum
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Any
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+)
 
 from app.extraction_yield import DropReason, ExtractionYield, ItemKind, excerpt_parts
 
@@ -92,6 +100,12 @@ class EntityType(StrEnum):
     GROUP = "group"
     OBJECT = "object"
     CONCEPT = "concept"
+    # Entity types of non-fiction: a term, principle, method, theory, or metric; a
+    # technology, library, product, or financial instrument; a book, paper, or study the
+    # book cites.
+    TERM = "term"
+    TOOL = "tool"
+    WORK = "work"
 
 
 class FactKind(StrEnum):
@@ -99,6 +113,83 @@ class FactKind(StrEnum):
     RELATIONSHIP = "relationship"
     EVENT = "event"
     MOTIVATION = "motivation"
+    # Fact kinds of non-fiction; a claim is an argument, recommendation, or opinion of
+    # the author.
+    DEFINITION = "definition"
+    EXAMPLE = "example"
+    CLAIM = "claim"
+
+
+# Each kind of book allows its own entity types and fact kinds, keyed by `BookKind` value.
+_ENTITY_TYPES_BY_BOOK_KIND = {
+    "fiction": frozenset(
+        {
+            EntityType.PERSON,
+            EntityType.PLACE,
+            EntityType.GROUP,
+            EntityType.OBJECT,
+            EntityType.CONCEPT,
+        }
+    ),
+    "nonfiction": frozenset(
+        {
+            EntityType.PERSON,
+            EntityType.GROUP,
+            EntityType.PLACE,
+            EntityType.TERM,
+            EntityType.TOOL,
+            EntityType.WORK,
+        }
+    ),
+}
+_FACT_KINDS_BY_BOOK_KIND = {
+    "fiction": frozenset(
+        {FactKind.DESCRIPTION, FactKind.RELATIONSHIP, FactKind.EVENT, FactKind.MOTIVATION}
+    ),
+    "nonfiction": frozenset(
+        {
+            FactKind.DEFINITION,
+            FactKind.DESCRIPTION,
+            FactKind.EXAMPLE,
+            FactKind.CLAIM,
+            FactKind.RELATIONSHIP,
+            FactKind.EVENT,
+        }
+    ),
+}
+BOOK_KIND_CONTEXT_KEY = "book_kind"
+
+
+def allowed_entity_types(book_kind: str) -> frozenset[EntityType]:
+    """The entity types a book of this kind (a `BookKind` value) may have."""
+    try:
+        return _ENTITY_TYPES_BY_BOOK_KIND[str(book_kind)]
+    except KeyError:
+        raise ValueError(f"Unknown book kind {str(book_kind)!r}.") from None
+
+
+def allowed_fact_kinds(book_kind: str) -> frozenset[FactKind]:
+    """The fact kinds a book of this kind (a `BookKind` value) may have."""
+    try:
+        return _FACT_KINDS_BY_BOOK_KIND[str(book_kind)]
+    except KeyError:
+        raise ValueError(f"Unknown book kind {str(book_kind)!r}.") from None
+
+
+def require_allowed_entity_type(entity_type: EntityType | str, book_kind: str) -> None:
+    if EntityType(entity_type) not in allowed_entity_types(book_kind):
+        raise ValueError(
+            f"Der Entitätstyp {EntityType(entity_type).value!r} ist für ein Buch der Art "
+            f"{str(book_kind)!r} nicht erlaubt."
+        )
+
+
+def require_allowed_fact_kind(fact_kind: FactKind | str, book_kind: str) -> None:
+    if FactKind(fact_kind) not in allowed_fact_kinds(book_kind):
+        raise ValueError(
+            f"Die Faktenart {FactKind(fact_kind).value!r} ist für ein Buch der Art "
+            f"{str(book_kind)!r} nicht erlaubt."
+        )
 
 
 BlockSummaryText = Annotated[str, StringConstraints(min_length=1, max_length=4_000)]
@@ -108,10 +199,24 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+def _book_kind_in(info: ValidationInfo) -> str | None:
+    """The kind of book an answer is validated for; without it, any known value passes."""
+    context = info.context
+    return context.get(BOOK_KIND_CONTEXT_KEY) if isinstance(context, dict) else None
+
+
 class EntityExtraction(StrictModel):
     canonical_name: ModelEntityName
     entity_type: EntityType
     first_mention_ref: ParagraphReference = "p0"
+
+    @field_validator("entity_type")
+    @classmethod
+    def entity_type_fits_book_kind(cls, value: EntityType, info: ValidationInfo) -> EntityType:
+        book_kind = _book_kind_in(info)
+        if book_kind is not None:
+            require_allowed_entity_type(value, book_kind)
+        return value
 
 
 class AliasExtraction(StrictModel):
@@ -126,6 +231,14 @@ class FactExtraction(StrictModel):
     paragraph_ref: ParagraphReference = "p0"
     source_excerpt: ExcerptText
     kind: FactKind
+
+    @field_validator("kind")
+    @classmethod
+    def kind_fits_book_kind(cls, value: FactKind, info: ValidationInfo) -> FactKind:
+        book_kind = _book_kind_in(info)
+        if book_kind is not None:
+            require_allowed_fact_kind(value, book_kind)
+        return value
 
 
 class RelationshipExtraction(StrictModel):
@@ -143,6 +256,19 @@ class ChapterExtraction(StrictModel):
     # Short narration of the supplied block, from its text only: context for the chapter's
     # summaries, never returned on its own. Checkpoints stored before it existed lack it.
     block_summary: BlockSummaryText | None = None
+
+
+def chapter_extraction_json_schema(book_kind: str) -> dict[str, Any]:
+    """The output schema of `ChapterExtraction` offering only the values the kind allows."""
+    schema = ChapterExtraction.model_json_schema()
+    definitions = schema["$defs"]
+    allowed_types = allowed_entity_types(book_kind)
+    allowed_kinds = allowed_fact_kinds(book_kind)
+    definitions["EntityType"]["enum"] = [
+        item.value for item in EntityType if item in allowed_types
+    ]
+    definitions["FactKind"]["enum"] = [item.value for item in FactKind if item in allowed_kinds]
+    return schema
 
 
 class ChapterParagraph(StrictModel):

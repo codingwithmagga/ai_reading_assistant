@@ -30,6 +30,7 @@ import type {
   EntityLink,
 } from "../apiTypes";
 import { isBookSubject } from "./bookKinds";
+import { isEntityTypeValue, isFactKindValue } from "./entityKinds";
 
 export interface ApiErrorDetail {
   code?: string;
@@ -143,14 +144,8 @@ export function isReadingProgress(value: unknown): value is ReadingProgress {
   return isRecord(value) && isString(value.book_id) &&
     (value.current_position === null || isNonNegativeInteger(value.current_position));
 }
-function isEntityType(value: unknown): value is EntityType {
-  return value === "person" || value === "place" || value === "group" ||
-    value === "object" || value === "concept";
-}
-function isFactKind(value: unknown): value is FactKind {
-  return value === "description" || value === "relationship" ||
-    value === "event" || value === "motivation";
-}
+const isEntityType = isEntityTypeValue satisfies (value: unknown) => value is EntityType;
+const isFactKind = isFactKindValue satisfies (value: unknown) => value is FactKind;
 function hasValidVolumeLabel(value: Record<string, unknown>): value is VolumeLabel & Record<string, unknown> {
   const optional = <T>(field: unknown, check: (item: unknown) => item is T) =>
     field === undefined || field === null || check(field);

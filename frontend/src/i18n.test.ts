@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "./api/apiRequest";
-import { getErrorMessage, translations } from "./i18n";
+import { ENTITY_TYPES, FACT_KINDS } from "./api/entityKinds";
+import { getEntityTypeLabel, getErrorMessage, translations } from "./i18n";
 
 describe("backup error messages", () => {
   it.each([
@@ -56,5 +57,36 @@ describe("book kind copy", () => {
 
     expect(message).toContain(expected);
     expect(message).not.toContain("backend text");
+  });
+});
+
+describe("labels of entity types and fact kinds", () => {
+  it.each(["de", "en"] as const)("name every type and kind in %s", (language) => {
+    const copy = translations[language];
+
+    for (const type of ENTITY_TYPES) {
+      expect(getEntityTypeLabel(type, copy)).not.toBe(type);
+    }
+    for (const kind of FACT_KINDS) {
+      expect(copy.factKinds[kind]).toBeTruthy();
+    }
+  });
+
+  it.each([
+    ["term", "Begriff", "Term"],
+    ["tool", "Werkzeug", "Tool"],
+    ["work", "Werk", "Work"],
+  ] as const)("labels the type %s", (type, german, english) => {
+    expect(getEntityTypeLabel(type, translations.de)).toBe(german);
+    expect(getEntityTypeLabel(type, translations.en)).toBe(english);
+  });
+
+  it.each([
+    ["definition", "Definition", "Definition"],
+    ["example", "Beispiel", "Example"],
+    ["claim", "Aussage des Autors", "Author's claim"],
+  ] as const)("labels the kind %s", (kind, german, english) => {
+    expect(translations.de.factKinds[kind]).toBe(german);
+    expect(translations.en.factKinds[kind]).toBe(english);
   });
 });

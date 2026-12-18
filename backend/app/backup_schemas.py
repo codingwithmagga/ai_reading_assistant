@@ -11,7 +11,12 @@ from pydantic import (
 )
 
 from app.book_kind import kind_and_subject_problem
-from app.extraction_schemas import EntityType, FactKind
+from app.extraction_schemas import (
+    EntityType,
+    FactKind,
+    require_allowed_entity_type,
+    require_allowed_fact_kind,
+)
 from app.schemas import SERIES_NAME_MAX_LENGTH, BookKind, BookSubject
 
 Position = Annotated[int, Field(strict=True, ge=0, le=2**63 - 1)]
@@ -201,6 +206,16 @@ class BackupBook(BackupModel):
         problem = kind_and_subject_problem(self.kind, self.subject)
         if problem is not None:
             raise ValueError(problem)
+        return self
+
+    @model_validator(mode="after")
+    def validate_types_and_kinds_of_book_kind(self) -> "BackupBook":
+        for entity in self.entities:
+            require_allowed_entity_type(entity.type, self.kind)
+        for proposal in self.merge_proposals:
+            require_allowed_entity_type(proposal.entity_type, self.kind)
+        for fact in self.facts:
+            require_allowed_fact_kind(fact.kind, self.kind)
         return self
 
 

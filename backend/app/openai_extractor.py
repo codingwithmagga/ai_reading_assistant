@@ -8,9 +8,11 @@ from pydantic import ValidationError
 from app.config import Settings, get_settings
 from app.extraction_prompt import build_chapter_input, extraction_system_prompt
 from app.extraction_schemas import (
+    BOOK_KIND_CONTEXT_KEY,
     ChapterExtraction,
     ChapterParagraph,
     KnownEntity,
+    chapter_extraction_json_schema,
     normalize_extraction,
     validate_chapter_references,
 )
@@ -109,7 +111,7 @@ class OpenAIChapterExtractor:
             {"role": "user", "content": user_input},
         ]
         text_format = json_schema_format(
-            "chapter_extraction", ChapterExtraction.model_json_schema()
+            "chapter_extraction", chapter_extraction_json_schema(kind)
         )
 
         feedback: str | None = None
@@ -127,7 +129,9 @@ class OpenAIChapterExtractor:
                 input_tokens += usage.input_tokens
                 output_tokens += usage.output_tokens
             try:
-                result = ChapterExtraction.model_validate_json(response.output_text)
+                result = ChapterExtraction.model_validate_json(
+                    response.output_text, context={BOOK_KIND_CONTEXT_KEY: kind}
+                )
                 item_yield = received_items(result)
                 result = normalize_extraction(result, paragraphs, known_entities, item_yield)
                 result = validate_chapter_references(result, paragraphs, item_yield)
