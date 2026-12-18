@@ -242,24 +242,43 @@ def queued(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_re_extraction_applies_the_new_kind_for_the_whole_book(
     client: TestClient, queued: list[str]
 ) -> None:
-    book_id = uploaded_id(client, "reextract")
+    book_id = uploaded_id(client, "reextract", NONFICTION)
     add_job(client, book_id, status="completed", checkpoint=True)
 
-    response = client.post(f"/books/{book_id}/re-extraction", json=NONFICTION)
+    response = client.post(f"/books/{book_id}/re-extraction", json={"kind": "fiction"})
 
     assert response.status_code == 202
     assert queued == [response.json()["id"]]
     book = client.get(f"/books/{book_id}").json()
-    assert (book["kind"], book["subject"]) == ("nonfiction", "programming")
+    assert (book["kind"], book["subject"]) == ("fiction", None)
+
+
+def test_re_extraction_leaves_no_checkpoint_of_the_old_kind(
+    client: TestClient, queued: list[str]
+) -> None:
+    """A book's checkpoints always belong to its current kind: a kind changes only for a book
+    without notes and jobs, or together with a re-extraction that discards everything."""
+    book_id = uploaded_id(client, "invariant", NONFICTION)
+    add_job(client, book_id, status="completed", checkpoint=True)
+    with Session(client.app.state.test_engine) as session:
+        old_job_ids = set(session.scalars(select(Job.id).where(Job.book_id == book_id)))
+
+    response = client.post(f"/books/{book_id}/re-extraction", json={"kind": "fiction"})
+
+    assert response.status_code == 202
+    with Session(client.app.state.test_engine) as session:
+        surviving = set(session.scalars(select(ExtractionCheckpoint.job_id)))
+        assert surviving.isdisjoint(old_job_ids)
+        assert session.scalars(select(Entity).where(Entity.book_id == book_id)).first() is None
 
 
 def test_re_extraction_without_kind_keeps_the_kind(client: TestClient, queued: list[str]) -> None:
-    book_id = uploaded_id(client, "keep", NONFICTION)
+    book_id = uploaded_id(client, "keep")
 
     assert client.post(f"/books/{book_id}/re-extraction").status_code == 202
 
     book = client.get(f"/books/{book_id}").json()
-    assert (book["kind"], book["subject"]) == ("nonfiction", "programming")
+    assert (book["kind"], book["subject"]) == ("fiction", None)
 
 
 @pytest.mark.parametrize("range_", [{"max_chapter_index": 0}, {"min_chapter_index": 1}])
@@ -315,14 +334,14 @@ def test_re_extraction_refuses_a_kind_other_volumes_do_not_share(
 def test_re_extraction_keeps_the_old_kind_while_a_job_is_active(
     client: TestClient, queued: list[str]
 ) -> None:
-    book_id = uploaded_id(client, "active-reextract")
+    book_id = uploaded_id(client, "active-reextract", NONFICTION)
     add_job(client, book_id, status="pending")
 
-    response = client.post(f"/books/{book_id}/re-extraction", json=NONFICTION)
+    response = client.post(f"/books/{book_id}/re-extraction", json={"kind": "fiction"})
 
     assert response.status_code == 409
     assert error_code(response) == "extraction_job_active"
-    assert client.get(f"/books/{book_id}").json()["kind"] == "fiction"
+    assert client.get(f"/books/{book_id}").json()["kind"] == "nonfiction"
 
 
 def test_adding_a_book_to_a_series_of_another_kind_is_refused(client: TestClient) -> None:

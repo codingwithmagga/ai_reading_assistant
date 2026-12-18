@@ -45,10 +45,12 @@ describe("book kind copy", () => {
     ["series_kind_mismatch", "de", "Reihe"],
     ["invalid_book_kind", "de", "Fachgebiet"],
     ["kind_change_needs_whole_book", "de", "ganze Buch"],
+    ["book_kind_not_supported", "de", "Sachbücher sind noch nicht verfügbar"],
     ["extraction_job_active", "en", "extraction"],
     ["series_kind_mismatch", "en", "series"],
     ["invalid_book_kind", "en", "subject"],
     ["kind_change_needs_whole_book", "en", "whole book"],
+    ["book_kind_not_supported", "en", "non-fiction books are not available yet"],
   ] as const)("explains %s in %s without backend text", (code, language, expected) => {
     const message = getErrorMessage(new ApiError("backend text", code), translations[language]);
 

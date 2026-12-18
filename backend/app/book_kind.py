@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
+from app.extraction_prompt import UnsupportedBookKindError
 from app.models import Book, Entity, ExtractionCheckpoint, Fact, Job, SeriesVolume
 from app.schemas import BookKind, BookSubject
 
@@ -20,6 +21,10 @@ def kind_and_subject_problem(kind: BookKind, subject: BookSubject | None) -> str
 
 def invalid_book_kind(message: str) -> HTTPException:
     return HTTPException(status_code=422, detail={"code": "invalid_book_kind", "message": message})
+
+
+def kind_not_supported(error: UnsupportedBookKindError) -> HTTPException:
+    return HTTPException(status_code=409, detail={"code": error.code, "message": str(error)})
 
 
 def require_valid_kind_and_subject(kind: BookKind, subject: BookSubject | None) -> None:

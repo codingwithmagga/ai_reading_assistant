@@ -16,6 +16,7 @@ from app.extraction_jobs import (
     ExtractionJobBusyError,
     ExtractionJobNotFoundError,
 )
+from app.extraction_prompt import require_extraction_supported
 from app.extraction_reset import discard_extraction_range
 from app.models import Book, Job
 
@@ -72,6 +73,12 @@ def _park_book(session: Session, job: Job) -> None:
         book.status = "parsed"
 
 
+def _require_book_extractable(session: Session, job: Job) -> None:
+    book = session.get(Book, job.book_id)
+    if book is not None:
+        require_extraction_supported(book.kind)
+
+
 def pause_job(session: Session, job: Job) -> Job:
     if job.status == "pending" or (job.status == "running" and not _held_by_worker(job)):
         _release(job)
@@ -97,6 +104,7 @@ def pause_job(session: Session, job: Job) -> Job:
 
 def resume_job(session: Session, job: Job) -> Job:
     """Make a paused job eligible for the queue again, or withdraw a pending pause."""
+    _require_book_extractable(session, job)
     if job.status == "pending" and job.paused:
         job.paused = False
         session.commit()
@@ -127,6 +135,7 @@ def retry_skipped_blocks(session: Session, job: Job) -> Job:
     and the job keeps its other checkpoints and notes. Summaries from the first retried
     block's chapter on are rebuilt, because they must include its new facts.
     """
+    _require_book_extractable(session, job)
     if job.status != "completed":
         raise ExtractionJobStateError(
             "extraction_job_not_retryable",

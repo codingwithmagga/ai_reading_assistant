@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from app.extraction_prompt import build_chapter_input, load_extraction_system_prompt
+from app.extraction_prompt import build_chapter_input, extraction_system_prompt
 from app.extraction_schemas import (
     ChapterExtraction,
     ChapterParagraph,
@@ -14,6 +14,7 @@ from app.extraction_schemas import (
     validate_entity_references,
 )
 from app.extraction_yield import DropReason, ExtractionYield
+from app.schemas import BookKind
 
 
 def test_chapter_extraction_accepts_supported_data() -> None:
@@ -453,6 +454,7 @@ def test_reference_validation_rejects_duplicate_input_references() -> None:
 
 def test_chapter_input_only_contains_local_references_and_supplied_text() -> None:
     request = build_chapter_input(
+        kind=BookKind.FICTION,
         chapter_title="Kapitel 1",
         paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
         known_entities=[KnownEntity(canonical_name="Marta", entity_type=EntityType.PERSON)],
@@ -469,14 +471,14 @@ def test_chapter_input_only_contains_local_references_and_supplied_text() -> Non
 
 
 def test_system_prompt_forbids_later_chapters_and_global_positions() -> None:
-    prompt = load_extraction_system_prompt()
+    prompt = extraction_system_prompt(BookKind.FICTION, None)
 
     assert "later chapters" in prompt
     assert "global positions" in prompt
 
 
 def test_system_prompt_requires_self_contained_facts_with_context() -> None:
-    prompt = load_extraction_system_prompt()
+    prompt = extraction_system_prompt(BookKind.FICTION, None)
 
     assert "understandable on its own" in prompt
     assert "Never leave a pronoun" in prompt
@@ -486,7 +488,7 @@ def test_system_prompt_requires_self_contained_facts_with_context() -> None:
 
 
 def test_system_prompt_limits_relationships_to_lasting_bonds() -> None:
-    prompt = load_extraction_system_prompt()
+    prompt = extraction_system_prompt(BookKind.FICTION, None)
 
     assert "lasting bond" in prompt
     assert "teacher of" in prompt
@@ -496,6 +498,7 @@ def test_system_prompt_limits_relationships_to_lasting_bonds() -> None:
 
 def test_chapter_input_describes_relationship_label_as_short_bond() -> None:
     request = build_chapter_input(
+        kind=BookKind.FICTION,
         chapter_title=None,
         paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
         known_entities=[],
@@ -509,13 +512,14 @@ def test_chapter_input_describes_relationship_label_as_short_bond() -> None:
 
 def test_extraction_asks_for_a_narration_of_the_block() -> None:
     request = build_chapter_input(
+        kind=BookKind.FICTION,
         chapter_title=None,
         paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
         known_entities=[],
     )
 
     assert "narration" in json.loads(request)["required_output_shape"]["block_summary"]
-    prompt = load_extraction_system_prompt()
+    prompt = extraction_system_prompt(BookKind.FICTION, None)
     assert "In block_summary, narrate" in prompt
     assert "supplied paragraphs only" in prompt
 
@@ -1028,14 +1032,14 @@ def test_alias_with_trailing_period_merges_with_known_alias() -> None:
 
 
 def test_system_prompt_links_known_entities_only_from_the_paragraphs() -> None:
-    prompt = load_extraction_system_prompt()
+    prompt = extraction_system_prompt(BookKind.FICTION, None)
 
     assert "two known entities are the same one" in prompt
     assert "only when\nthe paragraphs themselves show it" in prompt
 
 
 def test_system_prompt_keeps_aliases_to_names_and_quoted_material_apart() -> None:
-    prompt = load_extraction_system_prompt()
+    prompt = extraction_system_prompt(BookKind.FICTION, None)
 
     assert "never a description, a phrase, or a place expression" in prompt
     assert "new name, return that\nname as an alias" in prompt
@@ -1046,6 +1050,6 @@ def test_system_prompt_keeps_aliases_to_names_and_quoted_material_apart() -> Non
 
 
 def test_system_prompt_keeps_descriptions_out_of_entities() -> None:
-    prompt = load_extraction_system_prompt()
+    prompt = extraction_system_prompt(BookKind.FICTION, None)
 
     assert 'A description such as "an old man"' in prompt

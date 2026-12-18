@@ -34,7 +34,7 @@ where = ["."]
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["prompts/*.txt"]
+app = ["prompts/*.txt", "prompts/*/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

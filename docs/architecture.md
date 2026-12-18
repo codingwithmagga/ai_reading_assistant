@@ -65,6 +65,19 @@ to help contributors navigate the code.
 - `app/extraction_jobs.py`, `app/openai_extractor.py`,
   `app/extraction_schemas.py`, and `app/extraction_prompt.py` implement
   extraction orchestration, model interaction, validation, and prompts.
+- The extraction system prompt is composed in `app/extraction_prompt.py` from
+  `app/prompts/extraction/core.txt`, a template whose `{{slot}}` markers mark
+  the story-specific paragraphs, and the section of the book's kind
+  (`app/prompts/extraction/<kind>.txt`, `[[slot]]` blocks that must fill exactly
+  the core's slots). Subject sections will live in `app/prompts/subjects/`. An
+  `ExtractionProfile` per kind names its section and holds the
+  `required_output_shape` hints of the chapter input; a kind without a profile
+  has no prompt and raises `UnsupportedBookKindError`, which the routes map to
+  HTTP 409 `book_kind_not_supported` and the worker records as the job error
+  `UnsupportedBookKindError`. The job passes the book's kind and subject to the
+  extractor explicitly. The composed fiction prompt is compared with
+  `tests/fixtures/extraction_system_fiction.txt`, which changes only together
+  with a deliberate prompt edit.
 - `app/lookup.py` contains position-aware database queries; `app/models.py`,
   `app/schemas.py`, `app/database.py`, and Alembic migrations define persistence
   and API data structures.
