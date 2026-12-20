@@ -103,8 +103,10 @@ Failed extraction jobs are broken down by cause: `rate_limit`, `invalid_output`
 always had an invalid answer. A job that was resumed after an error counts by
 its current state only. The `fact evidence` line counts the stored facts whose
 excerpt the model shortened with an ellipsis (`abridged`) and, of those, the
-ones with a part that is not in the fact's paragraph (`with altered parts`):
-one part that locates the paragraph is enough to store a fact. Add
+ones with a part that is in neither the fact's paragraph nor an earlier one of
+its chapter (`with altered parts`): a fact combining paragraphs quotes each of
+them and is stored at the last, and one part that locates a paragraph is enough
+to store a fact. Add
 `--input-price` and `--output-price` (per million
 tokens, from the provider's current price list) to include the cost. To evaluate your own book,
 write a target file in the format of `backend/app/evaluation/reference_targets.json`

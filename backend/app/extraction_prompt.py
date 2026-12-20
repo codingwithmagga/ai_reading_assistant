@@ -60,7 +60,10 @@ _FICTION_PROFILE = ExtractionProfile(
                     "self-contained, supported fact in one or two sentences, naming the "
                     "people involved and the cause, place, or outcome when stated"
                 ),
-                "source_excerpt": "verbatim excerpt of at most 200 characters",
+                "source_excerpt": (
+                    "verbatim excerpt of at most 200 characters; quotes from several "
+                    "paragraphs joined by …"
+                ),
                 "kind": "description|relationship|event|motivation",
             }
         ],

@@ -386,6 +386,36 @@ def test_stored_fact_evidence_is_counted_by_form(client: TestClient) -> None:
     ) in text
 
 
+def test_excerpt_quoting_an_earlier_paragraph_is_abridged_not_altered(
+    client: TestClient,
+) -> None:
+    # A fact combining paragraphs quotes each of them and is stored at the last one (#192).
+    book_id = _extract(client, _answers())
+    with _session(client) as session:
+        paragraphs = {
+            paragraph.position: paragraph
+            for paragraph in session.scalars(
+                select(Paragraph).where(Paragraph.book_id == book_id)
+            )
+        }
+        fact = next(
+            fact
+            for fact in session.scalars(
+                select(Fact).where(Fact.book_id == book_id).order_by(Fact.position)
+            )
+            if fact.position - 1 in paragraphs
+            and paragraphs[fact.position - 1].chapter_id == fact.chapter_id
+        )
+        earlier = paragraphs[fact.position - 1].text.split()
+        own = paragraphs[fact.position].text.split()
+        fact.source_excerpt = f"{' '.join(earlier[:3])} … {' '.join(own[:3])}"
+        session.commit()
+
+    report = _evaluate(client, book_id, _targets())
+
+    assert (report.abridged_facts, report.altered_facts) == (1, 0)
+
+
 def test_report_lists_counts_and_cost_without_book_text(client: TestClient) -> None:
     book_id = _extract(client, _answers())
     _store_early_alias(client, book_id)
