@@ -2,6 +2,7 @@ import logging
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from math import floor
 from typing import Protocol
@@ -13,14 +14,18 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.entity_resolution import known_entities_at_position, persist_block_extraction
-from app.extraction_prompt import UnsupportedBookKindError, require_extraction_supported
+from app.extraction_prompt import (
+    ExtractedFact,
+    UnsupportedBookKindError,
+    require_extraction_supported,
+)
 from app.extraction_schemas import (
     ChapterExtraction,
     ChapterParagraph,
     KnownEntity,
 )
 from app.extraction_yield import ExtractionYield
-from app.models import Book, Chapter, ExtractionCheckpoint, Job, Paragraph
+from app.models import Book, Chapter, Entity, ExtractionCheckpoint, Fact, Job, Paragraph
 from app.openai_extractor import (
     ExtractionConfigurationError,
     ExtractionResponse,
@@ -84,6 +89,7 @@ class ChapterExtractor(Protocol):
         chapter_title: str | None,
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
+        already_extracted_facts: list[ExtractedFact] | None = None,
     ) -> ExtractionResponse: ...
 
 
@@ -636,6 +642,8 @@ def _process_chapters(
                 dropped_items = 0
                 item_yield: ExtractionYield | None = None
                 input_tokens, output_tokens = error.input_tokens, error.output_tokens
+                second_yield: ExtractionYield | None = None
+                second_skipped = False
             else:
                 skipped = False
                 extraction = response.extraction
@@ -650,6 +658,23 @@ def _process_chapters(
                     item_yield=item_yield,
                 )
                 input_tokens, output_tokens = response.input_tokens, response.output_tokens
+                second_yield = None
+                second_skipped = False
+                if settings.extraction_second_pass:
+                    _renew_lease(session, job, worker_id, settings)
+                    second = _extract_second_pass(
+                        session, extractor, book, chapter, block, settings
+                    )
+                    second_yield, second_skipped = second.item_yield, second.skipped
+                    dropped_items += second.dropped_items
+                    input_tokens += second.input_tokens
+                    output_tokens += second.output_tokens
+                    if second_skipped:
+                        logger.warning(
+                            "Second extraction pass skipped: chapter=%s block=%s",
+                            chapter.index,
+                            block_index,
+                        )
 
             if checkpoint is None:
                 checkpoint = ExtractionCheckpoint(
@@ -664,6 +689,8 @@ def _process_chapters(
                     skipped=skipped,
                     dropped_items=dropped_items,
                     item_yield_json=_item_yield_json(item_yield),
+                    second_pass_item_yield_json=_item_yield_json(second_yield),
+                    second_pass_skipped=second_skipped,
                 )
                 session.add(checkpoint)
                 job.last_completed_chapter_index = chapter.index
@@ -677,6 +704,8 @@ def _process_chapters(
                 checkpoint.skipped = skipped
                 checkpoint.dropped_items = dropped_items
                 checkpoint.item_yield_json = _item_yield_json(item_yield)
+                checkpoint.second_pass_item_yield_json = _item_yield_json(second_yield)
+                checkpoint.second_pass_skipped = second_skipped
             job.input_tokens += input_tokens
             job.output_tokens += output_tokens
             checkpoint_claim = session.execute(
@@ -703,6 +732,81 @@ def _process_chapters(
     # Chapters after this job's range were extracted earlier, but their summaries may have
     # been discarded because they build on chapters this job extracted again.
     _summarize_pending_chapters(session, job, book, summarizer, settings, worker_id, None)
+
+
+@dataclass(frozen=True)
+class _SecondPass:
+    item_yield: ExtractionYield | None
+    skipped: bool
+    dropped_items: int
+    input_tokens: int
+    output_tokens: int
+
+
+def _extract_second_pass(
+    session: Session,
+    extractor: ChapterExtractor,
+    book: Book,
+    chapter: Chapter,
+    block: list[Paragraph],
+    settings: Settings,
+) -> _SecondPass:
+    """Ask once more for the important facts the block's first pass missed (#196).
+
+    It runs in the first pass's transaction, so a block is stored with both passes or,
+    after an interruption, extracted again from the start.
+    """
+    session.flush()
+    block_text = " ".join(paragraph.text for paragraph in block)
+    # The first pass's entities count as known; the block is the model's input anyway.
+    known_entities = known_entities_at_position(
+        session,
+        book.id,
+        block[-1].position,
+        block_text=block_text,
+        entity_limit=settings.extraction_context_entity_limit,
+        main_entity_limit=settings.extraction_context_main_entity_limit,
+    )
+    stored_facts = [
+        ExtractedFact(entity_name=name, text=text)
+        for name, text in session.execute(
+            select(Entity.canonical_name, Fact.text)
+            .join(Entity, Entity.id == Fact.entity_id)
+            .where(
+                Fact.chapter_id == chapter.id,
+                Fact.position.between(block[0].position, block[-1].position),
+            )
+            .order_by(Fact.position, Fact.id)
+        )
+    ]
+    try:
+        response = extractor.extract_with_usage(
+            kind=BookKind(book.kind),
+            subject=BookSubject(book.subject) if book.subject else None,
+            chapter_title=chapter.title,
+            paragraphs=[
+                ChapterParagraph(reference=f"p{index}", text=paragraph.text)
+                for index, paragraph in enumerate(block)
+            ],
+            known_entities=known_entities,
+            already_extracted_facts=stored_facts,
+        )
+    except InvalidExtractionOutputError as error:
+        # The first pass stays stored; only the additions of this answer are lost.
+        return _SecondPass(None, True, 0, error.input_tokens, error.output_tokens)
+    item_yield = response.item_yield or received_items(response.extraction)
+    dropped_items = persist_block_extraction(
+        session,
+        book=book,
+        chapter=chapter,
+        paragraphs=block,
+        extraction=response.extraction,
+        known_entities=known_entities,
+        item_yield=item_yield,
+    )
+    return _SecondPass(
+        item_yield, False, dropped_items, response.input_tokens, response.output_tokens
+    )
 
 
 def _prepare_summary_retry(

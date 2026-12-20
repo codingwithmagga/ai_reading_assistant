@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     openai_connection_initial_wait_seconds: float = Field(default=5, ge=0, le=60)
     extraction_max_paragraphs_per_block: int = Field(default=20, ge=1, le=200)
     extraction_max_block_characters: int = Field(default=10_000, ge=500, le=100_000)
+    # A second request per block asks only for important facts the first one missed.
+    extraction_second_pass: bool = False
     extraction_context_entity_limit: int = Field(default=30, ge=1, le=500)
     extraction_context_main_entity_limit: int = Field(default=8, ge=1, le=100)
     summary_max_words: int = Field(default=400, ge=50, le=2_000)

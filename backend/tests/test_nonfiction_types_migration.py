@@ -21,7 +21,6 @@ from app.models import (
     EntityMergeProposal,
     EntitySummary,
     Event,
-    ExtractionCheckpoint,
     Fact,
     Job,
     Paragraph,
@@ -107,10 +106,18 @@ def fill_every_table(engine: Engine) -> None:
             Job(id="job", book_id="book", type="extraction", status="completed", progress=100),
         ])
         session.flush()
+        # Later migrations add checkpoint columns that this revision lacks, so the row is
+        # written without the current model.
+        session.execute(
+            text(
+                "INSERT INTO extraction_checkpoints (id, job_id, chapter_index, block_index, "
+                "first_paragraph_position, paragraph_count, result_json, input_tokens, "
+                "output_tokens, created_at) "
+                "VALUES ('checkpoint', 'job', 0, 0, 0, 2, '{}', 0, 0, :created_at)"
+            ),
+            {"created_at": NOW},
+        )
         session.add_all([
-            ExtractionCheckpoint(id="checkpoint", job_id="job", chapter_index=0, block_index=0,
-                                 first_paragraph_position=0, paragraph_count=2,
-                                 result_json="{}"),
             EntityLink.between(kind="merge", entity_type="person", first=("book", "Marta"),
                                second=("book", "Martha"), position=1),
             EntityLink.between(kind="split", entity_type="object", first=("book", "Kessel"),

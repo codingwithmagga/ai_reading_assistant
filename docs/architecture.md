@@ -322,7 +322,25 @@ longer matches the book).
   unchanged. The counts are stored per checkpoint
   (`extraction_checkpoints.item_yield_json`, none for skipped blocks and for
   checkpoints from before counting) and kept in backups; they contain no book
-  text. `python -m app.extraction_yield_report <book-id>` sums them per book.
+  text. `python -m app.extraction_yield_report <book-id>` sums them per book,
+  and a second extraction pass separately.
+
+### Second extraction pass
+
+With `EXTRACTION_SECOND_PASS=true` (default off, issue 196), each block whose
+first answer was valid gets a second request. It receives the same paragraphs,
+the entities known up to the block's last paragraph (so it reuses the ones the
+first pass created), and the entity names and texts of the facts stored for the
+block, and is asked only for important facts that are still missing
+(`prompts/extraction/second_pass.txt`, appended to the system prompt). Its
+answer passes the same validation, evidence checks, and persistence as the
+first; it never sees later blocks. Both passes run in one transaction before the
+block's checkpoint is stored, so an interrupted block is extracted again with
+both passes. A second answer that stays invalid is logged and counted
+(`second_pass_skipped`); the first pass stays stored. Both passes' tokens add up
+in the checkpoint, while item counts are kept apart
+(`second_pass_item_yield_json`) and reported as `second pass:` by the yield
+report. The checkpoint's `result_json` and block summary are the first pass's.
 
 ### Rolling summaries
 

@@ -582,6 +582,13 @@ def _validate_job(
                 ExtractionYield.model_validate_json(checkpoint.item_yield_json)
             except ValidationError as error:
                 raise BackupBookError("backup_job_inconsistent") from error
+        if checkpoint.second_pass_item_yield_json is not None:
+            if checkpoint.skipped or checkpoint.second_pass_skipped:
+                raise BackupBookError("backup_job_inconsistent")
+            try:
+                ExtractionYield.model_validate_json(checkpoint.second_pass_item_yield_json)
+            except ValidationError as error:
+                raise BackupBookError("backup_job_inconsistent") from error
         next_position = end
         next_block += 1
     last = checkpoints[-1] if checkpoints else None
