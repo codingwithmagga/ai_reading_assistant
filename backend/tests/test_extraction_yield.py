@@ -229,7 +229,7 @@ def test_missing_evidence_is_counted_by_how_close_it_comes_to_the_text(
         "entities": [_entity("Jonas", "p1")],
         "facts": [
             _fact("Jonas", "Jonas trägt … an Land."),
-            # The parts are in different paragraphs.
+            # The parts are in different paragraphs: kept at the later one (#192).
             _fact("Jonas", "Jonas trägt die Kiste … Jonas grüßt Ilse"),
             _fact("Jonas", "Jonas trägt die schwere Kiste an Land."),
             _fact("Jonas", "Jonas schleppt Gepäck."),
@@ -242,10 +242,9 @@ def test_missing_evidence_is_counted_by_how_close_it_comes_to_the_text(
     assert first is not None
     assert first.facts == KindYield(
         received=4,
-        kept=1,
-        dropped={DropReason.EVIDENCE_MISSING: 3},
+        kept=2,
+        dropped={DropReason.EVIDENCE_MISSING: 2},
         evidence_missing={
-            EvidenceMiss.ABRIDGED: 1,
             EvidenceMiss.NEAR_MATCH: 1,
             EvidenceMiss.NOT_IN_TEXT: 1,
         },

@@ -785,6 +785,17 @@ def test_backup_rejects_an_excerpt_part_from_a_later_paragraph(client: TestClien
     assert response.json()["detail"]["code"] == "backup_notes_mismatch"
 
 
+def test_backup_accepts_an_excerpt_part_from_an_earlier_paragraph(client: TestClient) -> None:
+    # A fact combining paragraphs quotes each of them and is stored at the last one (#192).
+    book_id = upload(client)
+    add_fact(client, book_id, position=2, excerpt="Marta betritt den Raum ... spricht den Gast an")
+
+    response = client.get("/backup")
+
+    assert response.status_code == 200, response.text
+    assert restore(client, response.json()).status_code == 200
+
+
 def test_backup_accepts_an_excerpt_part_that_is_not_in_the_book(client: TestClient) -> None:
     # Extraction keeps "a ... b" when one part matches the paragraph and the model
     # altered the other, which then appears nowhere.

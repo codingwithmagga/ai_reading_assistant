@@ -690,13 +690,16 @@ def _resolve_fact_reference(
         return fact
     segments = excerpt_parts(fact.source_excerpt)
     if len(segments) > 1:
-        matches: list[ChapterParagraph] = []
-        for segment in segments:
-            segment_match = _find_unique_evidence(segment, paragraphs)
-            if segment_match is not None:
-                matches.append(segment_match)
-        if len({paragraph.reference for paragraph in matches}) == 1:
-            fact.paragraph_ref = matches[0].reference
+        matches = [
+            match
+            for segment in segments
+            if (match := _find_unique_evidence(segment, paragraphs)) is not None
+        ]
+        if matches:
+            # A fact quoting several paragraphs may state what the last of them reveals,
+            # so it must not be shown before that paragraph.
+            order = {paragraph.reference: index for index, paragraph in enumerate(paragraphs)}
+            fact.paragraph_ref = max(matches, key=lambda match: order[match.reference]).reference
             return fact
     text_match = _find_unique_evidence(fact.text, paragraphs)
     if text_match is not None:

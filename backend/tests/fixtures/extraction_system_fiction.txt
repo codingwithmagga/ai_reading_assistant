@@ -36,6 +36,11 @@ because later summaries are built from the fact texts alone:
   does not want B to come along to the zoo trip on B's birthday, because ...").
 - Use one or two sentences per fact. Add only context that the supplied
   paragraphs or the known entities support; never add prior knowledge or guesses.
+- A fact may only state what its source_excerpt quotes. When a fact combines
+  several paragraphs, quote every paragraph it uses in source_excerpt, in reading
+  order and joined by "…"; the fact is shown from the last quoted paragraph on.
+  Never add a detail from a paragraph you do not quote, especially not from a
+  later one.
 - When an event involves several known participants, record it for each relevant
   participant, with each fact naming the others involved, so that every
   participant's summary gets the context. This includes the one an action is

@@ -309,14 +309,15 @@ def _match_facts(
 def _count_fact_evidence(
     session: Session, book_id: str, within: Callable[[int], bool], report: EvaluationReport
 ) -> None:
-    texts = {
-        position: _comparable(text)
-        for position, text in session.execute(
-            select(Paragraph.position, Paragraph.text).where(Paragraph.book_id == book_id)
-        )
-    }
-    for position, excerpt in session.execute(
-        select(Fact.position, Fact.source_excerpt).where(Fact.book_id == book_id)
+    chapter_texts: dict[str, list[tuple[int, str]]] = {}
+    for chapter_id, position, text in session.execute(
+        select(Paragraph.chapter_id, Paragraph.position, Paragraph.text)
+        .where(Paragraph.book_id == book_id)
+        .order_by(Paragraph.position)
+    ):
+        chapter_texts.setdefault(chapter_id, []).append((position, _comparable(text)))
+    for chapter_id, position, excerpt in session.execute(
+        select(Fact.chapter_id, Fact.position, Fact.source_excerpt).where(Fact.book_id == book_id)
     ):
         if not within(position):
             continue
@@ -325,7 +326,9 @@ def _count_fact_evidence(
         if len(parts) == 1 and parts[0] == excerpt:
             continue
         report.abridged_facts += 1
-        if any(_comparable(part) not in texts[position] for part in parts):
+        # A fact combining paragraphs quotes earlier ones of its chapter too (#192).
+        quotable = [text for other, text in chapter_texts[chapter_id] if other <= position]
+        if any(not any(_comparable(part) in text for text in quotable) for part in parts):
             report.altered_facts += 1
 
 

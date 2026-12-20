@@ -241,9 +241,12 @@ at the first paragraph of the block that names it, whatever paragraph the model
 gave, and so does an alias: only the alias itself is evidence for it, never its
 owner's name, so a later name the model already knows (for example of a
 well-known book) is not stored where the owner is first named. A fact is located by the one paragraph that holds its excerpt; an excerpt
-the model shortened with an ellipsis (`…` or `...`) is located by its parts,
-which must all point to the same paragraph. Persistence independently enforces
-the position boundary.
+the model shortened with an ellipsis (`…` or `...`) is located by its parts.
+A fact that combines several paragraphs quotes each of them, joined by an
+ellipsis, and is placed at the last paragraph a part locates: what that
+paragraph reveals must not show earlier (issue 192). The prompt forbids details
+from paragraphs a fact does not quote. Persistence independently enforces the
+position boundary.
 
 An alias that names another stored entity of the same book and type links the
 two entries: the model says the supplied paragraphs show both names to be the
@@ -312,8 +315,8 @@ longer matches the book).
   item is kept or dropped exactly once. Each `evidence_missing` drop is also
   counted by how close its closest evidence came (`EvidenceMiss`): found once
   quotation marks, apostrophes and dashes are unified (`typography`); shortened
-  with an ellipsis whose parts are all in the block, but in different
-  paragraphs (`abridged`); at least 80 %
+  with an ellipsis whose parts are all in the block, but none of them in
+  only one paragraph (`abridged`); at least 80 %
   of its words in one paragraph in runs of two or more (`near_match`); or none
   of these (`not_in_text`). The breakdown only diagnoses; matching itself is
   unchanged. The counts are stored per checkpoint
