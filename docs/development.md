@@ -83,6 +83,9 @@ close the evidence came (see the architecture overview); it contains counts
 only, no book text. Blocks extracted before the counts existed are reported as
 "without counts", and missing evidence counted before the breakdown existed as
 "unclassified".
+With `EXTRACTION_SECOND_PASS=true`, a `second pass:` section follows with the
+items of the second requests and the number of blocks whose second answer
+stayed invalid.
 
 ## Extraction evaluation
 

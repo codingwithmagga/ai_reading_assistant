@@ -6,7 +6,7 @@ from openai.types.responses import ResponseInputParam
 from pydantic import ValidationError
 
 from app.config import Settings, get_settings
-from app.extraction_prompt import build_chapter_input, extraction_system_prompt
+from app.extraction_prompt import ExtractedFact, build_chapter_input, extraction_system_prompt
 from app.extraction_schemas import (
     BOOK_KIND_CONTEXT_KEY,
     ChapterExtraction,
@@ -97,14 +97,19 @@ class OpenAIChapterExtractor:
         chapter_title: str | None,
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
+        already_extracted_facts: list[ExtractedFact] | None = None,
     ) -> ExtractionResponse:
-        system_prompt = extraction_system_prompt(kind, subject)
+        """Extract a block; with `already_extracted_facts` it is the block's second pass."""
+        system_prompt = extraction_system_prompt(
+            kind, subject, second_pass=already_extracted_facts is not None
+        )
         user_input = build_chapter_input(
             kind=kind,
             chapter_title=chapter_title,
             paragraphs=paragraphs,
             known_entities=known_entities,
             output_language=self._settings.app_output_language,
+            already_extracted_facts=already_extracted_facts,
         )
         base_input: ResponseInputParam = [
             {"role": "system", "content": system_prompt},

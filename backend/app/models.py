@@ -481,6 +481,12 @@ class ExtractionCheckpoint(Base):
     # Every item's outcome, kept or dropped by reason, as an `ExtractionYield`. Counts only,
     # no book text; missing for skipped blocks and checkpoints stored before counting.
     item_yield_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The second pass's item outcomes (`EXTRACTION_SECOND_PASS`), counted apart from the
+    # first; missing when no second pass ran or its answer stayed invalid.
+    second_pass_item_yield_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    second_pass_skipped: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     job: Mapped[Job] = relationship(back_populates="extraction_checkpoints")

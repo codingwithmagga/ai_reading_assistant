@@ -10,6 +10,7 @@ from app.schemas import BookKind, BookSubject
 
 _PROMPTS_DIRECTORY = Path(__file__).parent / "prompts"
 _CORE_PATH = _PROMPTS_DIRECTORY / "extraction" / "core.txt"
+_SECOND_PASS_PATH = _PROMPTS_DIRECTORY / "extraction" / "second_pass.txt"
 _SLOT_PATTERN = re.compile(r"\{\{(\w+)\}\}")
 _SECTION_HEADER_PATTERN = re.compile(r"^\[\[(\w+)\]\]\n", re.MULTILINE)
 DEFAULT_OUTPUT_LANGUAGE = "de"
@@ -23,6 +24,14 @@ class UnsupportedBookKindError(Exception):
     def __init__(self, kind: BookKind | str) -> None:
         super().__init__("Notizen für Sachbücher sind noch nicht verfügbar.")
         self.kind = str(kind)
+
+
+@dataclass(frozen=True)
+class ExtractedFact:
+    """A fact already stored for a block, shown to its second pass."""
+
+    entity_name: str
+    text: str
 
 
 @dataclass(frozen=True)
@@ -99,11 +108,13 @@ def require_extraction_supported(kind: BookKind | str) -> None:
     extraction_profile(kind)
 
 
-def extraction_system_prompt(kind: BookKind | str, subject: BookSubject | str | None) -> str:
+def extraction_system_prompt(
+    kind: BookKind | str, subject: BookSubject | str | None, *, second_pass: bool = False
+) -> str:
     """The system prompt of a book: the shared core with the kind's section in its slots.
 
     The `subject` is part of the signature so that callers already pass it; no kind with a
-    subject section is supported yet.
+    subject section is supported yet. A second pass appends its own instruction.
     """
     profile = extraction_profile(kind)
     sections = _read_sections(
@@ -116,7 +127,10 @@ def extraction_system_prompt(kind: BookKind | str, subject: BookSubject | str | 
             f"Prompt section {profile.section_name!r} does not fill the slots of the core "
             "prompt exactly."
         )
-    return _SLOT_PATTERN.sub(lambda match: sections[match.group(1)], core).strip()
+    prompt = _SLOT_PATTERN.sub(lambda match: sections[match.group(1)], core).strip()
+    if not second_pass:
+        return prompt
+    return f"{prompt}\n\n{_SECOND_PASS_PATH.read_text(encoding='utf-8').strip()}"
 
 
 def _read_sections(path: Path) -> dict[str, str]:
@@ -132,9 +146,14 @@ def build_chapter_input(
     paragraphs: list[ChapterParagraph],
     known_entities: list[KnownEntity],
     output_language: str = DEFAULT_OUTPUT_LANGUAGE,
+    already_extracted_facts: list[ExtractedFact] | None = None,
 ) -> str:
-    payload = {
-        "task": "Extract entities, aliases, facts, and supported relationships.",
+    payload: dict[str, Any] = {
+        "task": (
+            "Extract entities, aliases, facts, and supported relationships."
+            if already_extracted_facts is None
+            else "Add the important facts that already_extracted_facts misses."
+        ),
         "output_language": output_language,
         "chapter_title": chapter_title,
         "paragraphs": [
@@ -150,4 +169,9 @@ def build_chapter_input(
         ],
         "required_output_shape": extraction_profile(kind).output_shape,
     }
+    if already_extracted_facts is not None:
+        payload["already_extracted_facts"] = [
+            {"entity_name": fact.entity_name, "text": fact.text}
+            for fact in already_extracted_facts
+        ]
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
