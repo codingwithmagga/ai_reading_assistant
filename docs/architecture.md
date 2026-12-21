@@ -204,7 +204,9 @@ start or narrowing the end starts a new job without deleting prior notes or
 checkpoints; earlier known entities remain available as extraction context.
 The reader retains all parsed sections. Extraction errors are shown using safe,
 localized categories; backend logs record job IDs, exception types, and stack
-locations without exception messages, model output, or book text.
+locations without exception messages, model output, or book text. In Compose the
+backend also writes its logs to daily files in the data volume, kept for
+`LOG_RETENTION_DAYS` (`app/logging_setup.py`).
 
 ## Position and spoiler boundary
 

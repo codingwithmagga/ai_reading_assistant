@@ -62,6 +62,31 @@ Commit `pyproject.toml` and `uv.lock` together. Use `uv lock --check` to verify
 that the manifest and lockfile agree. The Docker build and CI install the same
 locked resolution; CI does not resolve dependencies from version ranges alone.
 
+## Backend log files
+
+`docker compose logs` loses a container's output when `docker compose up
+--build` replaces it. The backend therefore also writes its logs to
+`/app/data/logs/backend.log` in the `reading-data` volume. At midnight the file
+is renamed with the date appended (`backend.log.2026-12-21`) and a new one
+starts; files older than `LOG_RETENTION_DAYS` (default 14) are deleted at that
+rotation. `LOG_LEVEL` (default `INFO`) applies to the console and the file.
+Uvicorn's access log stays on the console only, because the container health
+check calls the API every ten seconds.
+
+Follow the current file, or list the kept days:
+
+```bash
+docker compose exec backend tail -f /app/data/logs/backend.log
+```
+
+```bash
+docker compose exec backend ls -l /app/data/logs
+```
+
+Outside Compose, `LOG_DIR` is unset and logs go to the console only. Set
+`LOG_DIR` in the environment to write files there as well; `CONTAINER_LOG_DIR`
+in `.env` only sets the directory inside the container.
+
 ## Extraction yield report
 
 To see how many items of the model's answers reached a book's notes, and why
