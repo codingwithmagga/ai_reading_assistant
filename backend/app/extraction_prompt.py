@@ -35,6 +35,14 @@ class ExtractedFact:
 
 
 @dataclass(frozen=True)
+class SecondPassContext:
+    """What the first pass stored for a block, and which paragraphs it left without a fact."""
+
+    already_extracted_facts: list[ExtractedFact]
+    uncovered_references: frozenset[str]
+
+
+@dataclass(frozen=True)
 class ExtractionProfile:
     """What differs between the kinds of book in the extraction prompt.
 
@@ -146,18 +154,22 @@ def build_chapter_input(
     paragraphs: list[ChapterParagraph],
     known_entities: list[KnownEntity],
     output_language: str = DEFAULT_OUTPUT_LANGUAGE,
-    already_extracted_facts: list[ExtractedFact] | None = None,
+    second_pass: SecondPassContext | None = None,
 ) -> str:
     payload: dict[str, Any] = {
         "task": (
             "Extract entities, aliases, facts, and supported relationships."
-            if already_extracted_facts is None
-            else "Add the important facts that already_extracted_facts misses."
+            if second_pass is None
+            else "Add the important facts of the paragraphs marked without_fact."
         ),
         "output_language": output_language,
         "chapter_title": chapter_title,
         "paragraphs": [
-            {"text": paragraph.text} for paragraph in paragraphs
+            {"text": paragraph.text, "without_fact": True}
+            if second_pass is not None
+            and paragraph.reference in second_pass.uncovered_references
+            else {"text": paragraph.text}
+            for paragraph in paragraphs
         ],
         "known_entities": [
             {
@@ -169,9 +181,9 @@ def build_chapter_input(
         ],
         "required_output_shape": extraction_profile(kind).output_shape,
     }
-    if already_extracted_facts is not None:
+    if second_pass is not None:
         payload["already_extracted_facts"] = [
             {"entity_name": fact.entity_name, "text": fact.text}
-            for fact in already_extracted_facts
+            for fact in second_pass.already_extracted_facts
         ]
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

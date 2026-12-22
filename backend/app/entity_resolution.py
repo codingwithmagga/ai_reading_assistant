@@ -1,7 +1,7 @@
 import logging
 import re
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
@@ -255,6 +255,7 @@ def persist_block_extraction(
     extraction: ChapterExtraction,
     known_entities: Sequence[KnownEntity] = (),
     item_yield: ExtractionYield | None = None,
+    fact_positions: Collection[int] | None = None,
 ) -> int:
     """Store a validated extraction and return how many items had to be dropped.
 
@@ -267,6 +268,10 @@ def persist_block_extraction(
     `item_yield` additionally receives every item's outcome: kept, or dropped with its
     reason, including items without evidence and duplicates, which the returned count
     leaves out.
+
+    `fact_positions` limits a second pass to the paragraphs that have no fact yet: a fact
+    placed at any other position is dropped as already covered, also left out of the
+    returned count.
     """
     counts = item_yield if item_yield is not None else ExtractionYield()
     paragraph_texts = [paragraph.text for paragraph in paragraphs]
@@ -488,6 +493,9 @@ def persist_block_extraction(
             counts.drop_unlocated(
                 ItemKind.FACT, (item.source_excerpt, item.text), paragraph_texts
             )
+            continue
+        if fact_positions is not None and fact_position not in fact_positions:
+            counts.drop(ItemKind.FACT, DropReason.ALREADY_COVERED)
             continue
         entity, reason = resolve_or_drop(item.entity_name, fact_position)
         if entity is None:

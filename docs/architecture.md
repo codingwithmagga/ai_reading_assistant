@@ -311,7 +311,8 @@ longer matches the book).
   merges duplicate entities; reference validation drops items
   whose evidence is in no paragraph of the block (`evidence_missing`) or, for
   facts and aliases, in several (`evidence_ambiguous`); persistence adds unknown or ambiguous
-  entities, alias conflicts, missing evidence, and duplicates. Every received
+  entities, alias conflicts, missing evidence, duplicates, and a second pass's
+  facts for paragraphs that already had one (`already_covered`). Every received
   item is kept or dropped exactly once. Each `evidence_missing` drop is also
   counted by how close its closest evidence came (`EvidenceMiss`): found once
   quotation marks, apostrophes and dashes are unified (`typography`); shortened
@@ -328,13 +329,17 @@ longer matches the book).
 ### Second extraction pass
 
 With `EXTRACTION_SECOND_PASS=true` (default off, issue 196), each block whose
-first answer was valid gets a second request. It receives the same paragraphs,
-the entities known up to the block's last paragraph (so it reuses the ones the
-first pass created), and the entity names and texts of the facts stored for the
-block, and is asked only for important facts that are still missing
-(`prompts/extraction/second_pass.txt`, appended to the system prompt). Its
-answer passes the same validation, evidence checks, and persistence as the
-first; it never sees later blocks. Both passes run in one transaction before the
+first answer was valid gets a second request for the paragraphs that no stored
+fact is placed at; a block without such a paragraph gets none. The request
+contains the same paragraphs, those without a fact marked `without_fact`, the
+entities known up to the block's last paragraph (so it reuses the ones the first
+pass created), and the entity names and texts of the facts stored for the block.
+It asks only for important facts of the marked paragraphs
+(`prompts/extraction/second_pass.txt`, appended to the system prompt). The
+server enforces this: a fact placed at any other paragraph is dropped as
+`already_covered`, because the model otherwise mostly rewords stored facts.
+Apart from that, the answer passes the same validation, evidence checks, and
+persistence as the first; it never sees later blocks. Both passes run in one transaction before the
 block's checkpoint is stored, so an interrupted block is extracted again with
 both passes. A second answer that stays invalid is logged and counted
 (`second_pass_skipped`); the first pass stays stored. Both passes' tokens add up

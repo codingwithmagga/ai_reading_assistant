@@ -126,8 +126,8 @@ tokens. Larger blocks lower the cost but let the model skip whole passages more
 often.
 
 `EXTRACTION_SECOND_PASS=true` sends each block a second time, together with the
-facts already stored for it, and asks only for important facts that are still
-missing. It roughly doubles the input tokens of an extraction; whether it pays
+facts already stored for it, and asks only for important facts of paragraphs
+that have no fact yet. It roughly doubles the input tokens of an extraction; whether it pays
 off is evaluated in issue 196.
 
 The upload limit is shared by the backend and Nginx proxy. Starlette keeps
