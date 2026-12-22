@@ -116,6 +116,9 @@ EPUB limits can be configured in `.env`:
 | `EXTRACTION_MAX_BLOCK_CHARACTERS` | 10000 | 500–100000 characters |
 | `EXTRACTION_SECOND_PASS` | false | `true` or `false` |
 | `UPLOAD_TEMP_DIR` | `/tmp/reading-assistant-uploads` | Writable temporary directory |
+| `CONTAINER_LOG_DIR` | `/app/data/logs` | Log directory in the container |
+| `LOG_RETENTION_DAYS` | 14 | 1–365 days |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 
 `EXTRACTION_MAX_BLOCK_CHARACTERS` is a safety cap: a block of 20 typical novel
 paragraphs (roughly 300–600 characters each) normally stays below it, and longer
@@ -189,7 +192,9 @@ documentation are available at <http://localhost:8080/api/docs>.
 On extraction failure, the library displays a safe error category and job
 reference. For diagnostics, `docker compose logs backend` includes the job ID,
 exception type, and source locations; it does not log the exception message,
-model output, book text, or API key. Existing logs cannot recover details of
+model output, book text, or API key. The backend also writes its logs to
+`backend.log` in `CONTAINER_LOG_DIR` inside the `reading-data` volume, so they
+survive rebuilt containers (see [Development](docs/development.md#backend-log-files)). Existing logs cannot recover details of
 failures that occurred before this diagnostic logging was enabled. Retrying
 continues from saved blocks and may incur further API charges.
 

@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, StringConstraints, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     epub_max_upload_mb: int = Field(default=50, ge=1, le=500)
     epub_max_uncompressed_mb: int = Field(default=250, ge=1, le=2_000)
     epub_max_archive_entries: int = Field(default=5_000, ge=1, le=50_000)
+    # Unset keeps logs on the console only; Compose points it into the data volume.
+    log_dir: Path | None = None
+    log_retention_days: int = Field(default=14, ge=1, le=365)
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     def rate_limit_waits(self) -> list[float]:
         """Waits between rate-limited attempts: doubling, capped at the maximum."""
@@ -64,6 +68,11 @@ class Settings(BaseSettings):
     @classmethod
     def empty_summary_model_means_unset(cls, model: str | None) -> str | None:
         return model or None
+
+    @field_validator("log_dir", mode="before")
+    @classmethod
+    def empty_log_dir_means_unset(cls, log_dir: object) -> object:
+        return log_dir or None
 
     @field_validator("database_url")
     @classmethod
