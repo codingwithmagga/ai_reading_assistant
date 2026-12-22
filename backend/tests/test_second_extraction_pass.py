@@ -1,4 +1,4 @@
-"""A second request per block asks only for important facts the first one missed (#196)."""
+"""A second request per block fills only paragraphs the first one left without a fact (#196)."""
 
 import json
 from typing import cast
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.extraction_jobs import create_extraction_job, process_extraction_job
-from app.extraction_yield import ExtractionYield, ItemKind
+from app.extraction_yield import DropReason, ExtractionYield, ItemKind
 from app.extraction_yield_report import book_extraction_yield, format_book_yield
 from app.models import Book, Chapter, ExtractionCheckpoint, Fact, Job, Paragraph
 from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
@@ -35,6 +35,11 @@ MISSED_FACT = {
     "paragraph_ref": "p1",
     "source_excerpt": "Sie hatte das Gasthaus von ihrem Vater geerbt.",
     "kind": "description",
+}
+
+REWORDED_FACT = {
+    **FIRST_FACT,
+    "text": "Frau Berger macht den Goldenen Hirsch wie jeden Morgen auf.",
 }
 
 
@@ -112,7 +117,7 @@ def test_without_second_pass_each_block_is_requested_once(session: Session) -> N
     assert "already_extracted_facts" not in _user_payload(responses.requests[0])
 
 
-def test_second_pass_adds_the_facts_the_first_pass_missed(session: Session) -> None:
+def test_second_pass_adds_a_fact_to_a_paragraph_without_one(session: Session) -> None:
     book = _create_book(session)
 
     responses = _run(
@@ -126,6 +131,64 @@ def test_second_pass_adds_the_facts_the_first_pass_missed(session: Session) -> N
     assert _fact_texts(session, book) == [FIRST_FACT["text"], MISSED_FACT["text"]]
 
 
+def test_second_pass_adds_no_fact_to_a_paragraph_that_has_one(session: Session) -> None:
+    book = _create_book(session)
+
+    _run(
+        session,
+        book,
+        [
+            _answer([FIRST_FACT], with_entity=True),
+            _answer([REWORDED_FACT, MISSED_FACT], with_entity=False),
+        ],
+        second_pass=True,
+    )
+
+    assert _fact_texts(session, book) == [FIRST_FACT["text"], MISSED_FACT["text"]]
+    checkpoint = session.scalars(select(ExtractionCheckpoint)).one()
+    facts = ExtractionYield.model_validate_json(
+        cast(str, checkpoint.second_pass_item_yield_json)
+    ).facts
+    assert (facts.received, facts.kept) == (2, 1)
+    assert facts.dropped == {DropReason.ALREADY_COVERED: 1}
+    # A repeat is the expected loss of a second pass, not a defect of the block.
+    assert checkpoint.dropped_items == 0
+
+
+def test_second_pass_may_add_several_facts_to_one_uncovered_paragraph(session: Session) -> None:
+    book = _create_book(session)
+    other_fact = {**MISSED_FACT, "text": "Der Vater von Frau Berger führte früher das Gasthaus."}
+
+    _run(
+        session,
+        book,
+        [
+            _answer([FIRST_FACT], with_entity=True),
+            _answer([MISSED_FACT, other_fact], with_entity=False),
+        ],
+        second_pass=True,
+    )
+
+    assert sorted(_fact_texts(session, book)) == sorted(
+        [FIRST_FACT["text"], MISSED_FACT["text"], other_fact["text"]]
+    )
+
+
+def test_fully_covered_block_gets_no_second_request(session: Session) -> None:
+    book = _create_book(session)
+
+    responses = _run(
+        session,
+        book,
+        [_answer([FIRST_FACT, MISSED_FACT], with_entity=True)],
+        second_pass=True,
+    )
+
+    assert len(responses.requests) == 1
+    book_yield = book_extraction_yield(session, book.id)
+    assert (book_yield.second_pass_blocks, book_yield.second_pass_skipped_blocks) == (1, 0)
+
+
 def test_second_pass_sees_the_same_block_and_the_stored_facts(session: Session) -> None:
     book = _create_book(session)
 
@@ -137,14 +200,18 @@ def test_second_pass_sees_the_same_block_and_the_stored_facts(session: Session) 
     )
 
     first, second = (_user_payload(request) for request in responses.requests)
-    assert second["paragraphs"] == first["paragraphs"]
+    assert first["paragraphs"] == [{"text": text} for text in TEXTS]
+    assert second["paragraphs"] == [
+        {"text": TEXTS[0]},
+        {"text": TEXTS[1], "without_fact": True},
+    ]
     assert second["already_extracted_facts"] == [
         {"entity_name": "Frau Berger", "text": FIRST_FACT["text"]}
     ]
     # The entity created by the first pass is offered, so the second pass reuses it.
     assert [entity["canonical_name"] for entity in second["known_entities"]] == ["Frau Berger"]
-    assert "only important facts" in _system_prompt(responses.requests[1])
-    assert "only important facts" not in _system_prompt(responses.requests[0])
+    assert "without_fact" in _system_prompt(responses.requests[1])
+    assert "without_fact" not in _system_prompt(responses.requests[0])
 
 
 def test_second_pass_counts_its_tokens_and_items_separately(session: Session) -> None:

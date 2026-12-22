@@ -91,7 +91,8 @@ only, no book text. Blocks extracted before the counts existed are reported as
 "unclassified".
 With `EXTRACTION_SECOND_PASS=true`, a `second pass:` section follows with the
 items of the second requests and the number of blocks whose second answer
-stayed invalid.
+stayed invalid. Its `already_covered` facts were dropped because their paragraph
+already had a fact. Blocks that needed no second request count with no items.
 
 ## Extraction evaluation
 

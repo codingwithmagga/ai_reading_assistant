@@ -23,6 +23,8 @@ class DropReason(StrEnum):
     ALIAS_CONFLICT = "alias_conflict"
     # The item adds nothing: stored before, or repeated within the answer.
     DUPLICATE = "duplicate"
+    # A second pass's fact for a paragraph that already had one from the first pass.
+    ALREADY_COVERED = "already_covered"
     # The entity name or alias is a description or a phrase, not a name.
     NOT_A_NAME = "not_a_name"
 
