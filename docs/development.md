@@ -39,6 +39,12 @@ For environment variables and privacy details, see the root
 [README](../README.md) and `.env.example`. Keep local secrets in `.env`, which
 must not be committed.
 
+Compose passes each backend setting to the container by name, so a setting
+missing from the backend `environment` list in `compose.yaml` is silently
+ignored there. When you add a setting, add it to that list with the same
+default as in `backend/app/config.py`; `tests/test_compose_environment.py`
+fails otherwise.
+
 ## Backend dependencies
 
 The backend uses `uv` and a committed `uv.lock` lockfile. From `backend/`:
