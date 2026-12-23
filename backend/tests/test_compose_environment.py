@@ -5,8 +5,8 @@ import pytest
 from app.config import PROJECT_ROOT, Settings
 
 # Keys whose Compose value deliberately differs from the local default:
-# the container keeps its database on the mounted volume.
-CONTAINER_SPECIFIC_DEFAULTS = {"DATABASE_URL"}
+# the container keeps its database and its log files on the mounted volume.
+CONTAINER_SPECIFIC_DEFAULTS = {"DATABASE_URL", "LOG_DIR"}
 SECRET_SETTINGS = {"OPENAI_API_KEY"}
 
 _ENTRY = re.compile(r"^      (?P<key>[A-Z_]+): (?P<value>.*)$")

@@ -25,6 +25,12 @@ def no_openai_key(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None
     get_settings.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def single_extraction_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fake extractors queue one answer per block; second-pass tests turn the pass on."""
+    monkeypatch.setenv("EXTRACTION_SECOND_PASS", "false")
+
+
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
     database_path = (tmp_path / "books.db").as_posix()

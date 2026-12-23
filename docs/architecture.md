@@ -330,7 +330,7 @@ longer matches the book).
 
 ### Second extraction pass
 
-With `EXTRACTION_SECOND_PASS=true` (default off, issue 196), each block whose
+With `EXTRACTION_SECOND_PASS=true` (the default, issue 196), each block whose
 first answer was valid gets a second request for the paragraphs that no stored
 fact is placed at; a block without such a paragraph gets none. The request
 contains the same paragraphs, those without a fact marked `without_fact`, the
