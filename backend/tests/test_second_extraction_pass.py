@@ -3,6 +3,7 @@
 import json
 from typing import cast
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -106,6 +107,12 @@ def _fact_texts(session: Session, book: Book) -> list[str]:
     return list(
         session.scalars(select(Fact.text).where(Fact.book_id == book.id).order_by(Fact.position))
     )
+
+
+def test_second_pass_is_on_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("EXTRACTION_SECOND_PASS")
+
+    assert Settings(_env_file=None).extraction_second_pass is True
 
 
 def test_without_second_pass_each_block_is_requested_once(session: Session) -> None:

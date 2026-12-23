@@ -114,7 +114,7 @@ EPUB limits can be configured in `.env`:
 | `EPUB_MAX_ARCHIVE_ENTRIES` | 5000 | 1–50000 entries |
 | `EXTRACTION_MAX_PARAGRAPHS_PER_BLOCK` | 20 | 1–200 paragraphs |
 | `EXTRACTION_MAX_BLOCK_CHARACTERS` | 10000 | 500–100000 characters |
-| `EXTRACTION_SECOND_PASS` | false | `true` or `false` |
+| `EXTRACTION_SECOND_PASS` | true | `true` or `false` |
 | `UPLOAD_TEMP_DIR` | `/tmp/reading-assistant-uploads` | Writable temporary directory |
 | `CONTAINER_LOG_DIR` | `/app/data/logs` | Log directory in the container |
 | `LOG_RETENTION_DAYS` | 14 | 1–365 days |
@@ -128,10 +128,11 @@ more facts and relationships with the mini model, at about 45 % more input
 tokens. Larger blocks lower the cost but let the model skip whole passages more
 often.
 
-`EXTRACTION_SECOND_PASS=true` sends each block a second time, together with the
-facts already stored for it, and asks only for important facts of paragraphs
-that have no fact yet. It roughly doubles the input tokens of an extraction; whether it pays
-off is evaluated in issue 196.
+By default, each block is sent a second time, together with the facts already
+stored for it, to ask only for important facts of paragraphs that have no fact
+yet. This roughly doubles the input tokens of an extraction and adds about 12 %
+output tokens; in the evaluation of issue 196 it recovered important facts that
+the mini model had missed. `EXTRACTION_SECOND_PASS=false` turns it off.
 
 The upload limit is shared by the backend and Nginx proxy. Starlette keeps
 uploads in memory up to its configured threshold and spools them to the

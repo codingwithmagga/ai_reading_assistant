@@ -114,7 +114,7 @@ close the evidence came (see the architecture overview); it contains counts
 only, no book text. Blocks extracted before the counts existed are reported as
 "without counts", and missing evidence counted before the breakdown existed as
 "unclassified".
-With `EXTRACTION_SECOND_PASS=true`, a `second pass:` section follows with the
+With `EXTRACTION_SECOND_PASS=true` (the default), a `second pass:` section follows with the
 items of the second requests and the number of blocks whose second answer
 stayed invalid. Its `already_covered` facts were dropped because their paragraph
 already had a fact. Blocks that needed no second request count with no items.
