@@ -141,7 +141,9 @@ excerpt the model shortened with an ellipsis (`abridged`) and, of those, the
 ones with a part that is in neither the fact's paragraph nor an earlier one of
 its chapter (`with altered parts`): a fact combining paragraphs quotes each of
 them and is stored at the last, and one part that locates a paragraph is enough
-to store a fact. Add
+to store a fact. The `fact language` line counts the stored facts that are not
+written in `APP_OUTPUT_LANGUAGE`, judged coarsely by frequent words; only German
+and English can be checked. Add
 `--input-price` and `--output-price` (per million
 tokens, from the provider's current price list) to include the cost. To evaluate your own book,
 write a target file in the format of `backend/app/evaluation/reference_targets.json`

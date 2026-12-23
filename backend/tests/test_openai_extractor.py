@@ -89,7 +89,7 @@ def test_openai_responses_request_uses_strict_schema_and_only_supplied_text() ->
     assert request["store"] is False
     assert request["input"][1]["content"].find("Marta kommt herein.") >= 0
     user_payload = json.loads(request["input"][1]["content"])
-    assert user_payload["output_language"] == "de"
+    assert user_payload["output_language"] == "German"
     assert user_payload["paragraphs"] == [{"text": "Marta kommt herein."}]
     text_format = request["text"]
     assert text_format["type"] == "json_schema"

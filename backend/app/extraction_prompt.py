@@ -6,14 +6,15 @@ from pathlib import Path
 from typing import Any
 
 from app.extraction_schemas import ChapterParagraph, KnownEntity
+from app.output_language import DEFAULT_OUTPUT_LANGUAGE, language_name
 from app.schemas import BookKind, BookSubject
 
 _PROMPTS_DIRECTORY = Path(__file__).parent / "prompts"
 _CORE_PATH = _PROMPTS_DIRECTORY / "extraction" / "core.txt"
 _SECOND_PASS_PATH = _PROMPTS_DIRECTORY / "extraction" / "second_pass.txt"
+_OUTPUT_LANGUAGE_PATH = _PROMPTS_DIRECTORY / "extraction" / "output_language.txt"
 _SLOT_PATTERN = re.compile(r"\{\{(\w+)\}\}")
 _SECTION_HEADER_PATTERN = re.compile(r"^\[\[(\w+)\]\]\n", re.MULTILINE)
-DEFAULT_OUTPUT_LANGUAGE = "de"
 
 
 class UnsupportedBookKindError(Exception):
@@ -117,12 +118,17 @@ def require_extraction_supported(kind: BookKind | str) -> None:
 
 
 def extraction_system_prompt(
-    kind: BookKind | str, subject: BookSubject | str | None, *, second_pass: bool = False
+    kind: BookKind | str,
+    subject: BookSubject | str | None,
+    *,
+    output_language: str = DEFAULT_OUTPUT_LANGUAGE,
+    second_pass: bool = False,
 ) -> str:
     """The system prompt of a book: the shared core with the kind's section in its slots.
 
     The `subject` is part of the signature so that callers already pass it; no kind with a
-    subject section is supported yet. A second pass appends its own instruction.
+    subject section is supported yet. A second pass appends its own instruction. The output
+    language comes last: named only in passing, smaller models sometimes wrote English (#193).
     """
     profile = extraction_profile(kind)
     sections = _read_sections(
@@ -136,9 +142,15 @@ def extraction_system_prompt(
             "prompt exactly."
         )
     prompt = _SLOT_PATTERN.sub(lambda match: sections[match.group(1)], core).strip()
-    if not second_pass:
-        return prompt
-    return f"{prompt}\n\n{_SECOND_PASS_PATH.read_text(encoding='utf-8').strip()}"
+    parts = [prompt]
+    if second_pass:
+        parts.append(_SECOND_PASS_PATH.read_text(encoding="utf-8").strip())
+    parts.append(
+        _OUTPUT_LANGUAGE_PATH.read_text(encoding="utf-8")
+        .strip()
+        .replace("{{output_language}}", language_name(output_language))
+    )
+    return "\n\n".join(parts)
 
 
 def _read_sections(path: Path) -> dict[str, str]:
@@ -162,7 +174,7 @@ def build_chapter_input(
             if second_pass is None
             else "Add the important facts of the paragraphs marked without_fact."
         ),
-        "output_language": output_language,
+        "output_language": language_name(output_language),
         "chapter_title": chapter_title,
         "paragraphs": [
             {"text": paragraph.text, "without_fact": True}

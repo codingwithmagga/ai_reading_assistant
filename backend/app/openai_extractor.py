@@ -101,7 +101,10 @@ class OpenAIChapterExtractor:
     ) -> ExtractionResponse:
         """Extract a block; with `second_pass` it is the block's second pass."""
         system_prompt = extraction_system_prompt(
-            kind, subject, second_pass=second_pass is not None
+            kind,
+            subject,
+            output_language=self._settings.app_output_language,
+            second_pass=second_pass is not None,
         )
         user_input = build_chapter_input(
             kind=kind,

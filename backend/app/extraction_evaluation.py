@@ -26,6 +26,7 @@ from pydantic import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import SessionLocal
 from app.evaluation.reference_book import build_reference_epub, reference_targets_json
 from app.extraction_jobs import CANCELLED_ERROR_CODE
@@ -44,6 +45,7 @@ from app.models import (
     Paragraph,
 )
 from app.openai_extractor import InvalidExtractionOutputError
+from app.output_language import DEFAULT_OUTPUT_LANGUAGE, is_in_another_language, language_name
 
 TargetText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
@@ -145,6 +147,9 @@ class EvaluationReport:
     stored_facts: int = 0
     abridged_facts: int = 0
     altered_facts: int = 0
+    output_language: str = DEFAULT_OUTPUT_LANGUAGE
+    # Stored facts not written in the output language; None if it cannot be checked.
+    other_language_facts: int | None = None
     extraction_jobs: int = 0
     failed_jobs: int = 0
     # Failed jobs by cause, in the order of `FAILURE_CAUSES`; causes without jobs are left out.
@@ -166,7 +171,11 @@ FAILURE_CAUSES = ("rate_limit", "invalid_output", "cancelled", "other")
 
 
 def evaluate_extraction(
-    session: Session, book_id: str, targets: ReferenceTargets
+    session: Session,
+    book_id: str,
+    targets: ReferenceTargets,
+    *,
+    output_language: str = DEFAULT_OUTPUT_LANGUAGE,
 ) -> EvaluationReport:
     if session.get(Book, book_id) is None:
         raise LookupError(f"Book {book_id} not found.")
@@ -176,7 +185,7 @@ def evaluate_extraction(
     def within(position: int) -> bool:
         return limit is None or position <= limit
 
-    report = EvaluationReport()
+    report = EvaluationReport(output_language=output_language)
     name_owners: dict[str, _NameOwner] = {}
     covered_keys = []
     for entity in targets.entities:
@@ -198,6 +207,7 @@ def evaluate_extraction(
     ]
     _match_facts(session, targets.facts, stored_by_key, resolve, within, report)
     _count_fact_evidence(session, book_id, within, report)
+    _count_fact_language(session, book_id, within, report)
     _count_jobs(session, book_id, report)
     return report
 
@@ -332,6 +342,20 @@ def _count_fact_evidence(
             report.altered_facts += 1
 
 
+def _count_fact_language(
+    session: Session, book_id: str, within: Callable[[int], bool], report: EvaluationReport
+) -> None:
+    judgements = [
+        is_in_another_language(text, report.output_language)
+        for position, text in session.execute(
+            select(Fact.position, Fact.text).where(Fact.book_id == book_id)
+        )
+        if within(position)
+    ]
+    if None not in judgements:
+        report.other_language_facts = sum(map(bool, judgements))
+
+
 def _comparable(text: str) -> str:
     # The same comparison that located the fact when it was stored.
     return " ".join(text.split()).casefold()
@@ -427,6 +451,7 @@ def format_evaluation(
         f"{_share(report.abridged_facts, report.stored_facts)}, {report.altered_facts} with "
         f"altered parts{_share(report.altered_facts, report.stored_facts)}"
     )
+    lines.append(_fact_language_line(report))
     causes = ", ".join(f"{cause} {count}" for cause, count in report.failed_jobs_by_cause.items())
     lines.append(
         f"jobs: {report.extraction_jobs} extraction, {report.failed_jobs} failed"
@@ -441,6 +466,16 @@ def format_evaluation(
             f"cost: {cost:.4f} (per million tokens: {input_price} input, {output_price} output)"
         )
     return "\n".join(lines)
+
+
+def _fact_language_line(report: EvaluationReport) -> str:
+    language = language_name(report.output_language)
+    if report.other_language_facts is None:
+        return f"fact language: not checked for {language}"
+    return (
+        f"fact language: {report.other_language_facts} of {report.stored_facts} not in {language}"
+        f"{_share(report.other_language_facts, report.stored_facts)}"
+    )
 
 
 def _share(part: int, total: int) -> str:
@@ -472,7 +507,12 @@ def main(
             print(format_books(session))
             return 0
         try:
-            report = evaluate_extraction(session, arguments.book_id, targets)
+            report = evaluate_extraction(
+                session,
+                arguments.book_id,
+                targets,
+                output_language=get_settings().app_output_language,
+            )
         except (LookupError, TargetsError) as error:
             print(error, file=sys.stderr)
             return 1
