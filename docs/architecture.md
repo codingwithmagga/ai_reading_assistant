@@ -71,7 +71,10 @@ to help contributors navigate the code.
   (`app/prompts/extraction/<kind>.txt`, `[[slot]]` blocks that must fill exactly
   the core's slots). Subject sections will live in `app/prompts/subjects/`. An
   `ExtractionProfile` per kind names its section and holds the
-  `required_output_shape` hints of the chapter input; a kind without a profile
+  `required_output_shape` hints of the chapter input. The prompt ends with
+  `output_language.txt`, which names the language of `APP_OUTPUT_LANGUAGE` in
+  words: given only its code, the mini model wrote some blocks in English (issue
+  193). A kind without a profile
   has no prompt and raises `UnsupportedBookKindError`, which the routes map to
   HTTP 409 `book_kind_not_supported` and the worker records as the job error
   `UnsupportedBookKindError`. The job passes the book's kind and subject to the

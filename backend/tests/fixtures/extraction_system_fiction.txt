@@ -97,3 +97,10 @@ Entity types, to be used exactly as defined:
 - concept: an in-world term the reader needs to understand: invented words, magic or
   technology systems, institutions without members, rituals, diseases, titles, or
   prophecies. Not general themes such as "love" or "guilt".
+
+Output language
+
+Write every fact text, every relationship label, and block_summary in
+German, in every answer, whatever language these instructions and
+their examples are in. Only names and source_excerpt keep the wording of the
+supplied paragraphs.

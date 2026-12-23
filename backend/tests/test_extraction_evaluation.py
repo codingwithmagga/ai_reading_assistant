@@ -386,6 +386,23 @@ def test_stored_fact_evidence_is_counted_by_form(client: TestClient) -> None:
     ) in text
 
 
+def test_facts_in_another_language_are_counted(client: TestClient) -> None:
+    book_id = _extract(client, _answers())
+    with _session(client) as session:
+        facts = list(session.scalars(select(Fact).where(Fact.book_id == book_id)))
+        facts[0].text = "Ilse opened the door and gave the key to her brother."
+        session.commit()
+
+    with _session(client) as session:
+        german = evaluate_extraction(session, book_id, _targets(), output_language="de")
+        unjudged = evaluate_extraction(session, book_id, _targets(), output_language="fr")
+
+    assert german.other_language_facts == 1
+    assert f"fact language: 1 of {len(facts)} not in German" in format_evaluation(german)
+    assert unjudged.other_language_facts is None
+    assert "fact language: not checked for French" in format_evaluation(unjudged)
+
+
 def test_excerpt_quoting_an_earlier_paragraph_is_abridged_not_altered(
     client: TestClient,
 ) -> None:

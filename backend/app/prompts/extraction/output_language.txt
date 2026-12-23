@@ -1,0 +1,6 @@
+Output language
+
+Write every fact text, every relationship label, and block_summary in
+{{output_language}}, in every answer, whatever language these instructions and
+their examples are in. Only names and source_excerpt keep the wording of the
+supplied paragraphs.
