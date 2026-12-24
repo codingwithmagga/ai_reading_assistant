@@ -449,6 +449,27 @@ that are not synthetic stay outside the repository.
   traps: stored before their position, they are violations.
   Only counts, target keys, and indexes are reported, never book text.
 
+### Extraction check
+
+The evidence check proves that an excerpt is genuine, not that the statement
+made from it is right. `python -m app.extraction_check <book-id>` (issue 202)
+asks a model to judge the stored notes and only reports; it is not part of the
+extraction and changes no data.
+
+- One request per extracted block (`app/extraction_checker.py`), because a single
+  paragraph is often a line of dialogue without its speaker. It holds the block's
+  paragraphs, its numbered facts, the names assigned in it, and the names its
+  entities already had; nothing from after the block's last paragraph.
+- A name is checked once, in the block where it was assigned, with up to three
+  earlier facts of its entity: they show whether the name was given to someone else.
+- The model answers only with numbers and a reason from a fixed list
+  (`wrong_person`, `wrong_content`, `not_supported` for facts; `wrong_alias`,
+  `not_a_name` for names), so it cannot add or rewrite a note. Numbers of no
+  supplied item are dropped and counted.
+- An answer that stays invalid counts its block as failed; the others go on.
+- The report contains stored notes. It goes to standard output only and is
+  never logged.
+
 ## API changes
 
 Keep API request and response schemas explicit. Validate incoming requests and

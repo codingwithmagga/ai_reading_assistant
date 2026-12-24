@@ -64,7 +64,9 @@ Useful integration-test coverage in this project includes:
   (reference book and its targets, recorded model answers in
   `tests/fixtures/reference_answers.json`, spoiler, coverage, and error
   counts, report and command) in `test_extraction_evaluation.py`, which never
-  calls OpenAI;
+  calls OpenAI; the report-only check of facts and names (no later text in a
+  request, unknown numbers, invalid answers, unchanged data) in
+  `test_extraction_check.py`, with fake answers;
   rolling summaries (order, spoiler boundary,
   skipped and retried summaries, rebuilding after re-extraction, backup) in
   `test_rolling_summaries.py`, using the fake summarizer in

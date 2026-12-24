@@ -156,6 +156,24 @@ docker compose exec -T backend python -m app.extraction_evaluation <book-id> --t
 
 Without a book id the command lists the books with their ids.
 
+## Extraction check
+
+To have a model look for wrong facts and wrong name assignments in a book's
+stored notes, run the check on a finished extraction:
+
+```bash
+docker compose exec -T backend python -m app.extraction_check <book-id>
+```
+
+It sends one **paid** request per extracted block, with `OPENAI_MODEL` or the
+model given with `--model`, and changes no data. The report counts the doubtful
+facts and names by reason, then lists them; `unknown numbers` counts answers
+that named no supplied item. Unlike the other two reports it contains stored
+notes, so write it only to the gitignored `evaluation/private/` folder or outside
+the repository. When OpenAI fails midway, the blocks checked so far are still
+reported and the command exits with 1. The reports are only hints: whether they
+are reliable enough to act on is not measured yet (issue 202).
+
 ## Local checks
 
 See [testing.md](./testing.md) for the configured backend and frontend test,
