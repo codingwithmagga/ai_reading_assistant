@@ -171,8 +171,10 @@ facts and names by reason, then lists them; `unknown numbers` counts answers
 that named no supplied item. Unlike the other two reports it contains stored
 notes, so write it only to the gitignored `evaluation/private/` folder or outside
 the repository. When OpenAI fails midway, the blocks checked so far are still
-reported and the command exits with 1. The reports are only hints: whether they
-are reliable enough to act on is not measured yet (issue 202).
+reported and the command exits with 1. The reports are only hints: in the
+measurement in issue 202, `gpt-5.4` was right about the reported names, but a
+third of its reported facts were false alarms, and `gpt-5.4-mini` was unusable
+for this check. Name a stronger model with `--model`.
 
 ## Local checks
 

@@ -145,7 +145,6 @@ def load_check_blocks(session: Session, book_id: str) -> list[CheckBlock]:
         blocks.append(
             CheckBlock(
                 chapter_title=chapter_titles.get(checkpoint.chapter_index),
-                first_position=first,
                 paragraphs=tuple(row.text for row in paragraphs if first <= row.position <= last),
                 facts=tuple(
                     CheckedFact(

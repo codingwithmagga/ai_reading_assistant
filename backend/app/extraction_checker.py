@@ -79,7 +79,6 @@ class KnownNames:
 @dataclass(frozen=True)
 class CheckBlock:
     chapter_title: str | None
-    first_position: int
     paragraphs: tuple[str, ...]
     facts: tuple[CheckedFact, ...]
     names: tuple[CheckedName, ...]
@@ -101,14 +100,15 @@ class InvalidCheckOutputError(ValueError):
 
 
 def build_check_input(block: CheckBlock) -> str:
-    """The request of a block; facts and names are numbered from 1 in their order."""
+    """The request of a block; facts and names are numbered from 1 in their order.
+
+    A fact's paragraph is not sent: with it, the model reported correct facts whose content
+    stands a few paragraphs away.
+    """
     payload = {
         "task": "Report the numbers of doubtful facts and names.",
         "chapter_title": block.chapter_title,
-        "paragraphs": [
-            {"number": number, "text": text}
-            for number, text in enumerate(block.paragraphs, start=1)
-        ],
+        "paragraphs": [{"text": text} for text in block.paragraphs],
         "known_names": [
             {"entity_name": known.entity_name, "aliases": list(known.aliases)}
             for known in block.known_names
@@ -116,7 +116,6 @@ def build_check_input(block: CheckBlock) -> str:
         "facts": [
             {
                 "number": number,
-                "paragraph": fact.position - block.first_position + 1,
                 "entity_name": fact.entity_name,
                 "text": fact.text,
             }

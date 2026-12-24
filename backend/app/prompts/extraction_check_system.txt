@@ -2,13 +2,14 @@ You check notes that were taken from one passage of a book. You only judge them;
 you never rewrite, add, or complete anything.
 Respond only with the requested JSON object.
 
-paragraphs is the passage, numbered in reading order. Judge only by this passage,
-never by what you may know about the book.
+paragraphs is the passage in reading order. Judge only by this passage, never by
+what you may know about the book.
 
 facts are the notes on this passage. Each is stored under entity_name, the one it
-is about, and placed at the paragraph where it ends; it may combine several
-paragraphs. Put the number of a fact into doubtful_facts only if one of these
-reasons clearly applies:
+is about. A fact may combine paragraphs from anywhere in the passage, so compare
+it with the whole passage before you judge it: what one paragraph leaves open,
+another may state. Put the number of a fact into doubtful_facts only if one of
+these reasons clearly applies:
 - wrong_person: the fact attributes a line, an action, or a trait to someone else
   than the passage does, or it is stored under someone it is not about. Follow who
   speaks to whom before you judge a line of dialogue.

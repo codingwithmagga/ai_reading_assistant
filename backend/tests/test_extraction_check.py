@@ -144,10 +144,10 @@ def test_a_request_holds_its_block_and_nothing_from_later_blocks(session: Sessio
     assert [fact["number"] for fact in second["facts"]] == [1, 2]
     assert second["facts"][1] == {
         "number": 2,
-        "paragraph": 2,
         "entity_name": "alter Gast",
         "text": "Gustav schließt die Küche ab.",
     }
+    assert second["paragraphs"][0] == {"text": TEXTS[2]}
     assert third["chapter_title"] == "Abreise"
 
 
