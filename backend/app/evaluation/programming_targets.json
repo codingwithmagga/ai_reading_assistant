@@ -43,7 +43,7 @@
     {"entity": "staffel", "at": {"position": 11}, "keywords": ["als vier"]},
     {"entity": "staffel", "at": {"position": 12}, "keywords": ["E-LEER"]},
     {"entity": "lotse", "at": {"position": 14}, "keywords": ["Prüfprogramm"]},
-    {"entity": "lotse", "at": {"position": 16}, "keywords": ["--streng"]},
+    {"entity": "lotse", "at": {"position": 16}, "keywords": ["--streng", "Warnung"]},
     {"entity": "feldhoff", "at": {"position": 18}, "keywords": ["Tests"]}
   ]
 }
