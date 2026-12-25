@@ -441,7 +441,8 @@ a restored backup) ends the job in `error` with the code
 - `GET /books/{id}/chapters`
 - `GET /books/{id}/content/{chapter_id}` (chapter metadata and ordered
   paragraphs; paragraphs include plain text plus bounded safe rich-text
-  segments for approved inline formatting, never executable HTML)
+  segments for approved inline formatting, never executable HTML; code listings
+  keep their line breaks and indentation)
 - `GET /books/{id}/progress` (saved position or `null`)
 - `PUT /books/{id}/progress` (persist a position belonging to a stored
   paragraph)

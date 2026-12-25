@@ -44,6 +44,11 @@ function RichTextSegmentView({ segment }: { segment: RichTextSegment }) {
   return <>{content}</>;
 }
 
+/** The parser marks every segment of a code listing as code, so nothing else is needed. */
+function isCodeListing(segments: RichTextSegment[] | null | undefined): boolean {
+  return Boolean(segments?.length && segments.every((segment) => segment.code));
+}
+
 export function ReaderContent({
   chapterContent,
   chapterLoading,
@@ -68,25 +73,28 @@ export function ReaderContent({
       <Typography component="h3" variant="h6">
         {chapterContent.title || `${copy.chapter} ${chapterContent.index + 1}`}
       </Typography>
-      {chapterContent.paragraphs.map((paragraph) => (
-        <p
-          key={paragraph.id}
-          id={`paragraph-${paragraph.position}`}
-          data-reading-position={paragraph.position}
-          aria-current={
-            currentPosition === paragraph.position ? "location" : undefined
-          }
-        >
-          {paragraph.rich_text?.length
-            ? paragraph.rich_text.map((segment, index) => (
-                <RichTextSegmentView
-                  key={`${paragraph.id}-${index}`}
-                  segment={segment}
-                />
-              ))
-            : paragraph.text}
-        </p>
-      ))}
+      {chapterContent.paragraphs.map((paragraph) => {
+        const ParagraphTag = isCodeListing(paragraph.rich_text) ? "pre" : "p";
+        return (
+          <ParagraphTag
+            key={paragraph.id}
+            id={`paragraph-${paragraph.position}`}
+            data-reading-position={paragraph.position}
+            aria-current={
+              currentPosition === paragraph.position ? "location" : undefined
+            }
+          >
+            {paragraph.rich_text?.length
+              ? paragraph.rich_text.map((segment, index) => (
+                  <RichTextSegmentView
+                    key={`${paragraph.id}-${index}`}
+                    segment={segment}
+                  />
+                ))
+              : paragraph.text}
+          </ParagraphTag>
+        );
+      })}
     </article>
   );
 }

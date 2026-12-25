@@ -22,6 +22,7 @@ _FONT_OBFUSCATION_ALGORITHMS = {
 }
 _BLOCK_TAGS = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "li"}
 _WHITESPACE = re.compile(r"\s+")
+_LEADING_BLANK_LINES = re.compile(r"\A(?:[^\S\n]*\n)+")
 
 
 class EpubParsingError(ValueError):
@@ -575,7 +576,9 @@ def _extract_paragraphs_and_anchors(
             flush()
             record_anchors(element)
             return
-        if element.name in _BLOCK_TAGS:
+        is_listing = element.name == "pre"
+        # A listing inside a list item or quote needs its own paragraph to keep its layout.
+        if element.name in _BLOCK_TAGS and (is_listing or element.find("pre") is None):
             flush()
             paragraph_index = len(paragraphs)
             record_anchors(element)
@@ -583,22 +586,23 @@ def _extract_paragraphs_and_anchors(
                 record_anchors(descendant, paragraph_index)
             inline_segments = _extract_inline_segments(element)
             if inline_segments is not None:
-                text = _normalize_text(
-                    "".join(str(segment["text"]) for segment in inline_segments)
-                )
+                text = "".join(str(segment["text"]) for segment in inline_segments)
+                if not is_listing:
+                    text = _normalize_text(text)
             else:
                 text = _normalize_text(element.get_text(" ", strip=True))
             if text:
                 paragraphs.append(text)
                 rich_text.append(inline_segments)
             return
-        if element.name == "div":
+        is_container = element.name == "div" or element.name in _BLOCK_TAGS
+        if is_container:
             flush()
         record_anchors(element)
         for child in element.children:
             if isinstance(child, (Tag, NavigableString)):
                 visit(child)
-        if element.name == "div":
+        if is_container:
             flush()
 
     visit(body)
@@ -607,7 +611,13 @@ def _extract_paragraphs_and_anchors(
 
 
 def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
+    """Return the formatted segments, or None for text without formatting.
+
+    Every segment of a `pre` block is marked as code and keeps its line breaks and
+    indentation; the reader recognizes a listing by that.
+    """
     segments: list[dict[str, object]] = []
+    is_listing = element.name == "pre"
 
     def style_for(tag_name: str) -> dict[str, bool]:
         styles: dict[str, bool] = {}
@@ -631,14 +641,18 @@ def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
         if isinstance(node, Comment):
             return
         if isinstance(node, NavigableString):
-            text = _WHITESPACE.sub(" ", str(node))
+            text = (
+                str(node).replace("\r\n", "\n")
+                if is_listing
+                else _WHITESPACE.sub(" ", str(node))
+            )
             if text:
                 append_segment(text, styles)
             return
         if node.name in {"script", "style", "img", "svg", "iframe", "object", "form"}:
             return
         if node.name == "br":
-            append_segment(" ", styles)
+            append_segment("\n" if is_listing else " ", styles)
             return
 
         next_styles = styles | style_for(node.name)
@@ -660,7 +674,9 @@ def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
                 return
         segments.append(segment)
 
-    visit(element, {})
+    visit(element, {"code": True} if is_listing else {})
+    if is_listing:
+        return _trim_listing(segments) or None
     if not segments:
         return None
 
@@ -687,6 +703,24 @@ def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
         ]
 
     return normalized if any_formatting else None
+
+
+def _trim_listing(segments: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Drop blank lines around a listing but keep the indentation of its first line."""
+    text = "".join(str(segment["text"]) for segment in segments)
+    leading = _LEADING_BLANK_LINES.match(text)
+    start = leading.end() if leading else 0
+    end = len(text.rstrip())
+
+    trimmed: list[dict[str, object]] = []
+    offset = 0
+    for segment in segments:
+        segment_text = str(segment["text"])
+        kept = segment_text[max(start - offset, 0) : max(end - offset, 0)]
+        offset += len(segment_text)
+        if kept:
+            trimmed.append(segment | {"text": kept})
+    return trimmed
 
 
 def _normalize_text(text: str) -> str:

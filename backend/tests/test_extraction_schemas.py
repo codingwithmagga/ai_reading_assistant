@@ -268,6 +268,38 @@ def test_entity_named_in_several_paragraphs_starts_at_the_first_of_them() -> Non
     assert [entity.first_mention_ref for entity in repaired.entities] == ["p1"]
 
 
+@pytest.mark.parametrize(
+    "excerpt", ["if name:\n        print(name)", "if name: print(name)"]
+)
+def test_excerpt_of_a_code_listing_locates_its_paragraph(excerpt: str) -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "greet",
+                    "text": "greet gibt den Namen aus.",
+                    "paragraph_ref": "p0",
+                    "source_excerpt": excerpt,
+                    "kind": "description",
+                }
+            ],
+            "relationships": [],
+        }
+    )
+    paragraphs = [
+        ChapterParagraph(reference="p0", text="Ein Beispiel:"),
+        ChapterParagraph(
+            reference="p1", text="def greet(name):\n    if name:\n        print(name)"
+        ),
+    ]
+
+    repaired = validate_chapter_references(result, paragraphs)
+
+    assert [fact.paragraph_ref for fact in repaired.facts] == ["p1"]
+
+
 @pytest.mark.parametrize("ellipsis", ["…", "...", " … "])
 def test_excerpt_shortened_with_an_ellipsis_locates_its_paragraph(ellipsis: str) -> None:
     result = ChapterExtraction.model_validate(

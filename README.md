@@ -48,7 +48,10 @@ progress is stored per book and restored when the book is reopened. Jumping to
 a source passage keeps that position until you choose to continue reading there;
 selecting a chapter, also with the previous and next buttons below the text,
 moves it. The reader renders approved inline formatting from
-bounded rich-text segments and keeps plain paragraph text as a safe fallback. It
+bounded rich-text segments and keeps plain paragraph text as a safe fallback.
+Code listings keep their line breaks and indentation and scroll sideways; for a
+book imported before this was added, delete it and upload it again (this also
+deletes its notes and reading progress). It
 does not execute EPUB HTML or render images and footnotes in this first reader
 enhancement.
 The app can be installed from a supported browser over HTTPS (or on

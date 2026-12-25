@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { RichTextSegment } from "./api";
 import { ReaderContent } from "./ReaderComponents";
 
 describe("ReaderContent", () => {
@@ -69,5 +70,51 @@ describe("ReaderContent", () => {
     );
 
     expect(screen.getByText("Sicherer Klartext.")).toBeInTheDocument();
+  });
+
+  function renderParagraph(text: string, rich_text: RichTextSegment[] | null) {
+    const { container } = render(
+      <ReaderContent
+        chapterContent={{
+          id: "chapter-1",
+          book_id: "book-1",
+          index: 0,
+          title: "Kapitel",
+          start_position: 7,
+          end_position: 7,
+          paragraphs: [
+            { id: "paragraph-1", chapter_id: "chapter-1", position: 7, text, rich_text },
+          ],
+        }}
+        chapterLoading={false}
+        currentPosition={7}
+        copy={{ chapter: "Kapitel" } as never}
+      />,
+    );
+    return container.querySelector<HTMLElement>('[data-reading-position="7"]')!;
+  }
+
+  it("shows a code listing as a preformatted block with its layout", () => {
+    const listing = "for x in y:\n    use(x)";
+    const block = renderParagraph(listing, [
+      { text: "for", bold: true, code: true },
+      { text: " x in y:\n    use(x)", code: true },
+    ]);
+
+    expect(block.tagName).toBe("PRE");
+    expect(block.textContent).toBe(listing);
+    expect(block).toHaveAttribute("aria-current", "location");
+    expect(screen.getByText("for").closest("strong")).not.toBeNull();
+  });
+
+  it("keeps a paragraph with inline code as running text", () => {
+    const paragraph = renderParagraph("Nutze print hier.", [
+      { text: "Nutze " },
+      { text: "print", code: true },
+      { text: " hier." },
+    ]);
+
+    expect(paragraph.tagName).toBe("P");
+    expect(screen.getByText("print").tagName).toBe("CODE");
   });
 });

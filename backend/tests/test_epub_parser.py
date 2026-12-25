@@ -4,7 +4,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import pytest
 from ebooklib import epub
 
-from app.epub_parser import EpubParsingError, parse_epub
+from app.epub_parser import EpubParsingError, ParsedChapter, parse_epub
 
 
 def build_epub() -> bytes:
@@ -320,6 +320,69 @@ def test_parser_extracts_direct_text_and_breaks_in_reading_order() -> None:
         "Ein normaler Absatz.",
     )
     assert (parsed.chapters[0].start_position, parsed.chapters[0].end_position) == (0, 6)
+
+
+def parse_body(body: str) -> ParsedChapter:
+    document = f'<html xmlns="http://www.w3.org/1999/xhtml"><body>{body}</body></html>'
+    content = rewrite_epub(build_epub(), {"EPUB/Text/zwei.xhtml": document.encode()})
+    return parse_epub(content).chapters[0]
+
+
+def test_parser_keeps_line_breaks_and_indentation_of_a_code_listing() -> None:
+    listing = "def greet(name):\n    if name:\n\n        print(name)\n\treturn None"
+
+    chapter = parse_body(f"<p>Vorher.</p><pre>\n\n{listing}\n  \n</pre><p>Nach   her.</p>")
+
+    assert chapter.paragraphs == ("Vorher.", listing, "Nach her.")
+    assert (chapter.start_position, chapter.end_position) == (0, 2)
+    assert chapter.rich_text == (None, [{"text": listing, "code": True}], None)
+
+
+def test_parser_keeps_the_indentation_of_the_first_listing_line() -> None:
+    chapter = parse_body("<pre>  \n    indented()\nouter()</pre>")
+
+    assert chapter.paragraphs == ("    indented()\nouter()",)
+
+
+def test_parser_keeps_inline_formatting_inside_a_code_listing() -> None:
+    chapter = parse_body(
+        "<pre><code>\n<b>for</b> x in y:<br/>    <i>use</i>(x)  <span>\n</span></code></pre>"
+    )
+
+    assert chapter.paragraphs == ("for x in y:\n    use(x)",)
+    assert chapter.rich_text == (
+        [
+            {"text": "for", "bold": True, "code": True},
+            {"text": " x in y:\n    ", "code": True},
+            {"text": "use", "italic": True, "code": True},
+            {"text": "(x)", "code": True},
+        ],
+    )
+
+
+def test_parser_normalizes_windows_line_breaks_in_a_code_listing() -> None:
+    chapter = parse_body("<pre>a:&#13;\n    b</pre>")
+
+    assert chapter.paragraphs == ("a:\n    b",)
+
+
+def test_parser_skips_a_code_listing_without_text() -> None:
+    assert parse_body("<p>Text.</p><pre> \n  </pre>").paragraphs == ("Text.",)
+
+
+@pytest.mark.parametrize("wrapper", ["<ol><li>{}</li></ol>", "<blockquote>{}</blockquote>"])
+def test_parser_keeps_a_code_listing_nested_in_another_block(wrapper: str) -> None:
+    nested = '<p>Schritt <b>eins</b>:</p><pre id="code">if a:\n    b()</pre><p>Fertig.</p>'
+
+    chapter = parse_body(wrapper.format(nested))
+
+    assert chapter.paragraphs == ("Schritt eins:", "if a:\n    b()", "Fertig.")
+    assert chapter.rich_text is not None
+    assert chapter.rich_text[0] == [
+        {"text": "Schritt "},
+        {"text": "eins", "bold": True},
+        {"text": ":"},
+    ]
 
 
 def test_parser_rejects_non_epub_and_empty_input() -> None:
