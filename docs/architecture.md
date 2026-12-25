@@ -381,6 +381,15 @@ entity.
 - Chapter summary: when the current chapter has narrations, the first call of
   the chapter also writes `chapter_summary`, stored in `chapter_summaries` at
   the chapter's end position. Block narrations are never returned on their own.
+- Book kinds: the system prompt is composed like the extraction prompt
+  (`app/prompt_composition.py`), from `app/prompts/summary/core.txt` and
+  `app/prompts/summary/<kind>.txt`; `SummaryProfile` in `app/summarizer.py` holds
+  each kind's section, answer schema, and output shape. The novel prompt, input,
+  and schema are unchanged. For non-fiction, `NonfictionChapterSummaries` adds
+  `key_points`: a list of at most five takeaways, required (possibly empty)
+  whenever a chapter summary is requested and otherwise null, stored in the
+  nullable JSON column `chapter_summaries.key_points`. `chapter-overview` returns
+  it next to `summary`, as an empty list when there is none.
 
 - Storage: `entity_summaries` (`entity_id` NULL = story recap) at the chapter's
   end position; only chapters with new facts produce a row. A
