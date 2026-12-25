@@ -13,12 +13,15 @@ import { TextSelection, readTextSelection } from "./readerSelection";
 interface UseReaderNotesOptions {
   bookId: string;
   position: number | null;
+  /** Selected text is then searched in the whole book, not up to its own position. */
+  wholeBook: boolean;
   copy: Copy;
 }
 
 export function useReaderNotes({
   bookId,
   position,
+  wholeBook,
   copy,
 }: UseReaderNotesOptions) {
   const [lookupTerm, setLookupTerm] = useState("");
@@ -233,14 +236,16 @@ export function useReaderNotes({
     selection: TextSelection,
     positionLimit: number | null,
   ): number {
-    const searchPosition =
+    const selectionPosition =
       positionLimit === null
         ? selection.position
         : Math.min(selection.position, positionLimit);
+    const searchPosition =
+      wholeBook && position !== null ? position : selectionPosition;
     lookupRequestId.current += 1;
     lookupTermRef.current = selection.term;
     setLookupTerm(selection.term);
-    setSelectedTextPosition(searchPosition);
+    setSelectedTextPosition(wholeBook ? null : searchPosition);
     setLookupResponse(null);
     setLookupError(null);
     setLookupLoading(false);

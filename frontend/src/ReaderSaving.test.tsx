@@ -17,6 +17,7 @@ const book: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const chapter = {
@@ -67,7 +68,7 @@ function advance(milliseconds: number) {
 
 /** Opens the book and waits until the debounced save has been sent. */
 async function startSaving() {
-  render(<Reader book={book} copy={translations.de} onBack={() => {}} />);
+  render(<Reader book={book} copy={translations.de} onBack={() => {}} onBookChange={() => {}} />);
   await advance(0);
   await advance(500);
   expect(api.saveReadingProgress).toHaveBeenCalledTimes(1);

@@ -26,6 +26,7 @@ import {
   startExtractionJob,
   uploadBook,
   updateBookKind,
+  updateWholeBookLookup,
   getEntityLinks,
   mergeEntries,
   detachEntry,
@@ -114,6 +115,7 @@ describe("series API client", () => {
     series_volume: 2,
     kind: "fiction",
     subject: null,
+    whole_book_lookup: false,
   };
 
   it("lists and creates series and validates the responses", async () => {
@@ -178,6 +180,8 @@ describe("series API client", () => {
     ["an unknown subject", { kind: "nonfiction", subject: "cooking" }],
     ["non-fiction without a subject", { kind: "nonfiction", subject: null }],
     ["fiction with a subject", { kind: "fiction", subject: "finance" }],
+    ["no whole-book setting", { whole_book_lookup: undefined }],
+    ["a novel looked up as a whole", { whole_book_lookup: true }],
   ])("rejects a book with %s", async (_name, changes) => {
     vi.stubGlobal(
       "fetch",
@@ -732,6 +736,7 @@ describe("notes API client", () => {
           title: null,
           start_position: 0,
           end_position: 2,
+          key_points: [],
           facts: [],
           relationships: [],
           ...chapter,
@@ -753,6 +758,14 @@ describe("notes API client", () => {
     respond(overviewWith({}));
     await expect(getChapterOverview("book-id", 2)).rejects.toThrow();
     respond(overviewWith({ summary: 7 }));
+    await expect(getChapterOverview("book-id", 2)).rejects.toThrow();
+    respond(overviewWith({ summary: null, key_points: ["Kernaussage."] }));
+    await expect(getChapterOverview("book-id", 2)).resolves.toMatchObject({
+      chapters: [{ key_points: ["Kernaussage."] }],
+    });
+    respond(overviewWith({ summary: null, key_points: undefined }));
+    await expect(getChapterOverview("book-id", 2)).rejects.toThrow();
+    respond(overviewWith({ summary: null, key_points: [7] }));
     await expect(getChapterOverview("book-id", 2)).rejects.toThrow();
   });
 
@@ -961,6 +974,7 @@ describe("notes API client", () => {
           series_volume: null,
           kind: "fiction",
           subject: null,
+          whole_book_lookup: false,
         },
       ]),
       JSON.stringify({
@@ -975,6 +989,7 @@ describe("notes API client", () => {
         series_volume: null,
         kind: "fiction",
         subject: null,
+        whole_book_lookup: false,
         source_hash: "hash",
         reused: false,
         error: null,
@@ -1051,6 +1066,7 @@ describe("notes API client", () => {
         series_volume: null,
         kind: "fiction",
         subject: null,
+        whole_book_lookup: false,
         source_hash: "hash",
         reused: false,
         error: null,
@@ -1072,6 +1088,7 @@ describe("notes API client", () => {
       id: "book-id", title: "Book", author: null, language: "en",
       created_at: "2026-11-10T00:00:00Z", status: "parsed", series_id: null,
       series_name: null, series_volume: null, kind: "nonfiction", subject: "finance",
+      whole_book_lookup: false,
       source_hash: "hash", reused: false, error: null,
     };
     const fetchMock = vi.fn().mockImplementation(() =>
@@ -1091,11 +1108,38 @@ describe("notes API client", () => {
     expect(guideRequest.body.get("subject")).toBe("finance");
   });
 
+  it("switches the whole-book lookup and names a refusal", async () => {
+    const stored = {
+      id: "book/one", title: "Book", author: null, language: "en",
+      created_at: "2026-11-10T00:00:00Z", status: "parsed", series_id: null,
+      series_name: null, series_volume: null, kind: "nonfiction", subject: "finance",
+      whole_book_lookup: true,
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(stored)))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        detail: { code: "whole_book_lookup_not_allowed", message: "backend text" },
+      }), { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(updateWholeBookLookup("book/one", true)).resolves.toEqual(stored);
+    expect(fetchMock).toHaveBeenCalledWith("/api/books/book%2Fone/whole-book-lookup", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: true }),
+    });
+    await expect(updateWholeBookLookup("book/one", true)).rejects.toMatchObject({
+      code: "whole_book_lookup_not_allowed",
+    });
+  });
+
   it("changes the book kind and validates the returned book", async () => {
     const stored = {
       id: "book/one", title: "Book", author: null, language: "en",
       created_at: "2026-11-10T00:00:00Z", status: "parsed", series_id: null,
       series_name: null, series_volume: null, kind: "nonfiction", subject: "programming",
+      whole_book_lookup: false,
     };
     const fetchMock = vi
       .fn()

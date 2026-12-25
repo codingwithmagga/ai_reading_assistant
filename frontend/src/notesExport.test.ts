@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { NotesExportResponse } from "./api";
+import { Book, NotesExportResponse } from "./api";
 import { translations } from "./i18n";
 import { downloadNotesExport } from "./notesExport";
 
@@ -55,6 +55,7 @@ afterEach(() => {
 
 async function exportedText(
   format: "json" | "markdown",
+  book: Pick<Book, "kind" | "subject"> = { kind: "fiction", subject: null },
 ): Promise<string> {
   let blob: Blob | undefined;
   URL.createObjectURL = vi.fn((value: Blob | MediaSource) => {
@@ -64,7 +65,7 @@ async function exportedText(
   URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
-  downloadNotesExport(data, format, translations.de);
+  downloadNotesExport(data, book, format, translations.de);
 
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -92,6 +93,30 @@ describe("notes export", () => {
       expect(JSON.parse(await exportedText("json")).entities[0].aliases).toHaveLength(2);
     } finally {
       data.entities[0].aliases.pop();
+    }
+  });
+
+  it("uses the labels of the book's kind in Markdown", async () => {
+    const [person] = data.entities;
+    data.entities = [
+      { ...person, type: "group", canonical_name: "Orvik" },
+      { ...person, type: "term", canonical_name: "Quellcode" },
+    ];
+    try {
+      const novel = await exportedText("markdown");
+      expect(novel).toContain("### Orvik (Gruppe)");
+      expect(novel).toContain("## Was bisher geschah");
+
+      const guide = await exportedText("markdown", {
+        kind: "nonfiction",
+        subject: "programming",
+      });
+      expect(guide).toContain("### Orvik (Organisation)");
+      expect(guide).toContain("### Quellcode (Begriff)");
+      expect(guide).not.toContain("Was bisher geschah");
+      expect(guide).not.toContain("## Ereignisse");
+    } finally {
+      data.entities = [person];
     }
   });
 

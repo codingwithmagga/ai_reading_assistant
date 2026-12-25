@@ -129,6 +129,13 @@ export function App() {
           book={selectedBook}
           copy={copy}
           onBack={() => setSelectedBook(null)}
+          onBookChange={(changed) => {
+            // The answer can arrive after the reader was left.
+            setSelectedBook((current) =>
+              current?.id === changed.id ? changed : current,
+            );
+            void refreshBooks();
+          }}
         />
       ) : settingsOpen ? (
         <SettingsView

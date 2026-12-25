@@ -24,6 +24,7 @@ const book: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const chapters = [0, 1].map((index) => ({
@@ -113,7 +114,7 @@ beforeEach(() => {
   vi.spyOn(api, "getBookEntities").mockResolvedValue([]);
   vi.spyOn(api, "getChapterOverview").mockResolvedValue({
     position: 4,
-    chapters: [{ ...chapters[0], summary: null, facts: [sourceFact], relationships: [] }],
+    chapters: [{ ...chapters[0], summary: null, key_points: [], facts: [sourceFact], relationships: [] }],
   });
   vi.spyOn(api, "lookupBookEntity").mockResolvedValue({
     query: "Liora",
@@ -160,7 +161,7 @@ function expectTracking() {
 }
 
 async function openReader() {
-  render(<Reader book={book} copy={translations.de} onBack={() => {}} />);
+  render(<Reader book={book} copy={translations.de} onBack={() => {}} onBookChange={() => {}} />);
   await screen.findByText("Paragraph 4.");
   await expectScrolledTo(4);
   await expectTracking();

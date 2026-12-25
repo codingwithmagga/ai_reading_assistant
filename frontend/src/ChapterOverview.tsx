@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { Typography } from "@mui/material";
 import { ChapterOverviewChapter, ChapterOverviewResponse } from "./api";
 import { Copy } from "./i18n";
@@ -18,6 +19,7 @@ export function ChapterOverview({
   loading,
   error,
   sections,
+  intro,
   onRetry,
   onErrorDismiss,
   onJumpToSource,
@@ -27,6 +29,8 @@ export function ChapterOverview({
   loading: boolean;
   error: string | null;
   sections: ExpandedSections;
+  /** Shown above the chapters. */
+  intro?: ReactNode;
   onRetry: () => void;
   onErrorDismiss: () => void;
   onJumpToSource: (chapterId: string, position: number) => void;
@@ -50,6 +54,7 @@ export function ChapterOverview({
 
   return (
     <ContentView copy={copy} position={overview.position}>
+      {intro}
       {overview.chapters.map((chapter, index) => (
         <CollapsibleSection
           key={chapter.id}
@@ -112,13 +117,25 @@ function ChapterEntries({
       )}
     </>
   );
-  if (chapter.summary === null) {
+  if (chapter.summary === null && chapter.key_points.length === 0) {
     return entries;
   }
   const count = chapter.facts.length + chapter.relationships.length;
   return (
     <>
-      <p>{chapter.summary}</p>
+      {chapter.summary !== null && <p>{chapter.summary}</p>}
+      {chapter.key_points.length > 0 && (
+        <>
+          <Typography component="h3" variant="subtitle1">
+            {copy.keyPoints}
+          </Typography>
+          <ul className="note-list">
+            {chapter.key_points.map((point, index) => (
+              <li key={index}>{point}</li>
+            ))}
+          </ul>
+        </>
+      )}
       {count > 0 && (
         <CollapsedNotes label={copy.showAllEntries.replace("{count}", String(count))}>
           {entries}

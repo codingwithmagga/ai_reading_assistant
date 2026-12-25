@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { getBookNotesExport } from "./api";
+import { Book, getBookNotesExport } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
 import { downloadNotesExport } from "./notesExport";
 
 export function useNotesExport({
-  bookId,
+  book,
   position,
   copy,
 }: {
-  bookId: string;
+  book: Book;
   position: number | null;
   copy: Copy;
 }) {
@@ -22,8 +22,8 @@ export function useNotesExport({
     setExportLoading(true);
     setExportError(null);
     try {
-      const data = await getBookNotesExport(bookId, position);
-      downloadNotesExport(data, format, copy);
+      const data = await getBookNotesExport(book.id, position);
+      downloadNotesExport(data, book, format, copy);
     } catch (error) {
       setExportError(getErrorMessage(error, copy));
     } finally {

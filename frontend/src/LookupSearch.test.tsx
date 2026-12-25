@@ -25,6 +25,7 @@ const book: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const chapter = {
@@ -80,6 +81,7 @@ beforeEach(() => {
       {
         ...chapter,
         summary: null,
+        key_points: [],
         facts: [
           {
             id: "fact-1",
@@ -110,7 +112,7 @@ afterEach(() => {
 });
 
 async function openReader(language: Language = "de") {
-  render(<Reader book={book} copy={translations[language]} onBack={() => {}} />);
+  render(<Reader book={book} copy={translations[language]} onBack={() => {}} onBookChange={() => {}} />);
   await screen.findByText("Paragraph 2.");
   await waitFor(() => expect(api.getBookEntities).toHaveBeenCalled());
 }

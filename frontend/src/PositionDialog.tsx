@@ -23,6 +23,7 @@ export function PositionDialog({
   copy,
   manualChapterId,
   manualPosition,
+  wholeBook,
   manualPositionError,
   onApplyManualPosition,
   onFollowReader,
@@ -42,6 +43,7 @@ export function PositionDialog({
   copy: Copy;
   manualChapterId: string;
   manualPosition: number | null;
+  wholeBook: boolean;
   manualPositionError: string | null;
   onApplyManualPosition: FormEventHandler<HTMLFormElement>;
   onFollowReader: () => void;
@@ -71,11 +73,13 @@ export function PositionDialog({
             {copy.readingPosition}: {display(currentPosition)}
           </Typography>
           <Typography role="status" color="text.secondary">
-            {manualPosition === null
-              ? copy.readerPositionActive
-              : copy.manualPositionActive}
+            {wholeBook
+              ? copy.wholeBookActive
+              : manualPosition === null
+                ? copy.readerPositionActive
+                : copy.manualPositionActive}
           </Typography>
-          {manualPosition !== null && (
+          {(wholeBook || manualPosition !== null) && (
             <>
               <Typography>
                 {copy.notesPosition}: {display(activeNotesPosition)}

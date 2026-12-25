@@ -1,5 +1,6 @@
-import { NotesExportResponse, VolumeLabel } from "./api";
-import { Copy, getEntityTypeLabel } from "./i18n";
+import { Book, NotesExportResponse, VolumeLabel } from "./api";
+import { Copy, copyForBookKind, getEntityTypeLabel } from "./i18n";
+import { showsEvents } from "./readerViews";
 import { volumeText } from "./volumeLabels";
 import { visibleAliases } from "./aliasDisplay";
 
@@ -29,7 +30,13 @@ function volumeSuffix(label: VolumeLabel, copy: Copy): string {
   return volume ? ` [${escapeMarkdown(volume)}]` : "";
 }
 
-function toMarkdown(data: NotesExportResponse, copy: Copy): string {
+/** Uses the labels of the book's kind, like the reader views. */
+function toMarkdown(
+  data: NotesExportResponse,
+  book: Pick<Book, "kind" | "subject">,
+  baseCopy: Copy,
+): string {
+  const copy = copyForBookKind(baseCopy, book.kind);
   const lines = [
     `# ${escapeMarkdown(data.title)}`,
     "",
@@ -92,6 +99,9 @@ function toMarkdown(data: NotesExportResponse, copy: Copy): string {
     }
   }
 
+  if (!showsEvents(book)) {
+    return `${lines.join("\n")}\n`;
+  }
   lines.push("", `## ${escapeMarkdown(copy.recapTitle)}`);
   if (data.events.length === 0) {
     lines.push("", escapeMarkdown(copy.noRecapEvents));
@@ -111,11 +121,12 @@ function toMarkdown(data: NotesExportResponse, copy: Copy): string {
 
 export function downloadNotesExport(
   data: NotesExportResponse,
+  book: Pick<Book, "kind" | "subject">,
   format: "json" | "markdown",
   copy: Copy,
 ): void {
   const markdown = format === "markdown";
-  const content = markdown ? toMarkdown(data, copy) : `${JSON.stringify(data, null, 2)}\n`;
+  const content = markdown ? toMarkdown(data, book, copy) : `${JSON.stringify(data, null, 2)}\n`;
   const blob = new Blob([content], {
     type: markdown ? "text/markdown;charset=utf-8" : "application/json;charset=utf-8",
   });

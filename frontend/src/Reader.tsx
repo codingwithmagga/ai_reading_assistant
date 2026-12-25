@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button, Paper, Typography } from "@mui/material";
 import { Book, Chapter } from "./api";
 import { ChapterNavigation } from "./ChapterNavigation";
 import { ChapterOverview } from "./ChapterOverview";
+import { CoveredSoFar } from "./CoveredSoFar";
 import { DiscoveredPersons } from "./DiscoveredPersons";
 import { useExpandedSections } from "./useExpandedSections";
 import { LookupPanel } from "./LookupPanel";
@@ -10,7 +11,7 @@ import {
   NotesPanel,
   ReaderContent,
 } from "./ReaderComponents";
-import { Copy } from "./i18n";
+import { Copy, copyForBookKind } from "./i18n";
 import { PositionDialog } from "./PositionDialog";
 import { ReaderHeader } from "./ReaderHeader";
 import { READER_PANEL_ID, ReaderViewId, readerTabId } from "./readerViews";
@@ -18,9 +19,11 @@ import { useEntityLinks } from "./useEntityLinks";
 import { useReaderNotes } from "./useReaderNotes";
 import { ErrorNotice } from "./ErrorNotice";
 import { EventsView } from "./EventsView";
+import { GlossaryView } from "./GlossaryView";
 import { StatusNotice } from "./StatusNotice";
 import { useManualPosition } from "./useManualPosition";
 import { useNotesExport } from "./useNotesExport";
+import { useWholeBookLookup } from "./useWholeBookLookup";
 import { useReaderPosition } from "./useReaderPosition";
 import {
   findFirstVisiblePosition,
@@ -37,7 +40,11 @@ export interface ReaderProps {
   book: Book;
   copy: Copy;
   onBack: () => void;
+  /** Called with the stored book after a setting of it changed. */
+  onBookChange: (book: Book) => void;
 }
+
+const PERSON_TYPES = { fiction: ["person"], nonfiction: ["person", "group"] } as const;
 
 function toPercent(position: number, first: number, last: number): number {
   return last > first
@@ -45,7 +52,12 @@ function toPercent(position: number, first: number, last: number): number {
     : 100;
 }
 
-export function Reader({ book, copy, onBack }: ReaderProps) {
+export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderProps) {
+  const copy = useMemo(
+    () => copyForBookKind(baseCopy, book.kind),
+    [baseCopy, book.kind],
+  );
+  const wholeBook = useWholeBookLookup(book, copy, onBookChange);
   const [readerView, setReaderView] = useState<ReaderViewId>("reader");
   const [positionOpen, setPositionOpen] = useState(false);
   const lookup = useLookupPanel();
@@ -75,10 +87,14 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     positionMethod,
     manualPositionError,
   } = manual;
-  const activeNotesPosition = manualPosition ?? currentPosition;
+  const lastPosition = chapters[chapters.length - 1]?.end_position ?? null;
+  const activeNotesPosition = wholeBook.enabled
+    ? lastPosition
+    : (manualPosition ?? currentPosition);
   const notes = useReaderNotes({
     bookId: book.id,
     position: activeNotesPosition,
+    wholeBook: wholeBook.enabled,
     copy,
   });
   const entityLinks = useEntityLinks({
@@ -106,7 +122,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
     readerView === "reader" ? chapterContent : null,
   );
   const { exportLoading, exportError, exportNotes, dismissExportError } =
-    useNotesExport({ bookId: book.id, position: activeNotesPosition, copy });
+    useNotesExport({ book, position: activeNotesPosition, copy });
 
   function changeView(view: ReaderViewId) {
     setReaderView(view);
@@ -151,6 +167,11 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
 
   function captureSelectedText() {
     notes.captureSelectedText(textContainer.current, selectionLimit);
+  }
+
+  function followReader() {
+    wholeBook.setEnabled(false);
+    manual.followReader();
   }
 
   function lookUpSelection() {
@@ -228,6 +249,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         notesPosition={activeNotesPosition}
         notesPercent={notesPercent}
         manual={manualPosition !== null}
+        wholeBook={wholeBook.enabled}
         exportLoading={exportLoading}
         readingSettings={readingSettings}
         onReadingSettingsChange={changeReadingSettings}
@@ -240,7 +262,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           setLookupOpen(!(lookup.layout === "sidebar" && lookup.open))
         }
         onOpenPosition={() => setPositionOpen(true)}
-        onFollowReader={manual.followReader}
+        onFollowReader={followReader}
         onExport={(format) => void exportNotes(format)}
       />
       {exportLoading && (
@@ -253,6 +275,14 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onDismiss={dismissExportError}
         />
       )}
+      {/* The open lookup panel shows this error next to its switch. */}
+      {wholeBook.error && !lookup.open && (
+        <ErrorNotice
+          copy={copy}
+          message={wholeBook.error}
+          onDismiss={wholeBook.dismissError}
+        />
+      )}
       <PositionDialog
         open={positionOpen}
         onClose={() => setPositionOpen(false)}
@@ -262,14 +292,17 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
         copy={copy}
         manualChapterId={manualChapterId}
         manualPosition={manualPosition}
+        wholeBook={wholeBook.enabled}
         manualPositionError={manualPositionError}
         onApplyManualPosition={(event) => {
           if (manual.applyManualPosition(event, chapters)) {
+            // The last choice wins over the whole-book lookup.
+            wholeBook.setEnabled(false);
             setPositionOpen(false);
           }
         }}
         onFollowReader={() => {
-          manual.followReader();
+          followReader();
           setPositionOpen(false);
         }}
         onManualChapterChange={manual.changeManualChapter}
@@ -302,10 +335,24 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           sections={sections}
           onJumpToSource={showSource}
         />
+      ) : readerView === "glossary" ? (
+        <GlossaryView
+          copy={copy}
+          entities={notes.lookupEntityOptions}
+          overview={notes.chapterOverview}
+          loading={notes.chapterOverviewLoading}
+          error={notes.lookupEntityError ?? notes.chapterOverviewError}
+          sections={sections}
+          entityLinks={entityLinks}
+          onRetry={notes.retryChapterOverview}
+          onErrorDismiss={notes.clearChapterOverviewError}
+          onJumpToSource={showSource}
+        />
       ) : readerView === "persons" ? (
         <DiscoveredPersons
+          types={PERSON_TYPES[book.kind]}
           copy={copy}
-          persons={notes.lookupEntityOptions}
+          entities={notes.lookupEntityOptions}
           overview={notes.chapterOverview}
           loading={notes.chapterOverviewLoading}
           error={notes.lookupEntityError ?? notes.chapterOverviewError}
@@ -322,6 +369,16 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           loading={notes.chapterOverviewLoading}
           error={notes.chapterOverviewError}
           sections={sections}
+          intro={
+            book.kind === "nonfiction" &&
+            activeNotesPosition !== null && (
+              <CoveredSoFar
+                bookId={book.id}
+                position={activeNotesPosition}
+                copy={copy}
+              />
+            )
+          }
           onRetry={notes.retryChapterOverview}
           onErrorDismiss={notes.clearChapterOverviewError}
           onJumpToSource={showSource}
@@ -410,6 +467,7 @@ export function Reader({ book, copy, onBack }: ReaderProps) {
           onLookupRetry={notes.retryLookup}
           onLookupSuggestionChosen={notes.searchSuggestion}
           onJumpToSource={showSource}
+          wholeBook={wholeBook}
           entityLinks={
             // Corrections use the notes position; a lookup of selected text may be earlier.
             notes.lookupResponse?.position === activeNotesPosition

@@ -87,7 +87,9 @@ export function isBook(value: unknown): value is Book & Record<string, unknown> 
     isNullableString(value.series_id) && isNullableString(value.series_name) &&
     (value.series_volume === null ||
       (isNonNegativeInteger(value.series_volume) && value.series_volume >= 1)) &&
-    isBookKindWithSubject(value.kind, value.subject);
+    isBookKindWithSubject(value.kind, value.subject) &&
+    (value.whole_book_lookup === false ||
+      (value.whole_book_lookup === true && value.kind === "nonfiction"));
 }
 export function isSeries(value: unknown): value is Series {
   return isRecord(value) && isString(value.id) && isString(value.name) &&
@@ -233,7 +235,7 @@ function isChapterOverviewChapter(value: unknown): value is ChapterOverviewChapt
     isNonNegativeInteger(value.start_position) &&
     isNonNegativeInteger(value.end_position) &&
     value.start_position <= value.end_position && hasValidVolumeLabel(value) &&
-    isNullableString(value.summary) &&
+    isNullableString(value.summary) && isArrayOf(value.key_points, isString) &&
     isArrayOf(value.facts, isChapterOverviewFact) &&
     isArrayOf(value.relationships, isLookupRelationship);
 }

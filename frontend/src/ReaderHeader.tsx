@@ -21,9 +21,9 @@ import { Copy } from "./i18n";
 import {
   LOOKUP_TOGGLE_ID,
   READER_PANEL_ID,
-  READER_VIEWS,
   ReaderViewId,
   readerTabId,
+  readerViewsFor,
 } from "./readerViews";
 import { ReadingSettings } from "./readingSettings";
 import { ReadingSettingsMenu } from "./ReadingSettingsMenu";
@@ -81,6 +81,7 @@ export function ReaderHeader({
   notesPosition,
   notesPercent,
   manual,
+  wholeBook,
   exportLoading,
   readingSettings,
   onReadingSettingsChange,
@@ -101,6 +102,8 @@ export function ReaderHeader({
   notesPosition: number | null;
   notesPercent: number | null;
   manual: boolean;
+  /** The notes cover the whole book, whatever the position. */
+  wholeBook: boolean;
   exportLoading: boolean;
   readingSettings: ReadingSettings;
   onReadingSettingsChange: (settings: ReadingSettings) => void;
@@ -114,10 +117,13 @@ export function ReaderHeader({
   onFollowReader: () => void;
   onExport: (format: "json" | "markdown") => void;
 }) {
-  const chipText = (manual ? copy.manualChip : copy.positionChip).replace(
-    "{percent}",
-    notesPercent === null ? "—" : String(notesPercent),
-  );
+  const chipText = wholeBook
+    ? copy.wholeBookChip
+    : (manual ? copy.manualChip : copy.positionChip).replace(
+        "{percent}",
+        notesPercent === null ? "—" : String(notesPercent),
+      );
+  const beyondReader = manual || wholeBook;
 
   return (
     <Box component="header" className="reader-header">
@@ -184,7 +190,7 @@ export function ReaderHeader({
           value={view}
           onChange={(_, next: ReaderViewId) => onViewChange(next)}
         >
-          {READER_VIEWS.map(({ id, label }) => (
+          {readerViewsFor(book).map(({ id, label }) => (
             <Tab
               key={id}
               id={readerTabId(id)}
@@ -195,17 +201,17 @@ export function ReaderHeader({
           ))}
         </Tabs>
         <div className="reader-position">
-          {/* A manual position can reveal later content, so it stands out. */}
+          {/* Notes beyond the reading position stand out. */}
           <Button
             size="small"
-            variant={manual ? "contained" : "outlined"}
-            color={manual ? "warning" : "primary"}
+            variant={beyondReader ? "contained" : "outlined"}
+            color={beyondReader ? "warning" : "primary"}
             aria-haspopup="dialog"
             onClick={onOpenPosition}
           >
             {chipText}
           </Button>
-          {manual && (
+          {beyondReader && (
             <IconButton aria-label={copy.followReader} onClick={onFollowReader}>
               <CloseIcon />
             </IconButton>
