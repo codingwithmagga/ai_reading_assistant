@@ -208,6 +208,7 @@ def _export_book(session: Session, book: Book) -> BackupBook:
                 chapter_index=chapter_indexes[summary.chapter_id],
                 position=summary.position,
                 text=summary.text,
+                key_points=summary.key_points,
             )
             for summary in chapter_summaries
         ],
@@ -665,6 +666,7 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
                 chapter_id=chapter_ids[item.chapter_index],
                 position=item.position,
                 text=item.text,
+                key_points=item.key_points,
             )
         )
     for item in data.summary_checkpoints:

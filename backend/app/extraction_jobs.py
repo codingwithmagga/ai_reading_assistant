@@ -868,7 +868,7 @@ def _summarize_pending_chapters(
             raise ExtractionStopped(stop_request)
         _renew_lease(session, job, worker_id, settings)
         session.commit()
-        outcome = summarize_chapter(session, book.id, chapter, summarizer, settings)
+        outcome = summarize_chapter(session, book, chapter, summarizer, settings)
         job.input_tokens += outcome.input_tokens
         job.output_tokens += outcome.output_tokens
         claim = session.execute(

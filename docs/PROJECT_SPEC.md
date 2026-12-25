@@ -272,6 +272,15 @@ with a new `kind` and `subject`, before anything is discarded), `.../resume`, an
 meets such a book (for example from a restored backup) ends the job in `error`
 with the code `UnsupportedBookKindError`.
 
+The summary system prompt is composed the same way (`fiction`, `nonfiction`), and
+the composed novel prompt and input are guarded by frozen copies too. Summaries of
+non-fiction books use the same storage and calls with other content: the summary
+of a term or tool is a glossary entry whose first sentence is its definition in
+the book's sense, followed by its use in the book, a typical example, and related
+terms; the story recap is the overview "covered so far" (topics and line of
+argument); and the chapter summary comes with up to five key takeaways, stored as
+a list in `chapter_summaries.key_points`. Novels have no key takeaways (`NULL`).
+
 ## 7a. Query API
 
 - `GET /books/{id}/lookup?q=Marta&position=1234`: finds an entity by
@@ -333,7 +342,9 @@ with the code `UnsupportedBookKindError`.
 - Chapter overview (issue #150): each chapter carries `summary`, its chapter
   summary with `position <= position` (otherwise `null`), filtered in the
   backend like the recap; earlier volumes count as completely read and show
-  theirs too. A chapter with a summary shows it first and keeps its facts and
+  theirs too. Each chapter also carries `key_points`, the key takeaways stored with
+  that summary and filtered with it (an empty list for novels and whenever
+  `summary` is `null`). A chapter with a summary shows it first and keeps its facts and
   relationships, with source excerpts, in a collapsed "Show all entries (N)"
   block. Chapters without a summary (not yet summarized, skipped, or an older
   extraction) list their entries directly.

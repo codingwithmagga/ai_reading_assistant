@@ -18,6 +18,7 @@ from sqlalchemy.sql import Subquery
 from app.config import Settings
 from app.extraction_schemas import ChapterExtraction, EntityType, FactKind
 from app.models import (
+    Book,
     Chapter,
     ChapterSummary,
     Entity,
@@ -28,6 +29,7 @@ from app.models import (
     Job,
     SummaryCheckpoint,
 )
+from app.schemas import BookKind
 from app.summarizer import ChapterSummarizer, InvalidSummaryOutputError
 from app.summary_schemas import (
     ChapterContext,
@@ -69,7 +71,7 @@ def pending_summary_chapters(
 
 def summarize_chapter(
     session: Session,
-    book_id: str,
+    book: Book,
     chapter: Chapter,
     summarizer: ChapterSummarizer,
     settings: Settings,
@@ -79,6 +81,8 @@ def summarize_chapter(
     An answer that stays invalid marks the chapter as skipped instead of failing: its
     facts are newer than every stored summary, so the next chapter's step picks them up.
     """
+    book_id = book.id
+    kind = BookKind(book.kind)
     session.execute(delete(EntitySummary).where(EntitySummary.chapter_id == chapter.id))
     session.execute(delete(ChapterSummary).where(ChapterSummary.chapter_id == chapter.id))
     entities, entity_ids = _entity_inputs(session, book_id, chapter)
@@ -97,6 +101,7 @@ def summarize_chapter(
         first_batch = batch_index == 0
         try:
             response = summarizer.summarize_with_usage(
+                kind=kind,
                 chapter_title=chapter.title,
                 chapters=chapters,
                 entities=batch,
@@ -138,6 +143,7 @@ def summarize_chapter(
                     chapter_id=chapter.id,
                     position=chapter.end_position,
                     text=response.summaries.chapter_summary,
+                    key_points=response.key_points,
                 )
             )
 

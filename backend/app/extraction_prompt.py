@@ -1,5 +1,4 @@
 import json
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,6 +6,7 @@ from typing import Any
 
 from app.extraction_schemas import ChapterParagraph, KnownEntity
 from app.output_language import DEFAULT_OUTPUT_LANGUAGE, language_name
+from app.prompt_composition import fill_slots, read_sections, require_exact_slots
 from app.schemas import BookKind, BookSubject
 
 _PROMPTS_DIRECTORY = Path(__file__).parent / "prompts"
@@ -14,8 +14,6 @@ _SUBJECTS_DIRECTORY = _PROMPTS_DIRECTORY / "subjects"
 _CORE_PATH = _PROMPTS_DIRECTORY / "extraction" / "core.txt"
 _SECOND_PASS_PATH = _PROMPTS_DIRECTORY / "extraction" / "second_pass.txt"
 _OUTPUT_LANGUAGE_PATH = _PROMPTS_DIRECTORY / "extraction" / "output_language.txt"
-_SLOT_PATTERN = re.compile(r"\{\{(\w+)\}\}")
-_SECTION_HEADER_PATTERN = re.compile(r"^\[\[(\w+)\]\]\n", re.MULTILINE)
 
 
 class UnsupportedBookKindError(Exception):
@@ -197,39 +195,22 @@ def extraction_system_prompt(
     sometimes wrote English (#193).
     """
     profile = extraction_profile(kind, subject)
-    sections = _read_sections(
-        _PROMPTS_DIRECTORY / "extraction" / f"{profile.section_name}.txt"
-    )
+    sections = read_sections(_PROMPTS_DIRECTORY / "extraction" / f"{profile.section_name}.txt")
     core = _CORE_PATH.read_text(encoding="utf-8")
     second_pass_template = _SECOND_PASS_PATH.read_text(encoding="utf-8")
-    slots = set(_SLOT_PATTERN.findall(core + second_pass_template))
-    if slots != set(sections):
-        raise ValueError(
-            f"Prompt section {profile.section_name!r} does not fill the slots of the core "
-            "and second-pass prompts exactly."
-        )
-    parts = [_fill_slots(core, sections)]
+    require_exact_slots([core, second_pass_template], sections, section_name=profile.section_name)
+    parts = [fill_slots(core, sections)]
     if subject is not None:
         subject_path = _SUBJECTS_DIRECTORY / f"{BookSubject(subject).value}.txt"
         parts.append(subject_path.read_text(encoding="utf-8").strip())
     if second_pass:
-        parts.append(_fill_slots(second_pass_template, sections))
+        parts.append(fill_slots(second_pass_template, sections))
     parts.append(
         _OUTPUT_LANGUAGE_PATH.read_text(encoding="utf-8")
         .strip()
         .replace("{{output_language}}", language_name(output_language))
     )
     return "\n\n".join(parts)
-
-
-def _fill_slots(template: str, sections: Mapping[str, str]) -> str:
-    return _SLOT_PATTERN.sub(lambda match: sections[match.group(1)], template).strip()
-
-
-def _read_sections(path: Path) -> dict[str, str]:
-    parts = _SECTION_HEADER_PATTERN.split(path.read_text(encoding="utf-8"))
-    # split yields the text before the first header, then name and text alternating.
-    return {name: text.strip() for name, text in zip(parts[1::2], parts[2::2], strict=True)}
 
 
 def build_chapter_input(

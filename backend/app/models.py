@@ -728,7 +728,8 @@ class EntitySummary(Base):
 
 
 class ChapterSummary(Base):
-    """Recap of one chapter, combined from the narrations its extraction blocks wrote.
+    """Recap of one chapter, combined from the narrations its extraction blocks wrote, and
+    for non-fiction its key takeaways (`key_points`; NULL for novels and older summaries).
     It sits at the chapter's end position, so it is visible only once the chapter is read."""
 
     __tablename__ = "chapter_summaries"
@@ -749,6 +750,7 @@ class ChapterSummary(Base):
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    key_points: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

@@ -14,7 +14,6 @@ from app.database import create_database_engine
 from app.models import (
     Book,
     Chapter,
-    ChapterSummary,
     Entity,
     EntityAlias,
     EntityLink,
@@ -100,14 +99,20 @@ def fill_every_table(engine: Engine) -> None:
                           chapter_id="chapter", position=1, text="Marta."),
             EntitySummary(id="story", book_id="book", entity_id=None,
                           chapter_id="chapter", position=1, text="Story."),
-            ChapterSummary(id="chapter-summary", book_id="book", chapter_id="chapter",
-                           position=1, text="Chapter."),
             SummaryCheckpoint(id="summary-checkpoint", book_id="book", chapter_id="chapter"),
             Job(id="job", book_id="book", type="extraction", status="completed", progress=100),
         ])
         session.flush()
-        # Later migrations add checkpoint columns that this revision lacks, so the row is
-        # written without the current model.
+        # Later migrations add columns to these tables that this revision lacks, so the rows
+        # are written without the current models.
+        session.execute(
+            text(
+                "INSERT INTO chapter_summaries (id, book_id, chapter_id, position, text, "
+                "created_at) "
+                "VALUES ('chapter-summary', 'book', 'chapter', 1, 'Chapter.', :created_at)"
+            ),
+            {"created_at": NOW},
+        )
         session.execute(
             text(
                 "INSERT INTO extraction_checkpoints (id, job_id, chapter_index, block_index, "
