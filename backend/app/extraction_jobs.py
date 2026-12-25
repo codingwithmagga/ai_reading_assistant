@@ -26,6 +26,7 @@ from app.extraction_schemas import (
     KnownEntity,
 )
 from app.extraction_yield import ExtractionYield
+from app.lookup import list_entities_at_position, shown_name
 from app.models import Book, Chapter, Entity, ExtractionCheckpoint, Fact, Job, Paragraph
 from app.openai_extractor import (
     ExtractionConfigurationError,
@@ -762,7 +763,7 @@ def _extract_second_pass(
     """
     session.flush()
     stored_rows = session.execute(
-        select(Entity.canonical_name, Fact.text, Fact.position)
+        select(Fact.entity_id, Entity.canonical_name, Fact.text, Fact.position)
         .join(Entity, Entity.id == Fact.entity_id)
         .where(
             Fact.chapter_id == chapter.id,
@@ -788,14 +789,24 @@ def _extract_second_pass(
         block_text=block_text,
         entity_limit=settings.extraction_context_entity_limit,
         main_entity_limit=settings.extraction_context_main_entity_limit,
+        names_from=block[0].position - 1,
     )
+    names = {
+        entity.id: shown_name(entity, aliases)
+        for entity, aliases in list_entities_at_position(
+            session, book_id=book.id, position=block[0].position - 1
+        )
+    }
     paragraphs = [
         ChapterParagraph(reference=f"p{index}", text=paragraph.text)
         for index, paragraph in enumerate(block)
     ]
     second_pass = SecondPassContext(
         already_extracted_facts=[
-            ExtractedFact(entity_name=row.canonical_name, text=row.text) for row in stored_rows
+            ExtractedFact(
+                entity_name=names.get(row.entity_id, row.canonical_name), text=row.text
+            )
+            for row in stored_rows
         ],
         uncovered_references=frozenset(
             chapter_paragraph.reference

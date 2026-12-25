@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
@@ -16,6 +18,29 @@ from app.models import (
 
 class LookupPositionError(ValueError):
     pass
+
+
+def shown_name(entity: Entity, aliases: Sequence[EntityAlias]) -> str:
+    """The name an entry is shown under, given its aliases visible at the position.
+
+    An entry stored under a description gets its proper name from the reveal on. The first
+    revealed name stays; `canonical_name` itself never changes, because ids, links, and
+    backups refer to it.
+    """
+    revealed = [alias for alias in aliases if alias.reveals_name]
+    if not revealed:
+        return entity.canonical_name
+    return min(revealed, key=lambda alias: (alias.first_position, alias.alias)).alias
+
+
+def other_names(entity: Entity, aliases: Sequence[EntityAlias]) -> list[str]:
+    """All visible names of an entry except the one it is shown under."""
+    shown = normalize_entity_name(shown_name(entity, aliases))
+    return [
+        name
+        for name in (entity.canonical_name, *(alias.alias for alias in aliases))
+        if normalize_entity_name(name) != shown
+    ]
 
 
 def validate_reading_position(session: Session, book_id: str, position: int) -> int:

@@ -19,6 +19,7 @@ from app.extraction_schemas import (
     text_names,
 )
 from app.extraction_yield import DropReason, ExtractionYield, ItemKind, excerpt_parts
+from app.lookup import shown_name
 from app.models import (
     Book,
     Chapter,
@@ -65,12 +66,17 @@ def known_entities_at_position(
     block_text: str = "",
     entity_limit: int = 30,
     main_entity_limit: int = 8,
+    names_from: int | None = None,
 ) -> list[KnownEntity]:
     """Entities the model may reference when extracting after `position`.
 
     The book itself counts up to `position`; every earlier volume of its series counts
     completely. Entities of different volumes that link by an unambiguous name or alias
     form one entry, named after the current book's entity if it has one.
+
+    An entity is named as the reader knows it at `names_from`, by default `position`. A
+    second pass names it as before its block: a name revealed inside the block does not
+    resolve for the block's earlier paragraphs.
     """
     book = session.get(Book, book_id)
     if book is None:
@@ -93,7 +99,14 @@ def known_entities_at_position(
     normalized_block = " ".join(block_text.split()).casefold()
     scope_order = {scope.book_id: index for index, scope in enumerate(scopes)}
     entries = [
-        _context_entry(group, fact_counts, normalized_block, scope_order, book_id)
+        _context_entry(
+            group,
+            fact_counts,
+            normalized_block,
+            scope_order,
+            book_id,
+            names_from=position if names_from is None else names_from,
+        )
         for group in link_entities(items, scope_links(session, scopes))
     ]
     entries.sort(key=lambda entry: entry.sort_key)
@@ -134,19 +147,25 @@ def _context_entry(
     normalized_block: str,
     scope_order: dict[str, int],
     current_book_id: str,
+    *,
+    names_from: int,
 ) -> _ContextEntry:
     primary = next(
         (member for member in group if member.scope.book_id == current_book_id),
         group[0],
     )
-    canonical = primary.entity.canonical_name
+    canonical = shown_name(
+        primary.entity,
+        [
+            alias
+            for alias in primary.aliases
+            if not primary.scope.is_current or alias.first_position <= names_from
+        ],
+    )
     seen = {normalize_entity_name(canonical)}
     aliases: list[str] = []
     for member in group:
-        names = [alias.alias for alias in member.aliases]
-        if member is not primary:
-            names.insert(0, member.entity.canonical_name)
-        for name in names:
+        for name in (member.entity.canonical_name, *(alias.alias for alias in member.aliases)):
             key = normalize_entity_name(name)
             if key not in seen:
                 seen.add(key)
@@ -467,6 +486,7 @@ def persist_block_extraction(
                 entity_id=entity.id,
                 alias=item.alias,
                 first_position=alias_position,
+                reveals_name=item.reveals_name,
             )
             session.add(stored_alias)
             session.flush()
@@ -474,6 +494,9 @@ def persist_block_extraction(
             counts.drop(ItemKind.ALIAS, DropReason.DUPLICATE)
             if alias_position < stored_alias.first_position:
                 stored_alias.first_position = alias_position
+                session.flush()
+            if item.reveals_name and not stored_alias.reveals_name:
+                stored_alias.reveals_name = True
                 session.flush()
         resolver.add_alias(entity, stored_alias)
 

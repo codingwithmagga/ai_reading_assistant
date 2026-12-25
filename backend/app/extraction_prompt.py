@@ -73,6 +73,7 @@ _FICTION_PROFILE = ExtractionProfile(
             {
                 "entity_name": "canonical name",
                 "alias": "string",
+                "reveals_name": "true only if alias is the revealed proper name",
             }
         ],
         "facts": [
@@ -121,6 +122,7 @@ _NONFICTION_PROFILE = ExtractionProfile(
             {
                 "entity_name": "canonical name",
                 "alias": "string",
+                "reveals_name": "true only if alias is the revealed proper name",
             }
         ],
         "facts": [

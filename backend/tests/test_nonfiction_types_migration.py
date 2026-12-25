@@ -14,7 +14,6 @@ from app.database import create_database_engine
 from app.models import (
     Chapter,
     Entity,
-    EntityAlias,
     EntityLink,
     EntityMergeProposal,
     EntitySummary,
@@ -92,7 +91,6 @@ def fill_every_table(engine: Engine) -> None:
         ])
         session.flush()
         session.add_all([
-            EntityAlias(id="alias", entity_id="marta", alias="M.", first_position=0),
             Fact(id="fact", book_id="book", entity_id="marta", text="Marta is here.",
                  position=0, chapter_id="chapter", source_excerpt="Marta.", kind="motivation"),
             Fact(id="fact-2", book_id="book", entity_id="kessel", text="A kettle.",
@@ -112,6 +110,12 @@ def fill_every_table(engine: Engine) -> None:
         session.flush()
         # Later migrations add columns to these tables that this revision lacks, so the rows
         # are written without the current models.
+        session.execute(
+            text(
+                "INSERT INTO entity_aliases (id, entity_id, alias, first_position) "
+                "VALUES ('alias', 'marta', 'M.', 0)"
+            )
+        )
         session.execute(
             text(
                 "INSERT INTO chapter_summaries (id, book_id, chapter_id, position, text, "

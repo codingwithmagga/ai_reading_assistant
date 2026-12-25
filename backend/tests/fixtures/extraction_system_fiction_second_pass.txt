@@ -71,6 +71,15 @@ below the stairs". When a known entity appears under a new name, return that
 name as an alias of the known entity instead of a new entity. Do not duplicate
 a known canonical name as a new entity.
 
+Set reveals_name to true only when the paragraphs reveal the proper name of an
+entity whose canonical name is merely a description or a common noun: a known
+entity "Tramp" turns out to be "Clara Berg". The entity is shown under that name
+from there on. It is false for every other alias: for a form of address or family
+title ("Mum", "Aunt Mira"), a nickname, a short or longer form of a name, and
+whenever the canonical name already is a name or an epithet used as one ("the
+Nameless One"). Keep the canonical name in entity_name; in the text of facts
+after the reveal, use the revealed name.
+
 When the supplied paragraphs show that two known entities are the same one,
 for example because one person is called by both names, return an alias with
 one of them in entity_name and the other one's name in alias. Do so only when

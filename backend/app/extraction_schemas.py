@@ -223,6 +223,8 @@ class AliasExtraction(StrictModel):
     entity_name: ModelEntityName
     alias: ModelEntityName
     paragraph_ref: ParagraphReference = "p0"
+    # The alias is the proper name of an entity known only by a description so far.
+    reveals_name: bool = False
 
 
 class FactExtraction(StrictModel):

@@ -584,6 +584,11 @@ class EntityAlias(Base):
     )
     alias: Mapped[str] = mapped_column(String(500), nullable=False)
     first_position: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The proper name of an entry stored under a description; it is shown under this name
+    # from `first_position` on (`app.lookup.shown_name`).
+    reveals_name: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
     entity: Mapped[Entity] = relationship(back_populates="aliases")
 
