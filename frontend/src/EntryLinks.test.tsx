@@ -17,6 +17,7 @@ const seriesBook: api.Book = {
   series_volume: 2,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const chapter = {
@@ -115,7 +116,7 @@ afterEach(() => {
 });
 
 async function openPerson(name: RegExp, book: api.Book = seriesBook) {
-  render(<Reader book={book} copy={translations.de} onBack={() => {}} />);
+  render(<Reader book={book} copy={translations.de} onBack={() => {}} onBookChange={() => {}} />);
   fireEvent.click(await screen.findByRole("tab", { name: "Personen" }));
   const header = await screen.findByRole("button", { name });
   fireEvent.click(header);
@@ -278,7 +279,7 @@ describe("Entries of every type in the lookup", () => {
   }
 
   async function searchKai() {
-    render(<Reader book={seriesBook} copy={translations.de} onBack={() => {}} />);
+    render(<Reader book={seriesBook} copy={translations.de} onBack={() => {}} onBookChange={() => {}} />);
     await waitFor(() => expect(api.getBookEntities).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole("button", { name: "Nachschlagen" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Figur, Ort oder Begriff" }), {

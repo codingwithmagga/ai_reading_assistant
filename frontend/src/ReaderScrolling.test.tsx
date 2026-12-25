@@ -25,6 +25,7 @@ const book: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const chapters = [0, 1, 2].map((index) => ({
@@ -173,7 +174,7 @@ function expectTracking() {
 }
 
 async function openReader() {
-  render(<Reader book={book} copy={translations.de} onBack={() => {}} />);
+  render(<Reader book={book} copy={translations.de} onBack={() => {}} onBookChange={() => {}} />);
   await screen.findByText("Paragraph 4.");
   await expectScrolledTo(4);
   await expectTracking();
@@ -209,7 +210,7 @@ describe("Page scrolling", () => {
       book_id: book.id,
       current_position: 3,
     });
-    render(<Reader book={book} copy={translations.de} onBack={() => {}} />);
+    render(<Reader book={book} copy={translations.de} onBack={() => {}} onBookChange={() => {}} />);
 
     await screen.findByText("Paragraph 3.");
 

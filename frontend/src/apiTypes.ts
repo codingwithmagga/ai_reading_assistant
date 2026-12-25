@@ -21,6 +21,8 @@ export interface Book {
   series_volume: number | null;
   kind: BookKind;
   subject: BookSubject | null;
+  /** Notes cover the whole book instead of following the position; never for a novel. */
+  whole_book_lookup: boolean;
 }
 
 export interface Series {
@@ -231,6 +233,8 @@ export interface ChapterOverviewChapter extends VolumeLabel {
   end_position: number;
   /** The chapter's own summary once its last paragraph is read, otherwise null. */
   summary: string | null;
+  /** Key takeaways of a non-fiction chapter, visible together with its summary. */
+  key_points: string[];
   facts: ChapterOverviewFact[];
   relationships: LookupRelationship[];
 }

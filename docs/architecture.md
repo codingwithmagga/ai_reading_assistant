@@ -37,7 +37,9 @@ to help contributors navigate the code.
   `BookKind` and `BookSubject` enums are in `app/schemas.py`): non-fiction needs
   a subject, fiction has none, kind changes need no active job and no notes, and
   a series never mixes kinds. Upload, `PATCH /books/{id}`, re-extraction, series
-  assignment, and backup all use them.
+  assignment, and backup all use them. A novel never keeps
+  `books.whole_book_lookup`, the switch that shows the notes of the whole book;
+  `PUT /books/{id}/whole-book-lookup` and a database CHECK refuse it.
 - `app/book_queries.py` provides entity, lookup, recap, and position-bounded
   notes-export endpoints.
 - `app/entity_resolution.py` selects the extraction context (for books in a
@@ -143,7 +145,7 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/ReaderHeader.tsx` renders the sticky reader header with chapter
   selection, the "Aa" menu (`src/ReadingSettingsMenu.tsx`), view tabs (at the bottom edge on phones), the position chip, and
   the notes-export menu; it replaces the app header while a book is open.
-  `src/readerViews.ts` lists the views. `src/PositionDialog.tsx` holds the
+  `src/readerViews.ts` lists the views per kind of book and subject. `src/PositionDialog.tsx` holds the
   manual chapter/percentage form.
 - `src/useReaderPosition.ts` owns initial loading, chapter content, the
   reading position, and visits to source passages. A source jump shows a passage
@@ -177,6 +179,9 @@ navigation boundaries is rejected instead of silently remapping saved data.
   that reflows the text restores the shown position, so reflow never moves the
   reading position.
 - `src/useManualPosition.ts` owns chapter/percentage position selection.
+- `src/useWholeBookLookup.ts` changes the stored whole-book switch of a
+  non-fiction book. While it is on, `Reader.tsx` uses the last position of the
+  book as notes position.
 - `src/useNotesExport.ts` owns the position-bounded notes export.
 - `src/useReaderNotes.ts` owns lookup, entity-list, and recap requests for the
   active reading position.
@@ -188,6 +193,9 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - The reader offers a discovered-persons view. It combines the position-filtered
   person list with chapter facts and person-to-person relationships, and jumps
   back to the filtered source position where evidence or a relationship occurs.
+- For non-fiction, `src/GlossaryView.tsx` lists terms and tools and
+  `src/CoveredSoFar.tsx` shows the running overview above the chapters. The
+  glossary and the persons view share `src/EntryList.tsx`.
 - `src/ChapterOverview.tsx`, `src/DiscoveredPersons.tsx`, and
   `src/EventsView.tsx` (which loads the position-filtered recap, shows the
   collapsible chapter summaries, and groups events by chapter) share their blocks in `src/noteBlocks.tsx`.
@@ -203,6 +211,7 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - The library provides backup download and confirmed restore, distinct from
   the reader's spoiler-filtered notes export.
 - `src/i18n.ts` contains UI translations and localized error helpers.
+  `copyForBookKind` replaces the texts that only suit a novel.
 
 Keep HTTP details in the API client where practical. Present paragraph text
 from bounded rich-text segment data or plain-text fallback; never render

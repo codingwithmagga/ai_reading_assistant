@@ -1,5 +1,5 @@
 import { FormEventHandler, ReactNode } from "react";
-import { Button, Stack, Typography } from "@mui/material";
+import { Button, FormControlLabel, FormHelperText, Stack, Switch, Typography } from "@mui/material";
 import {
   ChapterContent,
   EntityListItem,
@@ -15,6 +15,7 @@ import { EntryLinks } from "./EntryLinks";
 import { mergeCandidates } from "./mergeCandidates";
 import { EvidenceDetails, SinceSummary, SummaryList } from "./noteBlocks";
 import { EntityLinksState } from "./useEntityLinks";
+import { WholeBookLookupState } from "./useWholeBookLookup";
 import { notesSinceSummary } from "./summaries";
 import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
 import { visibleAliases } from "./aliasDisplay";
@@ -124,6 +125,7 @@ interface NotesPanelProps {
   onJumpToSource: (chapterId: string, position: number) => void;
   /** Manual merge and split; only for a series book and a lookup at the notes position. */
   entityLinks?: EntityLinksState;
+  wholeBook: WholeBookLookupState;
 }
 
 export function NotesPanel({
@@ -141,9 +143,13 @@ export function NotesPanel({
   onLookupSuggestionChosen,
   onJumpToSource,
   entityLinks,
+  wholeBook,
 }: NotesPanelProps) {
   return (
     <div className="notes-panel">
+      {wholeBook.available && (
+        <WholeBookLookupSwitch copy={copy} wholeBook={wholeBook} />
+      )}
       <form className="lookup-form" onSubmit={onLookupSubmit}>
         <LookupSearchField
           copy={copy}
@@ -295,6 +301,40 @@ export function NotesPanel({
             );
           })}
         </div>
+      )}
+    </div>
+  );
+}
+
+function WholeBookLookupSwitch({
+  copy,
+  wholeBook,
+}: {
+  copy: Copy;
+  wholeBook: WholeBookLookupState;
+}) {
+  return (
+    <div className="whole-book-lookup">
+      <FormControlLabel
+        control={
+          <Switch
+            checked={wholeBook.enabled}
+            disabled={wholeBook.saving}
+            onChange={(_, checked) => wholeBook.setEnabled(checked)}
+            inputProps={{ "aria-describedby": "whole-book-lookup-help" }}
+          />
+        }
+        label={copy.wholeBookLookup}
+      />
+      <FormHelperText id="whole-book-lookup-help">
+        {copy.wholeBookLookupHelp}
+      </FormHelperText>
+      {wholeBook.error && (
+        <ErrorNotice
+          copy={copy}
+          message={wholeBook.error}
+          onDismiss={wholeBook.dismissError}
+        />
       )}
     </div>
   );

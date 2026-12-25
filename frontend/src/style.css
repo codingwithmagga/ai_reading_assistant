@@ -537,6 +537,10 @@ body {
   margin-top: var(--space-2);
 }
 
+.covered-so-far {
+  margin-bottom: var(--space-2);
+}
+
 .summary + .summary {
   margin-top: var(--space-1-5);
 }
@@ -624,7 +628,11 @@ body {
     background: var(--color-surface);
   }
 
+  /* Long labels such as "Personen & Organisationen" must fit a quarter of the width. */
   .reader-tabs .MuiTab-root {
     min-width: 0;
+    padding-inline: 0;
+    font-size: 0.75rem;
+    hyphens: auto;
   }
 }

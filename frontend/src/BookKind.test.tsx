@@ -22,6 +22,7 @@ const novel: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const guide: api.Book = { ...novel, kind: "nonfiction", subject: "programming" };

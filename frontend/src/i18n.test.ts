@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "./api/apiRequest";
 import { ENTITY_TYPES, FACT_KINDS } from "./api/entityKinds";
-import { getEntityTypeLabel, getErrorMessage, translations } from "./i18n";
+import { copyForBookKind, getEntityTypeLabel, getErrorMessage, translations } from "./i18n";
 
 describe("backup error messages", () => {
   it.each([
@@ -79,6 +79,22 @@ describe("labels of entity types and fact kinds", () => {
   ] as const)("labels the type %s", (type, german, english) => {
     expect(getEntityTypeLabel(type, translations.de)).toBe(german);
     expect(getEntityTypeLabel(type, translations.en)).toBe(english);
+  });
+
+  it("words the type group by the kind of book", () => {
+    const label = (language: "de" | "en", kind: "fiction" | "nonfiction") =>
+      getEntityTypeLabel("group", copyForBookKind(translations[language], kind));
+
+    expect(label("de", "fiction")).toBe("Gruppe");
+    expect(label("de", "nonfiction")).toBe("Organisation");
+    expect(label("en", "fiction")).toBe("Group");
+    expect(label("en", "nonfiction")).toBe("Organization");
+  });
+
+  it("replaces the same texts for non-fiction in both languages", () => {
+    expect(Object.keys(translations.en.nonfiction)).toEqual(
+      Object.keys(translations.de.nonfiction),
+    );
   });
 
   it.each([

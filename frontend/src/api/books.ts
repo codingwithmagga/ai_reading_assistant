@@ -46,6 +46,14 @@ export function updateBookKind(bookId: string, kindChoice: BookKindChoice): Prom
   });
 }
 
+export function updateWholeBookLookup(bookId: string, enabled: boolean): Promise<Book> {
+  return requestJson(`/books/${encodeURIComponent(bookId)}/whole-book-lookup`, isBook, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
 const SKIPPED_BOOKS_HEADER = "X-Backup-Skipped-Books";
 
 function parseSkippedBooks(header: string | null): BackupDownload["skippedBooks"] {

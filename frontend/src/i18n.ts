@@ -1,4 +1,4 @@
-import { ApiError, EntityType, ExtractionJobStatus, FactKind } from "./api";
+import { ApiError, BookKind, EntityType, ExtractionJobStatus, FactKind } from "./api";
 
 export const translations = {
   de: {
@@ -245,11 +245,18 @@ export const translations = {
     nextChapter: "Nächstes Kapitel",
     tabReader: "Lesen",
     tabChapters: "Kapitel",
+    tabGlossary: "Glossar",
     tabPersons: "Personen",
     tabEvents: "Ereignisse",
     readerMenu: "Weitere Aktionen",
     positionChip: "Stand: {percent} %",
     manualChip: "Manuell: {percent} %",
+    wholeBookChip: "Ganzes Buch",
+    wholeBookActive: "Die Notizen zeigen das ganze Buch, unabhängig von der Leseposition.",
+    wholeBookLookup: "Ganzes Buch nachschlagen",
+    wholeBookLookupHelp: "Zeigt in allen Ansichten auch, was das Buch erst nach deiner Leseposition erklärt.",
+    wholeBookLookupFailed: "Die Einstellung konnte nicht gespeichert werden.",
+    wholeBookLookupNotAllowed: "Nur Sachbücher lassen sich im ganzen Buch nachschlagen.",
     close: "Schließen",
     loadingDiscoveredPersons: "Entdeckte Personen werden geladen …",
     noDiscoveredPersons: "Bis zu dieser Position wurden keine Personen entdeckt.",
@@ -291,6 +298,10 @@ export const translations = {
     noPersonRelationships: "Bis zu dieser Position sind keine Beziehungen zwischen Personen bekannt.",
     loadingChapterOverview: "Kapitelübersicht wird geladen …",
     noChapterOverview: "Bis zu dieser Position gibt es keine Kapitelübersicht.",
+    keyPoints: "Kernaussagen",
+    coveredSoFar: "Bisher behandelt",
+    loadingGlossary: "Glossar wird geladen …",
+    noGlossary: "Bis zu dieser Position enthält das Glossar keine Einträge.",
     viewPositionPrefix: "Stand bei Position",
     factKinds: {
       description: "Beschreibung",
@@ -312,6 +323,18 @@ export const translations = {
       tool: "Werkzeug",
       work: "Werk",
     } satisfies Record<EntityType, string>,
+    /** Replaces the texts above that only suit a novel. */
+    nonfiction: {
+      tabPersons: "Personen & Organisationen",
+      loadingDiscoveredPersons: "Personen und Organisationen werden geladen …",
+      noDiscoveredPersons: "Bis zu dieser Position wurden keine Personen oder Organisationen entdeckt.",
+      noPersonFacts: "Für diesen Eintrag sind bis zu dieser Position keine Fakten bekannt.",
+      personRelationships: "Beziehungen zwischen Personen und Organisationen",
+      noPersonRelationships: "Bis zu dieser Position sind keine Beziehungen zwischen Personen und Organisationen bekannt.",
+      searchEntity: "Begriff, Werkzeug oder Person",
+      recapTitle: "Ereignisse",
+    },
+    nonfictionEntityTypes: { group: "Organisation" },
   },
   en: {
     heading: "Spoiler-Free Reading Assistant",
@@ -557,11 +580,18 @@ export const translations = {
     nextChapter: "Next chapter",
     tabReader: "Read",
     tabChapters: "Chapters",
+    tabGlossary: "Glossary",
     tabPersons: "Persons",
     tabEvents: "Events",
     readerMenu: "More actions",
     positionChip: "As of: {percent}%",
     manualChip: "Manual: {percent}%",
+    wholeBookChip: "Whole book",
+    wholeBookActive: "The notes cover the whole book, whatever the reading position.",
+    wholeBookLookup: "Look up the whole book",
+    wholeBookLookupHelp: "All views also show what the book explains only after your reading position.",
+    wholeBookLookupFailed: "The setting could not be saved.",
+    wholeBookLookupNotAllowed: "Only non-fiction books can be looked up as a whole.",
     close: "Close",
     loadingDiscoveredPersons: "Loading discovered persons …",
     noDiscoveredPersons: "No persons have been discovered up to this position.",
@@ -603,6 +633,10 @@ export const translations = {
     noPersonRelationships: "No relationships between persons are known up to this position.",
     loadingChapterOverview: "Loading chapter overview …",
     noChapterOverview: "No chapter overview is available up to this position.",
+    keyPoints: "Key takeaways",
+    coveredSoFar: "Covered so far",
+    loadingGlossary: "Loading glossary …",
+    noGlossary: "The glossary has no entries up to this position.",
     viewPositionPrefix: "As of position",
     factKinds: {
       description: "Description",
@@ -624,11 +658,37 @@ export const translations = {
       tool: "Tool",
       work: "Work",
     } satisfies Record<EntityType, string>,
+    /** Replaces the texts above that only suit a novel. */
+    nonfiction: {
+      tabPersons: "People & organizations",
+      loadingDiscoveredPersons: "Loading people and organizations …",
+      noDiscoveredPersons: "No people or organizations have been discovered up to this position.",
+      noPersonFacts: "No facts are known for this entry up to this position.",
+      personRelationships: "Relationships between people and organizations",
+      noPersonRelationships: "No relationships between people and organizations are known up to this position.",
+      searchEntity: "Term, tool, or person",
+      recapTitle: "Events",
+    },
+    nonfictionEntityTypes: { group: "Organization" },
   },
 } as const;
 
 export type Language = keyof typeof translations;
-export type Copy = (typeof translations)[Language];
+type Texts<T> = T extends string ? string : { readonly [K in keyof T]: Texts<T[K]> };
+
+export type Copy = Texts<(typeof translations)[Language]>;
+
+/** The texts for the views of a book: non-fiction words some labels differently. */
+export function copyForBookKind(copy: Copy, kind: BookKind): Copy {
+  if (kind === "fiction") {
+    return copy;
+  }
+  return {
+    ...copy,
+    ...copy.nonfiction,
+    entityTypes: { ...copy.entityTypes, ...copy.nonfictionEntityTypes },
+  };
+}
 export type ExtractionStatusCopy = Record<ExtractionJobStatus, string>;
 
 export function isLanguage(value: string): value is Language {
@@ -732,6 +792,8 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
         return copy.entityLinkNotLinked;
       case "entity_link_not_found":
         return copy.entityLinkNotFound;
+      case "whole_book_lookup_not_allowed":
+        return copy.wholeBookLookupNotAllowed;
       case "backup_jobs_active":
         return copy.backupJobsActive;
       case "backup_book_missing":

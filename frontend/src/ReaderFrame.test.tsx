@@ -27,6 +27,7 @@ const book: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const chapters = [0, 1].map((index) => ({
@@ -86,7 +87,7 @@ afterEach(() => {
 });
 
 async function openReader(language: Language = "de") {
-  render(<Reader book={book} copy={translations[language]} onBack={onBack} />);
+  render(<Reader book={book} copy={translations[language]} onBack={onBack} onBookChange={() => {}} />);
   return screen.findByRole("heading", { level: 1, name: book.title });
 }
 
@@ -207,6 +208,7 @@ describe("Reader frame", () => {
     await waitFor(() =>
       expect(downloadNotesExport).toHaveBeenCalledWith(
         expect.anything(),
+        book,
         "markdown",
         translations.de,
       ),

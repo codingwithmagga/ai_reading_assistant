@@ -2,7 +2,7 @@ export type * from "./apiTypes";
 export { BOOK_SUBJECTS } from "./api/bookKinds";
 export { ENTITY_TYPES, FACT_KINDS } from "./api/entityKinds";
 export { ApiError } from "./api/apiRequest";
-export { getBooks, deleteBook, uploadBook, updateBookKind, getBackup, restoreBackup } from "./api/books";
+export { getBooks, deleteBook, uploadBook, updateBookKind, updateWholeBookLookup, getBackup, restoreBackup } from "./api/books";
 export {
   getSeries,
   createSeries,

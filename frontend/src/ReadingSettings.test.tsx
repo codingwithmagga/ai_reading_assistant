@@ -23,6 +23,7 @@ const book: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const chapter = {
@@ -68,7 +69,7 @@ afterEach(() => {
 });
 
 async function openReader(language: Language = "de") {
-  render(<Reader book={book} copy={translations[language]} onBack={() => {}} />);
+  render(<Reader book={book} copy={translations[language]} onBack={() => {}} onBookChange={() => {}} />);
   await screen.findByText("Text.");
 }
 

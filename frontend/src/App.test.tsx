@@ -24,6 +24,7 @@ const book: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const extractionJob: api.ExtractionJob = {
@@ -2333,6 +2334,7 @@ describe("App", () => {
           start_position: 0,
           end_position: 1,
           summary: null,
+          key_points: [],
           facts: [
             {
               id: "fact-1",
@@ -2464,6 +2466,7 @@ describe("App", () => {
           start_position: 0,
           end_position: 2,
           summary: null,
+          key_points: [],
           facts: [
             {
               id: "fact-liora",

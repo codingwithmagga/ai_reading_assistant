@@ -73,7 +73,8 @@ Useful integration-test coverage in this project includes:
   (storage, backup, migration) in `test_chapter_key_points.py`, and the summary
   prompt per book kind, with frozen copies for novels, in `test_summarizer.py`,
   using the fake summarizer in
-  `tests/summary_fakes.py`. Every direct `process_extraction_job` call in tests
+  `tests/summary_fakes.py`; the whole-book switch of non-fiction books and its
+  refusal for novels in `test_whole_book_lookup.py`. Every direct `process_extraction_job` call in tests
   passes a fake summarizer, and an autouse fixture blanks `OPENAI_API_KEY`, so
   no test reaches OpenAI even with a real key in `.env`.
 - Entity, alias, fact, relationship, lookup, recap, and notes-export endpoints

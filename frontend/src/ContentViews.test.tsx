@@ -24,6 +24,7 @@ const book: api.Book = {
   series_volume: null,
   kind: "fiction",
   subject: null,
+  whole_book_lookup: false,
 };
 
 const chapters = [0, 1].map((index) => ({
@@ -70,12 +71,14 @@ const overview: api.ChapterOverviewResponse = {
     {
       ...chapters[0],
       summary: null,
+      key_points: [],
       facts: [fact("fact-1", "Liora finds a key.", 1, liora)],
       relationships: [],
     },
     {
       ...chapters[1],
       summary: null,
+      key_points: [],
       facts: [fact("fact-2", "Mara keeps watch.", 3, mara)],
       relationships: [
         {
@@ -160,7 +163,7 @@ afterEach(() => {
 
 async function openView(tab: string, language: Language = "de") {
   render(
-    <Reader book={book} copy={translations[language]} onBack={() => {}} />,
+    <Reader book={book} copy={translations[language]} onBack={() => {}} onBookChange={() => {}} />,
   );
   fireEvent.click(await screen.findByRole("tab", { name: tab }));
 }
@@ -452,6 +455,7 @@ describe("Content views", () => {
           end_position: 9,
           ...earlier,
           summary: null,
+          key_points: [],
           facts: [{ ...fact("fact-old", "Liora grew up.", 6, liora), ...earlier }],
           relationships: [
             {
@@ -525,12 +529,14 @@ describe("Content views", () => {
           end_position: 9,
           ...earlier,
           summary: null,
+          key_points: [],
           facts: [{ ...fact("fact-old", "Liora grew up.", 8, liora), ...earlier }],
           relationships: [],
         },
         {
           ...chapters[0],
           summary: null,
+          key_points: [],
           facts: [fact("fact-new", "Liora finds a key.", 1, liora)],
           relationships: [],
         },
