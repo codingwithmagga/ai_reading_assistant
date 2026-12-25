@@ -315,6 +315,20 @@ body {
   white-space: pre-wrap;
 }
 
+.reader-text article pre {
+  margin: 0 0 1em;
+  overflow-x: auto;
+  font-family: ui-monospace, monospace;
+  font-size: calc(var(--reader-font-size) * 0.9);
+  line-height: 1.5;
+  tab-size: 4;
+  white-space: pre;
+}
+
+.reader-text article pre code {
+  font: inherit;
+}
+
 .reader-main,
 .notes-panel {
   min-width: 0;

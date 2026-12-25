@@ -91,6 +91,11 @@ existing boundaries; extract a layer only when it solves a concrete problem.
 The upload retry option atomically claims only empty failed-parsing records;
 it never re-parses books with existing text, progress, or extraction data.
 Text separated by HTML line breaks is also parsed in reading order.
+A `pre` block is one paragraph that keeps its line breaks and indentation, also
+inside a list item or quote; all its rich-text segments are marked as code. The
+reader shows such a paragraph as a monospace block that scrolls sideways; code
+without a line break wraps like other text. Books imported before this keep
+their flattened listings until they are deleted and uploaded again.
 Navigation-derived chapter boundaries apply to newly parsed books. Re-uploading
 an identical EPUB reuses its stored book rather than changing existing reading
 positions or extraction checkpoints. Backups still require an exact chapter
