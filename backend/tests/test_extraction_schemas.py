@@ -487,6 +487,7 @@ def test_reference_validation_rejects_duplicate_input_references() -> None:
 def test_chapter_input_only_contains_local_references_and_supplied_text() -> None:
     request = build_chapter_input(
         kind=BookKind.FICTION,
+        subject=None,
         chapter_title="Kapitel 1",
         paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
         known_entities=[KnownEntity(canonical_name="Marta", entity_type=EntityType.PERSON)],
@@ -531,6 +532,7 @@ def test_system_prompt_limits_relationships_to_lasting_bonds() -> None:
 def test_chapter_input_describes_relationship_label_as_short_bond() -> None:
     request = build_chapter_input(
         kind=BookKind.FICTION,
+        subject=None,
         chapter_title=None,
         paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
         known_entities=[],
@@ -545,6 +547,7 @@ def test_chapter_input_describes_relationship_label_as_short_bond() -> None:
 def test_extraction_asks_for_a_narration_of_the_block() -> None:
     request = build_chapter_input(
         kind=BookKind.FICTION,
+        subject=None,
         chapter_title=None,
         paragraphs=[ChapterParagraph(reference="p0", text="Marta kommt herein.")],
         known_entities=[],

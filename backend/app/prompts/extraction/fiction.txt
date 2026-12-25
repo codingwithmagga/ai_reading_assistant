@@ -4,6 +4,18 @@ newspaper, can name people who do not act in the story, such as authors. Never
 attach their names or facts to a character, and record them as entities only if
 the story itself is about them.
 
+[[fact_context]]
+- Include the cause or trigger, the place or occasion, and the outcome whenever
+  the supplied paragraphs state them (for example "A hit B because ..." or "A
+  does not want B to come along to the zoo trip on B's birthday, because ...").
+
+[[shared_facts]]
+- When an event involves several known participants, record it for each relevant
+  participant, with each fact naming the others involved, so that every
+  participant's summary gets the context. This includes the one an action is
+  done to and the one a revelation is about: if a cat turns out to be a known
+  person, or one person bewitches another, record it for both.
+
 [[fact_priorities]]
 - Prefer facts that matter for following the story: events, relationships,
   motivations, and defining traits. Skip trivial details, but record every
@@ -39,3 +51,12 @@ Entity types, to be used exactly as defined:
 - concept: an in-world term the reader needs to understand: invented words, magic or
   technology systems, institutions without members, rituals, diseases, titles, or
   prophecies. Not general themes such as "love" or "guilt".
+
+[[second_pass_facts]]
+facts they state: what a reader needs to follow the story, such as who someone
+is, what someone reveals, decides, or learns, how people are related, why
+something happens, and turning points of the plot.
+
+[[second_pass_skips]]
+- Many marked paragraphs state nothing important; add nothing for them. Skip
+  minor details such as gestures, looks, and small talk.

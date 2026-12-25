@@ -133,6 +133,10 @@ docker compose exec -T backend python -m app.extraction_evaluation --write-refer
 docker compose exec backend python -m app.extraction_evaluation <book-id>
 ```
 
+For non-fiction there is a synthetic book about an invented programming language.
+Add `--reference programming` to both commands and upload it as non-fiction with
+the subject programming. Extracting either book sends **paid** requests.
+
 Failed extraction jobs are broken down by cause: `rate_limit`, `invalid_output`
 (the model's answer stayed invalid), `cancelled`, and `other`. Skipped blocks
 always had an invalid answer. A job that was resumed after an error counts by

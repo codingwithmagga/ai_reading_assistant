@@ -603,7 +603,7 @@ describe("App", () => {
   it.each([
     ["ExtractionConfigurationError", "OpenAI-API-Schlüssel"],
     ["InvalidExtractionOutputError", "nach mehreren Versuchen keine gültige Antwort"],
-    ["UnsupportedBookKindError", "Notizen für Sachbücher sind noch nicht verfügbar"],
+    ["UnsupportedBookKindError", "Notizen für Sachbücher dieses Fachgebiets sind noch nicht verfügbar"],
     ["RateLimitError", "Limit"],
     ["APIConnectionError", "Verbindung"],
     ["ValueError", "Verarbeitung"],
