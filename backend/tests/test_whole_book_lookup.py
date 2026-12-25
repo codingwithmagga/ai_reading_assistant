@@ -1,12 +1,19 @@
 """The per-book switch that lets a non-fiction reader look up the whole book; novels never can."""
 
+from pathlib import Path
+
 import pytest
+from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from alembic import command
+from app.config import get_settings
+from app.database import create_database_engine
 from app.models import Book
+from tests.conftest import BACKEND_DIR
 from tests.test_backup_api import restore
 from tests.test_book_kind_api import NONFICTION, error_code, uploaded_id
 
@@ -133,3 +140,30 @@ def test_a_backup_cannot_switch_it_on_for_a_novel(client: TestClient) -> None:
     assert response.status_code == 422
     assert error_code(response) == "invalid_backup"
     assert is_enabled(client, book_id) is False
+
+
+def test_the_migration_keeps_existing_books_with_the_switch_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'switch.db').as_posix()}")
+    get_settings.cache_clear()
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    command.upgrade(config, "0023_chapter_key_points")
+    engine = create_database_engine(get_settings().database_url)
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO books (id, title, source_hash, status, created_at) "
+            f"VALUES ('book', 'Buch', '{'a' * 64}', 'ready', '2026-01-01')"
+        ))
+
+    command.upgrade(config, "0024_whole_book_lookup")
+
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT whole_book_lookup FROM books")) == 0
+
+    command.downgrade(config, "0023_chapter_key_points")
+
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT title FROM books")) == "Buch"
+    engine.dispose()

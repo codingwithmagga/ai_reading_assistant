@@ -353,6 +353,11 @@ the active position with every call. Selected text from the reader is prefilled
 into the lookup field and searched at the position of the selected paragraph;
 while a source passage is visited, never later than the notes position.
 
+For a non-fiction book, the notes panel also has the switch "Ganzes Buch
+nachschlagen" ("Look up the whole book"). It is off by default, stored per book,
+and makes all notes views, lookup, and the export cover the whole book. The
+backend refuses it for novels.
+
 ```bash
 curl "http://localhost:8080/api/books/BOOK_ID/entities?position=42&type=person"
 curl "http://localhost:8080/api/books/BOOK_ID/lookup?q=Marta&position=42"

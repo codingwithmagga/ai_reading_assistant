@@ -120,6 +120,8 @@ Monorepo structure:
   required for non-fiction, `null` for fiction; the list lives in the
   `BookSubject` enum). Both are plain added columns, so existing books are
   fiction; a CHECK keeps kind and subject consistent. See `NONFICTION_PLAN.md`.
+  whole_book_lookup (default false): the notes of a non-fiction book cover the
+  whole book; a CHECK keeps it false for fiction.
 - `chapters`: id, book_id, index, title, start_position, end_position
 - `paragraphs`: id, book_id, chapter_id, position, text
 - `entities`: id, book_id, type
@@ -386,7 +388,7 @@ a list in `chapter_summaries.key_points`. Novels have no key takeaways (`NULL`).
   its kind or subject.
 - `GET /books`, `GET /books/{id}`, `DELETE /books/{id}`. Books report
   `series_id`, `series_name`, and `series_volume` (all `null` without a series),
-  and `kind` and `subject`.
+  and `kind`, `subject`, and `whole_book_lookup`.
 - `PATCH /books/{id} {kind, subject}` changes kind and subject. Errors:
   `book_not_found` (HTTP 404), `invalid_book_kind` (HTTP 422),
   `extraction_job_active` while an extraction job is pending, running, or paused,
@@ -394,6 +396,13 @@ a list in `chapter_summaries.key_points`. Novels have no key takeaways (`NULL`).
   (the kind of such a book changes only through re-extraction), and
   `series_kind_mismatch` if another volume of its series has the other kind
   (all HTTP 409).
+- `PUT /books/{id}/whole-book-lookup {enabled}` stores whether the notes of a
+  non-fiction book cover the whole book (off by default). The reader then sends
+  the book's last position as `position` with its notes requests. Turning it on
+  for a novel is refused with `whole_book_lookup_not_allowed` (HTTP 409), and
+  changing a book to a novel turns it off. Backups keep it; older backups restore
+  it as off. The query endpoints themselves accept any valid position, because a
+  manual position for reading outside the app is a deliberate choice.
 - `GET /series`, `POST /series {name}`, `PATCH /series/{id} {name}`,
   `DELETE /series/{id}` (its books stay). `PUT /books/{id}/series
   {series_id, volume}` places or moves a book; `DELETE /books/{id}/series`
@@ -581,6 +590,18 @@ Views:
    saved reading position nor the notes position, even while scrolling. The
    reader offers to return to the reading position or to continue reading at the
    visible passage. Selecting a chapter still moves the reading position there.
+   **Non-fiction** shows other views: the chapter overview starts with "Covered so
+   far" and lists each chapter's key takeaways below its summary; the
+   **glossary** lists terms and tools alphabetically with the first sentence of
+   their summary (or their first definition while there is no summary) and
+   expands to the full entry with its relationships; the persons view becomes
+   "People & organizations" and also lists groups. The events view and the events
+   section of the Markdown export appear only for subjects that use events (none
+   yet). Labels follow the kind of book, also in the Markdown export: a `group`
+   is an "organization" in non-fiction. The notes panel of a non-fiction book has
+   the switch "Look up the whole book", stored per book; while it is on, all notes
+   views, lookup, and the export use the last position, the position chip says
+   so, and returning to the reader position or choosing a manual one turns it off.
 5. **Position-selection fallback:** chapter/percentage selector for reading
    outside the app. It opens from the position chip in the reader header; a
    manual position stays marked there, with a way back to the reader position,

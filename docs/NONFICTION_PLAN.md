@@ -259,7 +259,7 @@ Each step is a separate pull request with tests, following the TDD rules in
 7. **Non-fiction summary prompt** (implemented, #173) (glossary-style entity summaries, "covered so
    far", chapter summary with `key_points` column). Tests for prompt
    composition, schema, and storage.
-8. **Reader views.** Glossary view, chapter takeaways in the overview, labels
+8. **Reader views** (implemented, #174). Glossary view, chapter takeaways in the overview, labels
    per kind, view list per kind and subject, the switch "Ganzes Buch
    nachschlagen" with the backend check that refuses it for novels; export
    uses the same labels.

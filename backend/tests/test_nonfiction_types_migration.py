@@ -12,7 +12,6 @@ from alembic import command
 from app.config import get_settings
 from app.database import create_database_engine
 from app.models import (
-    Book,
     Chapter,
     Entity,
     EntityAlias,
@@ -63,11 +62,19 @@ def engine(alembic_config: Config) -> Engine:
 def fill_every_table(engine: Engine) -> None:
     """One row in every table, wired so that each table referencing entities or facts is used."""
     with Session(engine) as session:
-        session.add_all([
-            Series(id="series", name="Series"),
-            Book(id="book", title="Book", source_hash="a" * 64, status="ready", created_at=NOW),
-            Book(id="other", title="Other", source_hash="b" * 64, status="ready", created_at=NOW),
-        ])
+        # Later migrations add book columns that this revision lacks, so the rows are written
+        # without the current model.
+        session.execute(
+            text(
+                "INSERT INTO books (id, title, source_hash, status, created_at) "
+                "VALUES (:id, :title, :source_hash, 'ready', :created_at)"
+            ),
+            [
+                {"id": "book", "title": "Book", "source_hash": "a" * 64, "created_at": NOW},
+                {"id": "other", "title": "Other", "source_hash": "b" * 64, "created_at": NOW},
+            ],
+        )
+        session.add(Series(id="series", name="Series"))
         session.flush()
         session.add_all([
             SeriesVolume(book_id="book", series_id="series", volume=1),
