@@ -5,6 +5,7 @@ import {
   EntityListItem,
   EntityLookupResponse,
   LookupFact,
+  Paragraph,
   RichTextSegment,
 } from "./api";
 import { Copy, getEntityTypeLabel } from "./i18n";
@@ -44,9 +45,17 @@ function RichTextSegmentView({ segment }: { segment: RichTextSegment }) {
   return <>{content}</>;
 }
 
-/** The parser marks every segment of a code listing as code, so nothing else is needed. */
-function isCodeListing(segments: RichTextSegment[] | null | undefined): boolean {
-  return Boolean(segments?.length && segments.every((segment) => segment.code));
+/**
+ * The parser marks every segment of a code listing as code. Code without a line
+ * break stays a normal paragraph so that it wraps: listings of books imported
+ * before the layout was kept are one long line.
+ */
+function isCodeListing({ text, rich_text }: Paragraph): boolean {
+  return Boolean(
+    text.includes("\n") &&
+      rich_text?.length &&
+      rich_text.every((segment) => segment.code),
+  );
 }
 
 export function ReaderContent({
@@ -74,7 +83,7 @@ export function ReaderContent({
         {chapterContent.title || `${copy.chapter} ${chapterContent.index + 1}`}
       </Typography>
       {chapterContent.paragraphs.map((paragraph) => {
-        const ParagraphTag = isCodeListing(paragraph.rich_text) ? "pre" : "p";
+        const ParagraphTag = isCodeListing(paragraph) ? "pre" : "p";
         return (
           <ParagraphTag
             key={paragraph.id}

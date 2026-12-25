@@ -385,6 +385,20 @@ def test_parser_keeps_a_code_listing_nested_in_another_block(wrapper: str) -> No
     ]
 
 
+def test_parser_keeps_formatted_text_around_a_nested_code_listing() -> None:
+    chapter = parse_body(
+        '<ol><li>Nutze <code>print</code>:<pre>a:\n    b</pre>'
+        'und <b>f</b>oo.<br/>Ende.</li></ol>'
+    )
+
+    assert chapter.paragraphs == ("Nutze print:", "a:\n    b", "und foo. Ende.")
+    assert chapter.rich_text == (
+        [{"text": "Nutze "}, {"text": "print", "code": True}, {"text": ":"}],
+        [{"text": "a:\n    b", "code": True}],
+        [{"text": "und "}, {"text": "f", "bold": True}, {"text": "oo. Ende."}],
+    )
+
+
 def test_parser_rejects_non_epub_and_empty_input() -> None:
     with pytest.raises(EpubParsingError, match="leer"):
         parse_epub(b"")

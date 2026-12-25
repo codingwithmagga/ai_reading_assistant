@@ -107,6 +107,14 @@ describe("ReaderContent", () => {
     expect(screen.getByText("for").closest("strong")).not.toBeNull();
   });
 
+  it("wraps a code paragraph without line breaks, such as a flattened old listing", () => {
+    const text = "for x in y: use(x)";
+    const paragraph = renderParagraph(text, [{ text, code: true }]);
+
+    expect(paragraph.tagName).toBe("P");
+    expect(screen.getByText(text).tagName).toBe("CODE");
+  });
+
   it("keeps a paragraph with inline code as running text", () => {
     const paragraph = renderParagraph("Nutze print hier.", [
       { text: "Nutze " },

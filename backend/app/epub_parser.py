@@ -2,12 +2,14 @@ import logging
 import posixpath
 import re
 import xml.etree.ElementTree as ET
+from copy import copy
 from dataclasses import dataclass
 from io import BytesIO
 from urllib.parse import unquote, urlsplit
 from zipfile import BadZipFile, ZipFile
 
 from bs4 import BeautifulSoup, Comment, NavigableString, Tag
+from bs4.element import PageElement
 from ebooklib import ITEM_DOCUMENT, epub
 from ebooklib.exceptions import EpubException
 
@@ -595,19 +597,43 @@ def _extract_paragraphs_and_anchors(
                 paragraphs.append(text)
                 rich_text.append(inline_segments)
             return
-        is_container = element.name == "div" or element.name in _BLOCK_TAGS
-        if is_container:
+        if element.name in _BLOCK_TAGS:
+            flush()
+            record_anchors(element)
+            visit_around_listings(element)
+            return
+        if element.name == "div":
             flush()
         record_anchors(element)
         for child in element.children:
             if isinstance(child, (Tag, NavigableString)):
                 visit(child)
-        if is_container:
+        if element.name == "div":
             flush()
+
+    def visit_around_listings(element: Tag) -> None:
+        """Visit a block that holds a listing; text beside it forms own paragraphs."""
+        inline_run = Tag(name="p")
+        for child in element.children:
+            if _is_inline(child):
+                inline_run.append(copy(child))
+                continue
+            visit(inline_run)
+            inline_run = Tag(name="p")
+            visit(child)
+        visit(inline_run)
+        flush()
 
     visit(body)
     flush()
     return paragraphs, rich_text, anchors
+
+
+def _is_inline(node: PageElement) -> bool:
+    if not isinstance(node, Tag):
+        return True
+    block_tags = _BLOCK_TAGS | {"div"}
+    return node.name not in block_tags and node.find(list(block_tags)) is None
 
 
 def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
