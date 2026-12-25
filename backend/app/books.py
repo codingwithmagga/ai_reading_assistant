@@ -28,6 +28,7 @@ from app.book_kind import (
     parse_kind_and_subject,
     require_kind_fits_series,
     require_valid_kind_and_subject,
+    set_kind_and_subject,
 )
 from app.config import get_settings
 from app.database import SessionLocal, get_session
@@ -64,6 +65,7 @@ from app.schemas import (
     ReadingProgressUpdate,
     ReExtractionRequest,
     UploadResponse,
+    WholeBookLookupUpdate,
 )
 
 logger = logging.getLogger(__name__)
@@ -300,8 +302,28 @@ def update_book_kind(
             },
         )
     require_kind_fits_series(session, book, payload.kind)
-    book.kind = payload.kind.value
-    book.subject = payload.subject.value if payload.subject else None
+    set_kind_and_subject(book, payload.kind, payload.subject)
+    session.commit()
+    return book
+
+
+@router.put("/{book_id}/whole-book-lookup", response_model=BookResponse)
+def update_whole_book_lookup(
+    book_id: str,
+    payload: WholeBookLookupUpdate,
+    session: Session = Depends(get_session),
+) -> Book:
+    """Choose whether the notes cover the whole book; refused for novels, which would spoil."""
+    book = _require_book(session, book_id)
+    if payload.enabled and book.kind != BookKind.NONFICTION:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "whole_book_lookup_not_allowed",
+                "message": "Nur Sachbücher lassen sich im ganzen Buch nachschlagen.",
+            },
+        )
+    book.whole_book_lookup = payload.enabled
     session.commit()
     return book
 
@@ -506,8 +528,7 @@ def _apply_kind_change(session: Session, book: Book, request: ReExtractionReques
     require_kind_fits_series(session, book, request.kind)
     # Before the discard: a refused extraction must leave the notes and the kind as they are.
     _require_extraction_supported(request.kind)
-    book.kind = request.kind.value
-    book.subject = request.subject.value if request.subject else None
+    set_kind_and_subject(book, request.kind, request.subject)
 
 
 def _require_extraction_supported(kind: BookKind | str) -> None:
@@ -694,6 +715,7 @@ def _upload_response(book: Book, session: Session, *, reused: bool) -> UploadRes
         series_volume=book.series_volume,
         kind=book.kind,
         subject=book.subject,
+        whole_book_lookup=book.whole_book_lookup,
         source_hash=book.source_hash,
         reused=reused,
         error=parsing_job.error if parsing_job is not None else None,

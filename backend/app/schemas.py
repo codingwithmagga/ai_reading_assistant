@@ -41,11 +41,16 @@ class BookResponse(BaseModel):
     series_volume: int | None = None
     kind: BookKind
     subject: BookSubject | None
+    whole_book_lookup: bool
 
 
 class BookKindUpdate(BaseModel):
     kind: BookKind
     subject: BookSubject | None = None
+
+
+class WholeBookLookupUpdate(BaseModel):
+    enabled: bool = Field(strict=True)
 
 
 class SeriesCreate(BaseModel):

@@ -190,6 +190,8 @@ class BackupBook(BackupModel):
     # Backups made before non-fiction books existed lack both fields: a novel.
     kind: BookKind = BookKind.FICTION
     subject: BookSubject | None = None
+    # Backups made before the switch existed lack the field: notes follow the position.
+    whole_book_lookup: Annotated[bool, Field(strict=True)] = False
     chapters: list[BackupChapter]
     entities: list[BackupEntity]
     facts: list[BackupFact]
@@ -209,6 +211,8 @@ class BackupBook(BackupModel):
         problem = kind_and_subject_problem(self.kind, self.subject)
         if problem is not None:
             raise ValueError(problem)
+        if self.whole_book_lookup and self.kind is BookKind.FICTION:
+            raise ValueError("Only a non-fiction book can show the notes of the whole book.")
         return self
 
     @model_validator(mode="after")

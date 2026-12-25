@@ -170,6 +170,7 @@ def _export_book(session: Session, book: Book) -> BackupBook:
         series_volume=book.series_volume,
         kind=book.kind,
         subject=book.subject,
+        whole_book_lookup=book.whole_book_lookup,
         chapters=_chapters(session, book),
         entities=[BackupEntity.model_validate(entity) for entity in entities],
         facts=[
@@ -624,6 +625,7 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
     book.current_position = data.current_position
     book.kind = data.kind.value
     book.subject = data.subject.value if data.subject else None
+    book.whole_book_lookup = data.whole_book_lookup
     entity_map = {}
     for item in data.entities:
         entity = Entity(

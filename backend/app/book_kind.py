@@ -33,6 +33,14 @@ def require_valid_kind_and_subject(kind: BookKind, subject: BookSubject | None) 
         raise invalid_book_kind(problem)
 
 
+def set_kind_and_subject(book: Book, kind: BookKind, subject: BookSubject | None) -> None:
+    """Store a validated combination; a novel never keeps the whole-book lookup."""
+    book.kind = kind.value
+    book.subject = subject.value if subject else None
+    if kind is BookKind.FICTION:
+        book.whole_book_lookup = False
+
+
 def parse_kind_and_subject(
     kind: str | None, subject: str | None
 ) -> tuple[BookKind, BookSubject | None]:

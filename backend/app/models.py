@@ -233,6 +233,18 @@ class Book(Base):
             name="ck_books_subject_matches_kind",
         ),
     )
+    # Shows the notes of the whole book instead of up to the reading position. The CHECK
+    # keeps the spoiler guarantee of novels in the database.
+    whole_book_lookup: Mapped[bool] = mapped_column(
+        Boolean,
+        CheckConstraint(
+            "NOT whole_book_lookup OR kind = 'nonfiction'",
+            name="ck_books_whole_book_lookup_nonfiction",
+        ),
+        nullable=False,
+        default=False,
+        server_default=false(),
+    )
 
     series_membership: Mapped[SeriesVolume | None] = relationship(
         back_populates="book",
