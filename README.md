@@ -30,6 +30,9 @@ language, timeout, and number of validation attempts are configurable in `.env`.
 `OPENAI_SUMMARY_MODEL` optionally sets a separate model for the rolling
 summaries; it receives only stored facts and previous summaries, so a stronger
 model there costs few tokens. When it is empty, `OPENAI_MODEL` is used.
+`OPENAI_MODEL` defaults to `gpt-6-luna`. A value in an existing `.env` overrides
+this default: OpenAI shuts down the former default `gpt-4o-mini` on 2027-01-14, so
+replace it there and recreate the containers with `docker compose up -d`.
 The AI output language defaults to German and can be changed with
 `APP_OUTPUT_LANGUAGE` (for example, `APP_OUTPUT_LANGUAGE=en`). The interface
 also defaults to German; switch to English on the settings page (gear icon in
