@@ -3,10 +3,10 @@ new summaries and the chapter summary."""
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from openai.types.responses import ResponseInputParam
 from pydantic import ValidationError
@@ -19,15 +19,58 @@ from app.openai_client import (
     json_schema_format,
     validation_feedback,
 )
+from app.prompt_composition import compose_prompt
+from app.schemas import BookKind
 from app.summary_schemas import (
+    MAX_KEY_POINTS,
     ChapterContext,
     ChapterSummaries,
     EntitySummaryInput,
+    NonfictionChapterSummaries,
     StorySummaryInput,
     validate_summary_references,
 )
 
-_SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "summary_system.txt"
+_PROMPTS_DIRECTORY = Path(__file__).parent / "prompts" / "summary"
+
+
+@dataclass(frozen=True)
+class SummaryProfile:
+    """What differs between the kinds of book in the summary call.
+
+    `section_name` names the file `prompts/summary/<section_name>.txt` that fills the slots
+    of the shared core prompt; `output_model` is the schema of the answer, and
+    `output_shape` its `required_output_shape` hint.
+    """
+
+    section_name: str
+    output_model: type[ChapterSummaries]
+    output_shape: Mapping[str, Any]
+
+
+_FICTION_OUTPUT_SHAPE: Mapping[str, Any] = {
+    "entities": [{"entity_ref": "reference of a supplied entity", "summary": "string"}],
+    "story_summary": "string, or null when no story is supplied",
+    "chapter_summary": "string when write_chapter_summary is true, otherwise null",
+}
+_PROFILES: Mapping[BookKind, SummaryProfile] = {
+    BookKind.FICTION: SummaryProfile(
+        section_name="fiction",
+        output_model=ChapterSummaries,
+        output_shape=_FICTION_OUTPUT_SHAPE,
+    ),
+    BookKind.NONFICTION: SummaryProfile(
+        section_name="nonfiction",
+        output_model=NonfictionChapterSummaries,
+        output_shape={
+            **_FICTION_OUTPUT_SHAPE,
+            "key_points": (
+                f"list of at most {MAX_KEY_POINTS} strings when write_chapter_summary is "
+                "true, otherwise null"
+            ),
+        },
+    ),
+}
 
 
 class InvalidSummaryOutputError(ValueError):
@@ -43,11 +86,19 @@ class SummaryResponse:
     input_tokens: int
     output_tokens: int
 
+    @property
+    def key_points(self) -> list[str] | None:
+        """The chapter's key takeaways; None for a novel or without a chapter summary."""
+        if isinstance(self.summaries, NonfictionChapterSummaries):
+            return self.summaries.key_points
+        return None
+
 
 class ChapterSummarizer(Protocol):
     def summarize_with_usage(
         self,
         *,
+        kind: BookKind,
         chapter_title: str | None,
         chapters: list[ChapterContext],
         entities: list[EntitySummaryInput],
@@ -56,12 +107,17 @@ class ChapterSummarizer(Protocol):
     ) -> SummaryResponse: ...
 
 
-def load_summary_system_prompt() -> str:
-    return _SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()
+def summary_system_prompt(kind: BookKind) -> str:
+    """The shared core prompt with the kind's section in its slots."""
+    section_name = _PROFILES[kind].section_name
+    return compose_prompt(
+        _PROMPTS_DIRECTORY / "core.txt", _PROMPTS_DIRECTORY / f"{section_name}.txt"
+    )
 
 
 def build_summary_input(
     *,
+    kind: BookKind,
     chapter_title: str | None,
     chapters: list[ChapterContext],
     entities: list[EntitySummaryInput],
@@ -79,11 +135,7 @@ def build_summary_input(
         "write_chapter_summary": write_chapter_summary,
         "entities": [entity.model_dump(mode="json") for entity in entities],
         "story": None if story is None else story.model_dump(mode="json"),
-        "required_output_shape": {
-            "entities": [{"entity_ref": "reference of a supplied entity", "summary": "string"}],
-            "story_summary": "string, or null when no story is supplied",
-            "chapter_summary": "string when write_chapter_summary is true, otherwise null",
-        },
+        "required_output_shape": _PROFILES[kind].output_shape,
     }
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
@@ -107,6 +159,7 @@ class OpenAIChapterSummarizer:
     def summarize_with_usage(
         self,
         *,
+        kind: BookKind,
         chapter_title: str | None,
         chapters: list[ChapterContext],
         entities: list[EntitySummaryInput],
@@ -114,10 +167,11 @@ class OpenAIChapterSummarizer:
         write_chapter_summary: bool,
     ) -> SummaryResponse:
         base_input: ResponseInputParam = [
-            {"role": "system", "content": load_summary_system_prompt()},
+            {"role": "system", "content": summary_system_prompt(kind)},
             {
                 "role": "user",
                 "content": build_summary_input(
+                    kind=kind,
                     chapter_title=chapter_title,
                     chapters=chapters,
                     entities=entities,
@@ -128,9 +182,8 @@ class OpenAIChapterSummarizer:
                 ),
             },
         ]
-        text_format = json_schema_format(
-            "chapter_summaries", ChapterSummaries.model_json_schema()
-        )
+        output_model = _PROFILES[kind].output_model
+        text_format = json_schema_format("chapter_summaries", output_model.model_json_schema())
 
         feedback: str | None = None
         last_error: ValueError | None = None
@@ -145,7 +198,7 @@ class OpenAIChapterSummarizer:
                 input_tokens += response.usage.input_tokens
                 output_tokens += response.usage.output_tokens
             try:
-                result = ChapterSummaries.model_validate_json(response.output_text)
+                result = output_model.model_validate_json(response.output_text)
                 result = validate_summary_references(
                     result, entities, story, write_chapter_summary
                 )

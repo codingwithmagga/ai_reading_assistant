@@ -16,6 +16,8 @@ EntityReference = Annotated[
     StringConstraints(pattern=r"^e[0-9]{1,6}$", min_length=2, max_length=7),
 ]
 SummaryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+MAX_KEY_POINTS = 5
+KeyPoints = Annotated[list[SummaryText], Field(max_length=MAX_KEY_POINTS)]
 
 
 class SummaryFact(StrictModel):
@@ -64,6 +66,12 @@ class ChapterSummaries(StrictModel):
     chapter_summary: SummaryText | None
 
 
+class NonfictionChapterSummaries(ChapterSummaries):
+    """A separate schema, so that the request for a novel does not mention key points."""
+
+    key_points: KeyPoints | None
+
+
 def validate_summary_references(
     result: ChapterSummaries,
     entities: list[EntitySummaryInput],
@@ -91,5 +99,12 @@ def validate_summary_references(
         raise ValueError(
             "chapter_summary: required when write_chapter_summary is true, otherwise it "
             "must be null."
+        )
+    if isinstance(result, NonfictionChapterSummaries) and write_chapter_summary != (
+        result.key_points is not None
+    ):
+        raise ValueError(
+            "key_points: a list is required when write_chapter_summary is true, otherwise "
+            "it must be null."
         )
     return result

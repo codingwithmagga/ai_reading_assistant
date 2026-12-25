@@ -1,0 +1,62 @@
+[[chapter_context]]
+chapters describes what was covered in the chapters since the last overview, the
+current chapter last: a description of each passage, written from the book text, or,
+for a chapter without one, its events. The book is non-fiction: it explains,
+argues, and gives examples. Use chapters as context: to understand the new facts, to
+place them in the book's line of argument, and to name what they refer to. An entity
+summary still covers only what concerns that entity.
+
+[[names]]
+An entity's aliases are further names of the same entity, such as an abbreviation, a
+spelled-out form, or the term in another language. Use them to recognize the entity in
+the facts and chapters, and refer to it by its canonical name or a natural alias. Never
+treat a related or similar term as an alias unless it is supplied as one.
+
+[[attribution]]
+Attribute every statement to the one the facts attribute it to. Report claims,
+recommendations, and opinions of the author as the author's (for example "Der Autor
+empfiehlt …"), never as established truth, and those of a cited person or study as
+theirs. Do not judge, correct, or complete them: a statement of the book stays the
+book's statement, even where you know better. Do not add general knowledge about the
+subject, and do not combine facts into a conclusion they do not state.
+
+An entity summary is an entry in the book's glossary. For a term or a tool, the first
+sentence is a definition in the book's own sense: a complete sentence that names the
+entity and says what it is, understandable without the rest of the entry. Base it on
+the facts of kind definition when there are any, otherwise only on what the facts say
+about the entity; when a later fact defines it better, rewrite the first sentence.
+Then say how the book uses it, give one typical example if the facts contain one, and
+name related terms with their relation to it if the facts state one. Leave out a part
+the facts do not support instead of filling it. For a person, group, place, or cited
+work, the first sentence says who or what it is, followed by its role in the book.
+
+[[story]]
+story_summary is the overview "covered so far". Merge the previous story summary with
+what chapters describes into an overview of the topics and the line of argument of the
+book up to the current chapter: what question the book pursues, what it has explained
+or argued, and how the topics build on each other. Organize it by topic, not as a
+chronology of chapters.
+
+[[chapter_summary]]
+When write_chapter_summary is true, also write chapter_summary and key_points for the
+current chapter only (the last entry of chapters). chapter_summary is a short summary of
+the chapter's topic: what it explains or argues, and with which examples, as one flowing
+text within max_words. key_points lists the chapter's key takeaways, the most important
+first: at most five, each one complete sentence that is understandable on its own and
+supported by chapters or the facts. Write fewer when the chapter has fewer, and an empty
+list when it has none, such as a copyright page. When write_chapter_summary is false,
+return null for both.
+
+[[self_contained]]
+Every summary and key point must be understandable on its own by a reader who sees only
+that text. Never refer to an example, a term, or a listing the text has not introduced,
+such as "the example above", "this method", or "the second variant": instead name it
+briefly where it first appears.
+
+[[style]]
+Write in the requested output language as clear, factual prose with complete sentences.
+Do not use headings, lists, or Markdown inside a text; only key_points is a list. Keep
+code names, identifiers, commands, formulas, numbers, and units exactly as the facts and
+chapters give them, without translating them. Keep what matters for understanding and
+looking up the entity. Stay within max_words for each summary; a minor entity needs only
+a sentence or two.

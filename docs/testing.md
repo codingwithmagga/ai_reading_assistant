@@ -69,7 +69,10 @@ Useful integration-test coverage in this project includes:
   `test_extraction_check.py`, with fake answers;
   rolling summaries (order, spoiler boundary,
   skipped and retried summaries, rebuilding after re-extraction, backup) in
-  `test_rolling_summaries.py`, using the fake summarizer in
+  `test_rolling_summaries.py`, the key takeaways of non-fiction chapters
+  (storage, backup, migration) in `test_chapter_key_points.py`, and the summary
+  prompt per book kind, with frozen copies for novels, in `test_summarizer.py`,
+  using the fake summarizer in
   `tests/summary_fakes.py`. Every direct `process_extraction_job` call in tests
   passes a fake summarizer, and an autouse fixture blanks `OPENAI_API_KEY`, so
   no test reaches OpenAI even with a real key in `.env`.
