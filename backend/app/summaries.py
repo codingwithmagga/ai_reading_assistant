@@ -17,12 +17,12 @@ from sqlalchemy.sql import Subquery
 
 from app.config import Settings
 from app.extraction_schemas import ChapterExtraction, EntityType, FactKind
+from app.lookup import list_entities_at_position, other_names, shown_name
 from app.models import (
     Book,
     Chapter,
     ChapterSummary,
     Entity,
-    EntityAlias,
     EntitySummary,
     ExtractionCheckpoint,
     Fact,
@@ -265,7 +265,12 @@ def _entity_inputs(
             SummaryFact(text=fact.text, kind=FactKind(fact.kind), chapter_index=chapter_index)
         )
     previous = _previous_summaries(session, latest, list(entities))
-    aliases = _aliases(session, list(entities), chapter.end_position)
+    visible_aliases = {
+        entity.id: aliases
+        for entity, aliases in list_entities_at_position(
+            session, book_id=book_id, position=chapter.end_position
+        )
+    }
 
     inputs: list[EntitySummaryInput] = []
     entity_ids: dict[str, str] = {}
@@ -275,9 +280,9 @@ def _entity_inputs(
         inputs.append(
             EntitySummaryInput(
                 reference=reference,
-                canonical_name=entity.canonical_name,
+                canonical_name=shown_name(entity, visible_aliases[entity.id]),
                 entity_type=EntityType(entity.type),
-                aliases=aliases.get(entity.id, []),
+                aliases=other_names(entity, visible_aliases[entity.id]),
                 previous_summary=previous.get(entity.id),
                 new_facts=facts[entity.id],
             )
@@ -298,20 +303,6 @@ def _previous_summaries(
         ).where(EntitySummary.entity_id.in_(entity_ids))
     )
     return {entity_id: text for entity_id, text in rows}
-
-
-def _aliases(session: Session, entity_ids: Sequence[str], position: int) -> dict[str, list[str]]:
-    if not entity_ids:
-        return {}
-    aliases: dict[str, list[str]] = {}
-    rows = session.execute(
-        select(EntityAlias.entity_id, EntityAlias.alias)
-        .where(EntityAlias.entity_id.in_(entity_ids), EntityAlias.first_position <= position)
-        .order_by(EntityAlias.first_position, EntityAlias.alias)
-    )
-    for entity_id, alias in rows:
-        aliases.setdefault(entity_id, []).append(alias)
-    return aliases
 
 
 def _story_context(
@@ -384,7 +375,7 @@ def _block_narrations(
 
 def _chapter_events(session: Session, book_id: str, chapter: Chapter) -> list[StoryEvent]:
     rows = session.execute(
-        select(Fact.text, Entity.canonical_name)
+        select(Fact.text, Entity)
         .join(Entity, Entity.id == Fact.entity_id)
         .where(
             Fact.book_id == book_id,
@@ -394,7 +385,13 @@ def _chapter_events(session: Session, book_id: str, chapter: Chapter) -> list[St
         )
         .order_by(Fact.position, Fact.id)
     )
+    names = {
+        entity.id: shown_name(entity, aliases)
+        for entity, aliases in list_entities_at_position(
+            session, book_id=book_id, position=chapter.end_position
+        )
+    }
     return [
-        StoryEvent(entity_name=name, text=text, chapter_index=chapter.index)
-        for text, name in rows
+        StoryEvent(entity_name=names[entity.id], text=text, chapter_index=chapter.index)
+        for text, entity in rows
     ]

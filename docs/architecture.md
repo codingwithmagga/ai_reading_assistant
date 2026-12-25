@@ -285,6 +285,19 @@ repeated link is a duplicate. Discarding an extraction range deletes the merges
 and proposals found in it. The reader can split such a merge like any other
 entry.
 
+An entry stored under a description ("Tramp") gets its proper name once the text
+reveals it (issue 212). The model marks that alias with `reveals_name`; a form of
+address, a nickname, or another form of a name is not marked. `Entity.canonical_name`
+never changes, because entity ids, `entity_links`, merge proposals, and backups
+refer to it. The shown name is derived per position (`shown_name` in
+`app/lookup.py`): the first revealed name visible there, else the stored one. Read
+paths, the summary input (at the chapter end), and the extraction context use it, so
+later blocks write their facts with the revealed name. The second pass names entities
+as before its block, because a name revealed inside the block does not resolve for the
+block's earlier paragraphs. Facts stored before the reveal keep their text. An entry
+that is only merged with a second stored entry keeps the name of the earlier one, and
+notes extracted before this existed have no marked alias.
+
 ### Tolerant extraction
 
 A single invalid model answer or item must not end a whole job; only

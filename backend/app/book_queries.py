@@ -111,15 +111,15 @@ def lookup_book_entity(
             position=scope.max_position,
         )
     }
+    items = list_scoped_entities(session, scopes)
     groups = [
         group
-        for group in link_entities(
-            list_scoped_entities(session, scopes), scope_links(session, scopes)
-        )
+        for group in link_entities(items, scope_links(session, scopes))
         if any(member.entity.id in matched_ids for member in group)
     ]
     summaries = _entity_summaries(session, scopes)
-    matches = [_lookup_match(session, group, summaries) for group in groups]
+    names = {item.entity.id: item.shown_name for item in items}
+    matches = [_lookup_match(session, group, summaries, names) for group in groups]
     return EntityLookupResponse(query=q, position=position, matches=matches)
 
 
@@ -323,11 +323,11 @@ def require_book(session: Session, book_id: str) -> Book:
     return book
 
 
-def _entity_summary(entity: Entity) -> LookupEntitySummaryResponse:
+def _entity_summary(entity: Entity, names: dict[str, str]) -> LookupEntitySummaryResponse:
     return LookupEntitySummaryResponse(
         id=entity.id,
         type=EntityType(entity.type),
-        canonical_name=entity.canonical_name,
+        canonical_name=names[entity.id],
         first_position=entity.first_position,
     )
 
@@ -385,16 +385,14 @@ def _label(scope: VolumeScope) -> dict[str, object]:
 
 
 def _linked_aliases(group: list[ScopedEntity]) -> list[EntityAliasResponse]:
-    """Aliases of all linked entries; other entries' canonical names count as aliases."""
-    primary_name = normalize_entity_name(group[0].entity.canonical_name)
-    seen = {primary_name}
+    """All names of the linked entries except the one the group is shown under."""
+    seen = {normalize_entity_name(group[0].shown_name)}
     aliases = []
     for member in group:
         candidates = [
-            (alias.alias, alias.first_position) for alias in member.aliases
+            (member.entity.canonical_name, member.entity.first_position),
+            *((alias.alias, alias.first_position) for alias in member.aliases),
         ]
-        if member is not group[0]:
-            candidates.insert(0, (member.entity.canonical_name, member.entity.first_position))
         for name, first_position in candidates:
             key = normalize_entity_name(name)
             if key in seen:
@@ -414,7 +412,7 @@ def linked_summary(member: ScopedEntity) -> LookupEntitySummaryResponse:
     return LookupEntitySummaryResponse(
         id=member.entity.id,
         type=EntityType(member.entity.type),
-        canonical_name=member.entity.canonical_name,
+        canonical_name=member.shown_name,
         first_position=member.entity.first_position,
         **_label(member.scope),
     )
@@ -433,7 +431,10 @@ def _linked_list_item(
 
 
 def _lookup_match(
-    session: Session, group: list[ScopedEntity], summaries: dict[str, SummaryResponse]
+    session: Session,
+    group: list[ScopedEntity],
+    summaries: dict[str, SummaryResponse],
+    names: dict[str, str],
 ) -> EntityLookupMatchResponse:
     facts = []
     relationships = []
@@ -455,8 +456,8 @@ def _lookup_match(
             relationships.append(
                 LookupRelationshipResponse(
                     id=relationship.id,
-                    entity_a=_entity_summary(entity_a),
-                    entity_b=_entity_summary(entity_b),
+                    entity_a=_entity_summary(entity_a, names),
+                    entity_b=_entity_summary(entity_b, names),
                     label=relationship.label,
                     position=relationship.position,
                     **label,

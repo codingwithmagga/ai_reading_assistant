@@ -94,6 +94,8 @@ class BackupChapter(BackupModel):
 class BackupAlias(BackupModel):
     alias: Name
     first_position: Position
+    # Missing in backups written before it existed.
+    reveals_name: Annotated[bool, Field(strict=True)] = False
 
 
 class BackupEntity(BackupModel):

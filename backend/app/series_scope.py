@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.extraction_schemas import normalize_entity_name
-from app.lookup import list_entities_at_position
+from app.lookup import list_entities_at_position, shown_name
 from app.models import Book, Entity, EntityAlias, EntityLink, SeriesVolume
 
 ALL_POSITIONS = sys.maxsize
@@ -45,6 +45,11 @@ class ScopedEntity:
     scope: VolumeScope
     entity: Entity
     aliases: list[EntityAlias]
+
+    @property
+    def shown_name(self) -> str:
+        """The name the reader knows the entity by at the scope's position limit."""
+        return shown_name(self.entity, self.aliases)
 
     @property
     def link_end(self) -> tuple[str, str, str]:

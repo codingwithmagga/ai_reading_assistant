@@ -131,7 +131,9 @@ Monorepo structure:
   `person|group|place|term|tool|work`. The CHECK holds the union; the
   allowed set per kind is `allowed_entity_types` in `extraction_schemas.py`.
 - `entity_aliases`: id, entity_id, alias, first_position (aliases such as
-  "the innkeeper" or "Mrs Keller" are valid only from their introduction)
+  "the innkeeper" or "Mrs Keller" are valid only from their introduction),
+  reveals_name (the alias is the proper name of an entity stored under a
+  description, such as "Clara Berg" for "Tramp")
 - `facts`: id, book_id, entity_id, text, position, chapter_id, source_excerpt
   (short excerpt for verification, max. approx. 200 characters), kind
   (`description|relationship|event|motivation|definition|example|claim`; a
@@ -295,6 +297,11 @@ a list in `chapter_summaries.key_points`. Novels have no key takeaways (`NULL`).
   entities are also known by that position. Facts and relationships are sorted
   deterministically by position and then type/label and ID; fuzzy search is
   not supported.
+- An entry stored under a description is shown under its proper name from the
+  position that reveals it: `canonical_name` in every response is the first
+  alias with `reveals_name` and `first_position <= position`, else the stored
+  name. The earlier name is then listed among the aliases, and both names find
+  the entry. Before the reveal, no response contains the later name.
 - Series: for a book in a series, `lookup` and `entities` also cover every
   earlier volume (lower volume number) completely, whatever the saved reading
   position of that volume; volumes with a higher number are never read.
