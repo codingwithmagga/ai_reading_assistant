@@ -153,6 +153,7 @@ def get_chapter_overview(
                     start_position=chapter.start_position,
                     end_position=chapter.end_position,
                     summary=None,
+                    key_points=[],
                     facts=[],
                     relationships=[],
                     **label,
@@ -164,7 +165,9 @@ def get_chapter_overview(
             book_id=scope.book_id,
             position=scope.max_position,
         ):
-            overview_chapter_for(chapter).summary = summary.text
+            overview_chapter = overview_chapter_for(chapter)
+            overview_chapter.summary = summary.text
+            overview_chapter.key_points = summary.key_points or []
         for fact, chapter, entity in list_chapter_overview_facts(
             session,
             book_id=scope.book_id,

@@ -18,6 +18,7 @@ from app.extraction_schemas import (
     require_allowed_fact_kind,
 )
 from app.schemas import SERIES_NAME_MAX_LENGTH, BookKind, BookSubject
+from app.summary_schemas import MAX_KEY_POINTS
 
 Position = Annotated[int, Field(strict=True, ge=0, le=2**63 - 1)]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=500, pattern=r"\S")]
@@ -131,6 +132,14 @@ class BackupChapterSummary(BackupModel):
     chapter_index: Position
     position: Position
     text: Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
+    # Null for novels; backups made before key points existed lack the field.
+    key_points: (
+        Annotated[
+            list[Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]],
+            Field(max_length=MAX_KEY_POINTS),
+        ]
+        | None
+    ) = None
 
 
 class BackupSummaryCheckpoint(BackupModel):
@@ -223,6 +232,14 @@ class BackupBook(BackupModel):
             require_allowed_entity_type(proposal.entity_type, self.kind)
         for fact in self.facts:
             require_allowed_fact_kind(fact.kind, self.kind)
+        return self
+
+    @model_validator(mode="after")
+    def validate_key_points_of_book_kind(self) -> "BackupBook":
+        if self.kind is BookKind.FICTION and any(
+            item.key_points is not None for item in self.chapter_summaries
+        ):
+            raise ValueError("Only non-fiction chapters have key points")
         return self
 
 

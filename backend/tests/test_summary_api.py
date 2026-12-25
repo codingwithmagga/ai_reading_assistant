@@ -35,14 +35,24 @@ def _add_summary(
         session.commit()
 
 
-def _add_chapter_summary(client: TestClient, book_id: str, chapter_index: int, text: str) -> None:
+def _add_chapter_summary(
+    client: TestClient,
+    book_id: str,
+    chapter_index: int,
+    text: str,
+    key_points: list[str] | None = None,
+) -> None:
     with Session(client.app.state.test_engine) as session:
         chapter = session.scalar(
             select(Chapter).where(Chapter.book_id == book_id, Chapter.index == chapter_index)
         )
         session.add(
             ChapterSummary(
-                book_id=book_id, chapter_id=chapter.id, position=chapter.end_position, text=text
+                book_id=book_id,
+                chapter_id=chapter.id,
+                position=chapter.end_position,
+                text=text,
+                key_points=key_points,
             )
         )
         session.commit()
@@ -206,3 +216,21 @@ def test_chapter_overview_shows_summaries_of_earlier_volumes(
 
     assert summaries(0) == [(1, "Kapitel aus Band 1."), (2, None), (None, None)]
     assert summaries(5) == [(1, "Kapitel aus Band 1."), (2, None), (None, "Kapitel aus Band 3.")]
+
+
+def test_chapter_overview_shows_key_points_only_once_the_chapter_is_read(
+    client: TestClient,
+) -> None:
+    book_id = create_lookup_book(client)
+    _add_chapter_summary(client, book_id, 0, "Kapitel 1 erklärt.", ["Erstens.", "Zweitens."])
+    _add_chapter_summary(client, book_id, 1, "Kapitel 2 erklärt.")
+
+    def key_points(position: int) -> list[list[str]]:
+        overview = client.get(
+            f"/books/{book_id}/chapter-overview", params={"position": position}
+        ).json()
+        return [chapter["key_points"] for chapter in overview["chapters"]]
+
+    assert key_points(1) == [[]]
+    assert key_points(2) == [["Erstens.", "Zweitens."]]
+    assert key_points(5) == [["Erstens.", "Zweitens."], []]

@@ -256,7 +256,7 @@ Each step is a separate pull request with tests, following the TDD rules in
    settings check; a small synthetic non-fiction reference book for the
    existing evaluation (an invented subject, so the model cannot rely on prior
    knowledge).
-7. **Non-fiction summary prompt** (glossary-style entity summaries, "covered so
+7. **Non-fiction summary prompt** (implemented, #173) (glossary-style entity summaries, "covered so
    far", chapter summary with `key_points` column). Tests for prompt
    composition, schema, and storage.
 8. **Reader views.** Glossary view, chapter takeaways in the overview, labels

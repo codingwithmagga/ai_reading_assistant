@@ -301,6 +301,8 @@ class ChapterOverviewChapterResponse(VolumeLabel):
     # The chapter's own summary, once its last paragraph is read; None before that or when
     # the chapter has none (not yet summarized, skipped or an older extraction).
     summary: str | None
+    # The key takeaways stored with that summary; always empty for novels.
+    key_points: list[str]
     facts: list[ChapterOverviewFactResponse]
     relationships: list[LookupRelationshipResponse]
 

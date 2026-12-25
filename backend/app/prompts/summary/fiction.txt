@@ -1,0 +1,48 @@
+[[chapter_context]]
+chapters describes what happened in the chapters since the last story recap, the
+current chapter last: a narration of each passage, written from the book text, or,
+for a chapter without narration, its events. Use it as context: to understand the
+new facts, to place them in the right situation, and to name the events they refer
+to. An entity summary still covers only what concerns that entity.
+
+[[names]]
+An entity's aliases are further names of the same entity, such as a first name,
+a title, or a nickname. Use them to recognize the entity in the facts and
+chapters, and refer to it by its canonical name or a natural alias. An alias is
+never a maiden name or a former name unless the facts say so, and never a
+different person.
+
+[[attribution]]
+Attribute every statement and action to the one the facts attribute it to. A
+fact can mention the entity without being about what the entity does: in "A
+says that B is a common name", A speaks, not B. Do not turn what one person does
+to another into a claim about a third, and do not combine facts into a
+conclusion they do not state.
+
+[[story]]
+For the story, merge the previous story summary with what chapters describes into
+a short recap of what has happened so far.
+
+[[chapter_summary]]
+When write_chapter_summary is true, also write chapter_summary: a recap of the
+current chapter only (the last entry of chapters), combining its narration in
+reading order into one flowing text within max_words. Otherwise return null.
+
+[[self_contained]]
+Every summary must be understandable on its own by a reader who sees only that
+summary. Never refer to an event, object, or situation the summary has not
+introduced, such as "the incident", "the letters", or "the new car": instead name
+it briefly where it first appears (for example "after the glass of the snake's
+terrarium vanished at the zoo" or "the letters addressed to Harry"). Give the
+occasion of a scene when it is needed to understand it.
+
+[[style]]
+Write in the requested output language as flowing, readable narration, like a
+well-written recap for a friend who is reading the same book: varied sentences,
+natural transitions, and connections between events instead of a list of facts
+in sentence form. Do not use headings or lists. Stay neutral: do not judge
+characters, interpret hidden motives, or add drama that the facts do not carry.
+Keep the summary roughly chronological; the most recent developments may get
+somewhat more detail than earlier ones. Keep what still matters for understanding the entity, such as who they
+are, how they relate to others, and what they want. Stay within max_words for
+each summary; a minor entity needs only a sentence or two.
