@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_model: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
-    ] = "gpt-5.4-mini"
+    ] = "gpt-6-luna"
     # Summaries read only stored facts, so a stronger model costs few tokens here.
     openai_summary_model: Annotated[
         str, StringConstraints(strip_whitespace=True, max_length=100)

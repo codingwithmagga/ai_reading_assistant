@@ -7,7 +7,7 @@ services:
     command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.4-mini}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
       OPENAI_SUMMARY_MODEL: ${OPENAI_SUMMARY_MODEL:-}
       OPENAI_MAX_ATTEMPTS: ${OPENAI_MAX_ATTEMPTS:-3}
       OPENAI_TIMEOUT_SECONDS: ${OPENAI_TIMEOUT_SECONDS:-60}
