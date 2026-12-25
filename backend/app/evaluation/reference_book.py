@@ -1,6 +1,7 @@
-"""The synthetic reference book, as data and as an EPUB to upload like any other book."""
+"""The synthetic reference books, as data and as EPUBs to upload like any other book."""
 
 import json
+from enum import StrEnum
 from importlib import resources
 from io import BytesIO
 
@@ -8,11 +9,30 @@ from ebooklib import epub
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class ReferenceName(StrEnum):
+    NOVEL = "novel"
+    PROGRAMMING = "programming"
+
+
+_FILES = {
+    ReferenceName.NOVEL: ("reference_book.json", "reference_targets.json"),
+    ReferenceName.PROGRAMMING: ("programming_book.json", "programming_targets.json"),
+}
+
+
+class ReferenceListing(BaseModel):
+    """A code listing, line by line; it becomes one `pre` paragraph."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    listing: list[str] = Field(min_length=1)
+
+
 class ReferenceChapter(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(min_length=1)
-    paragraphs: list[str] = Field(min_length=1)
+    paragraphs: list[str | ReferenceListing] = Field(min_length=1)
 
 
 class ReferenceBook(BaseModel):
@@ -25,18 +45,23 @@ class ReferenceBook(BaseModel):
     chapters: list[ReferenceChapter] = Field(min_length=1)
 
 
-def load_reference_book() -> ReferenceBook:
-    content = resources.files(__package__).joinpath("reference_book.json").read_text("utf-8")
-    return ReferenceBook.model_validate(json.loads(content))
+def load_reference_book(name: ReferenceName = ReferenceName.NOVEL) -> ReferenceBook:
+    book_file, _ = _FILES[name]
+    return ReferenceBook.model_validate(json.loads(_read(book_file)))
 
 
-def reference_targets_json() -> str:
-    return resources.files(__package__).joinpath("reference_targets.json").read_text("utf-8")
+def reference_targets_json(name: ReferenceName = ReferenceName.NOVEL) -> str:
+    _, targets_file = _FILES[name]
+    return _read(targets_file)
 
 
-def build_reference_epub(book: ReferenceBook | None = None) -> bytes:
+def _read(file_name: str) -> str:
+    return resources.files(__package__).joinpath(file_name).read_text("utf-8")
+
+
+def build_reference_epub(name: ReferenceName = ReferenceName.NOVEL) -> bytes:
     """One document per chapter, each starting with its title as a heading."""
-    book = book or load_reference_book()
+    book = load_reference_book(name)
     document = epub.EpubBook()
     document.set_identifier(book.identifier)
     document.set_title(book.title)
@@ -44,7 +69,7 @@ def build_reference_epub(book: ReferenceBook | None = None) -> bytes:
     document.add_author(book.author)
     chapters = []
     for index, chapter in enumerate(book.chapters, start=1):
-        body = "".join(f"<p>{_escaped(text)}</p>" for text in chapter.paragraphs)
+        body = "".join(_block(paragraph) for paragraph in chapter.paragraphs)
         item = epub.EpubHtml(
             uid=f"chapter-{index}",
             file_name=f"Text/kapitel-{index}.xhtml",
@@ -61,6 +86,12 @@ def build_reference_epub(book: ReferenceBook | None = None) -> bytes:
     output = BytesIO()
     epub.write_epub(output, document)
     return output.getvalue()
+
+
+def _block(paragraph: str | ReferenceListing) -> str:
+    if isinstance(paragraph, ReferenceListing):
+        return f"<pre>{_escaped("\n".join(paragraph.listing))}</pre>"
+    return f"<p>{_escaped(paragraph)}</p>"
 
 
 def _escaped(text: str) -> str:

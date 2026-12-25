@@ -1,0 +1,25 @@
+Subject: programming
+
+- Terms are language features, constructs, keywords, functions, types, patterns,
+  principles, and techniques the book explains. Tools are programming languages,
+  libraries, frameworks, programs, and services it explains or recommends.
+- Copy identifiers, keywords, commands, options, and file names exactly as the
+  book writes them, including case, underscores, and symbols. Never translate or
+  inflect them, also not inside a fact written in another language, and put them
+  in backticks in fact texts (for example `max_size`), but not in canonical_name,
+  entity_name, or alias.
+- An identifier that exists only in an example, such as a variable, a sample
+  function, or a sample class, is no entity.
+- When the book ties a statement to a language, a version, a platform, or a
+  setting, name it in the fact.
+- Some paragraphs are code listings; their line breaks and indentation carry
+  meaning. A listing is evidence only for what it shows. Never state a signature,
+  parameter, default, return value, output, or error that neither the listing nor
+  the text shows, and do not run the code in your head to report a result.
+- A comment or string inside a listing is part of the example, not a statement of
+  the author, unless it explains the code.
+- Quote code in source_excerpt exactly as it is written, at most a line or two. To
+  shorten, take a shorter excerpt instead of leaving something out in the middle.
+- A listing whose point the text already explains needs no fact of its own. When
+  only the listing shows how something is written, record that as an example of
+  the term it illustrates.

@@ -259,16 +259,20 @@ against a kind.
 
 The extraction system prompt is composed per book: a shared core (evidence,
 untrusted text, known entities, names, aliases, self-contained facts) whose
-slots are filled by the section of the book's kind (`fiction` today;
-non-fiction sections and their subject sections follow with their prompt). The
-composed novel prompt is guarded by a test against a frozen copy, so novel
-extraction stays unchanged. Until a non-fiction prompt exists, extraction work
-for a non-fiction book is refused: `POST /books/{id}/extraction-jobs`,
-`/re-extraction` (also with a new non-fiction `kind`, before anything is
-discarded), `.../resume`, and `.../retry-skipped` answer HTTP 409
-`book_kind_not_supported`, and a worker that meets such a book (for example from
-a restored backup) ends the job in `error` with the code
-`UnsupportedBookKindError`.
+slots are filled by the section of the book's kind (`fiction` or `nonfiction`),
+followed for non-fiction by the section of its subject. The instruction of the
+second pass is worded per kind in the same way. The composed novel prompts of
+both passes are guarded by tests against frozen copies, so novel extraction stays
+unchanged. For non-fiction, a term is recorded where the book introduces or
+explains it, not where it only uses it; its first fact is its definition in the
+book's sense; claims and recommendations are reported as the author's; and
+`block_summary` states what the passage explains. Only the subject `programming`
+has a section so far. Until a subject has one (`finance`), extraction work for
+its books is refused: `POST /books/{id}/extraction-jobs`, `/re-extraction` (also
+with a new `kind` and `subject`, before anything is discarded), `.../resume`, and
+`.../retry-skipped` answer HTTP 409 `book_kind_not_supported`, and a worker that
+meets such a book (for example from a restored backup) ends the job in `error`
+with the code `UnsupportedBookKindError`.
 
 The summary system prompt is composed the same way (`fiction`, `nonfiction`), and
 the composed novel prompt and input are guarded by frozen copies too. Summaries of

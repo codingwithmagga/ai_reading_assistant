@@ -76,7 +76,7 @@ def _park_book(session: Session, job: Job) -> None:
 def _require_book_extractable(session: Session, job: Job) -> None:
     book = session.get(Book, job.book_id)
     if book is not None:
-        require_extraction_supported(book.kind)
+        require_extraction_supported(book.kind, book.subject)
 
 
 def pause_job(session: Session, job: Job) -> Job:

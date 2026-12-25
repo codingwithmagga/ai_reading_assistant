@@ -190,7 +190,7 @@ def create_extraction_job(
     book = session.get(Book, book_id)
     if book is None:
         raise ExtractionBookNotReadyError("Buch nicht gefunden.")
-    require_extraction_supported(book.kind)
+    require_extraction_supported(book.kind, book.subject)
     chapters = list(
         session.scalars(
             select(Chapter).where(Chapter.book_id == book_id).order_by(Chapter.index, Chapter.id)
@@ -539,7 +539,7 @@ def _process_chapters(
     worker_id: str,
 ) -> None:
     # A book of this kind can only reach the worker through a restored backup.
-    require_extraction_supported(book.kind)
+    require_extraction_supported(book.kind, book.subject)
     paragraph_map = {
         chapter.id: list(
             session.scalars(

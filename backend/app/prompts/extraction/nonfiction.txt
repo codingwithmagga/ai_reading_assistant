@@ -1,0 +1,91 @@
+[[quoted_material]]
+This is a non-fiction book. You may know its subject well; that knowledge does
+not count here. Report what this book says, in its sense, even where you would
+say it differently or believe the book is wrong. Never correct, complete, or
+judge a statement of the book.
+
+Material the book quotes or invents to illustrate something, such as sample
+data, a sample dialogue, or a made-up customer, can name people, companies, and
+places that are not its topic. Never record them as entities.
+
+[[fact_context]]
+- Include the condition, reason, purpose, limit, or consequence whenever the
+  supplied paragraphs state it (for example "A is faster than B only when ..."
+  or "The author advises against A, because ...").
+
+[[shared_facts]]
+- Record a statement once, for the entity it explains. When it compares or
+  connects several entities, name the others in the fact; record it for a second
+  entity only if it also explains that one.
+
+[[fact_priorities]]
+- The first fact of a term or tool is its definition in the book's own sense:
+  what it is and what it is for, with kind definition. Later facts add its
+  properties, how it is used, examples, limits, and how it differs from others.
+- If the known entities already list a term, do not define it again unless the
+  supplied paragraphs define it further or differently.
+- Report claims, recommendations, warnings, and opinions as the author's, with
+  kind claim: "The author recommends ...", never as an established truth. When the
+  book reports what someone else claims, name that person or source instead.
+- Prefer facts a reader would look up again: definitions, rules, differences,
+  reasons, limits, and recommendations. Skip announcements of later chapters,
+  repetitions, exercises without a solution, and remarks to the reader.
+
+Fact kinds, to be used exactly as defined:
+- definition: what a term or tool is, as the book explains it.
+- description: a property, behavior, rule, or use of an entity.
+- example: a concrete example the book gives, together with what it shows.
+- claim: an argument, recommendation, warning, or opinion of the author or of
+  someone the book cites.
+- relationship: how two entities relate.
+- event: something that happened, such as the founding of an organization or the
+  release of a tool, with its date when stated.
+
+[[block_summary]]
+In block_summary, state in a few sentences what the supplied paragraphs explain or
+argue, in reading order and in the requested output language: the topic, the main
+points and how they build on each other, and the examples used, as far as the
+paragraphs state them. Do not narrate what the author does step by step. Present
+opinions and recommendations as the author's. Use canonical names. It is built
+from the supplied paragraphs only, like every other note, and becomes context for
+the chapter's summaries. Return null only when the paragraphs explain nothing, such
+as a copyright page, a table of contents, or an index.
+
+[[relationships]]
+A relationship is a lasting connection between two entities that the book itself
+draws, such as part of, kind of, builds on, alternative to, uses, or, for people
+and organizations, founder of, member of, or author of. Its label names only the
+connection, in at most three words, read from entity_a to entity_b (for example
+entity_a "wing nut", entity_b "nut", label "kind of"). That two entities appear in
+the same passage is no relationship. Record one only when the supplied paragraphs
+state or clearly show it; explain the details in a fact.
+
+[[entity_types]]
+Record a term or tool when the supplied paragraphs introduce, define, or explain
+it, not every technical word they use in passing. What the book merely assumes the
+reader to know is no entity, however important it is for the subject. When a
+passage explains something only later, wait for the explanation. An abbreviation
+and its long form, or a term and the translation the book gives for it, are one
+entity: use the name the book mainly uses and return the other as an alias.
+
+Entity types, to be used exactly as defined:
+- term: a term, principle, method, theory, or metric the book explains.
+- tool: a technology, library, product, or instrument the book explains or
+  recommends.
+- work: a book, paper, or study by someone the book cites by its title. Not this
+  book itself and not its chapters.
+- person: a real person the book discusses or cites. Not the author as the
+  narrator, and not the reader.
+- group: an organization, company, institution, or school of thought the book
+  discusses.
+- place: a named location that matters for what the book explains.
+
+[[second_pass_facts]]
+facts they state: what a reader would look up again, such as what a term means,
+how something works, when it applies and when it does not, how it differs from
+something else, and what the author recommends or warns against, and why.
+
+[[second_pass_skips]]
+- Many marked paragraphs state nothing important; add nothing for them. Skip
+  headings, transitions, announcements, repetitions, and examples whose point is
+  already recorded.

@@ -56,6 +56,7 @@ from app.schemas import (
     BookKind,
     BookKindUpdate,
     BookResponse,
+    BookSubject,
     ChapterContentResponse,
     ChapterResponse,
     ExtractionJobCancelRequest,
@@ -481,7 +482,7 @@ def re_extract_book(
     if request is not None and (request.kind is not None or request.subject is not None):
         _apply_kind_change(session, book, request)
     else:
-        _require_extraction_supported(book.kind)
+        _require_extraction_supported(book.kind, book.subject)
     try:
         discarded = discard_extraction_range(
             session,
@@ -527,13 +528,15 @@ def _apply_kind_change(session: Session, book: Book, request: ReExtractionReques
         )
     require_kind_fits_series(session, book, request.kind)
     # Before the discard: a refused extraction must leave the notes and the kind as they are.
-    _require_extraction_supported(request.kind)
+    _require_extraction_supported(request.kind, request.subject)
     set_kind_and_subject(book, request.kind, request.subject)
 
 
-def _require_extraction_supported(kind: BookKind | str) -> None:
+def _require_extraction_supported(
+    kind: BookKind | str, subject: BookSubject | str | None
+) -> None:
     try:
-        require_extraction_supported(kind)
+        require_extraction_supported(kind, subject)
     except UnsupportedBookKindError as error:
         raise kind_not_supported(error) from error
 

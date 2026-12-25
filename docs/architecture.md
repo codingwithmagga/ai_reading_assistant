@@ -69,20 +69,23 @@ to help contributors navigate the code.
   extraction orchestration, model interaction, validation, and prompts.
 - The extraction system prompt is composed in `app/extraction_prompt.py` from
   `app/prompts/extraction/core.txt`, a template whose `{{slot}}` markers mark
-  the story-specific paragraphs, and the section of the book's kind
+  the kind-specific paragraphs, and the section of the book's kind
   (`app/prompts/extraction/<kind>.txt`, `[[slot]]` blocks that must fill exactly
-  the core's slots). Subject sections will live in `app/prompts/subjects/`. An
-  `ExtractionProfile` per kind names its section and holds the
-  `required_output_shape` hints of the chapter input. The prompt ends with
+  the slots of `core.txt` and of `second_pass.txt`, the instruction appended for
+  the second pass). Non-fiction adds the section of the book's subject,
+  `app/prompts/subjects/<subject>.txt`. An `ExtractionProfile` per kind names its
+  section, lists the subjects that have one, and holds the
+  `required_output_shape` hints of the chapter input. A new subject is a new file
+  plus its entry in the profile. The prompt ends with
   `output_language.txt`, which names the language of `APP_OUTPUT_LANGUAGE` in
   words: given only its code, the mini model wrote some blocks in English (issue
-  193). A kind without a profile
-  has no prompt and raises `UnsupportedBookKindError`, which the routes map to
-  HTTP 409 `book_kind_not_supported` and the worker records as the job error
+  193). A subject that is not in the profile (`finance` until issue 175) has no
+  prompt and raises `UnsupportedBookKindError`, which the routes map to HTTP 409 `book_kind_not_supported` and the worker records as the job error
   `UnsupportedBookKindError`. The job passes the book's kind and subject to the
-  extractor explicitly. The composed fiction prompt is compared with
-  `tests/fixtures/extraction_system_fiction.txt`, which changes only together
-  with a deliberate prompt edit.
+  extractor explicitly. The composed fiction prompts are compared with
+  `tests/fixtures/extraction_system_fiction.txt` and, for the second pass,
+  `extraction_system_fiction_second_pass.txt`, which change only together with a
+  deliberate prompt edit.
 - `app/lookup.py` contains position-aware database queries; `app/models.py`,
   `app/schemas.py`, `app/database.py`, and Alembic migrations define persistence
   and API data structures.
@@ -454,7 +457,10 @@ notes (issue #39). Targets list entities by a key, with every name the book
 gives them and the position from which each name may appear, and facts by
 entity, position and keywords (no quotes). The synthetic reference book
 (`app/evaluation/reference_book.json`) and its targets ship with the app; it
-can be written as an EPUB and uploaded like any book. Target files for books
+can be written as an EPUB and uploaded like any book. A second one
+(`programming_book.json`, `--reference programming`) is a small non-fiction book
+about an invented programming language, so that prior knowledge cannot help; it
+names Python and JSON without explaining them, which must create no entries. Target files for books
 that are not synthetic stay outside the repository.
 
 - Spoiler violations: a stored name of an entity (its canonical name from the

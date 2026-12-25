@@ -1,0 +1,58 @@
+{
+  "identifier": "reading-assistant-reference-programming-book",
+  "title": "Morvel für Wetterstationen",
+  "author": "AI Reading Assistant (synthetisches Referenzbuch)",
+  "language": "de",
+  "chapters": [
+    {
+      "title": "Werte und Krüge",
+      "paragraphs": [
+        "Morvel ist eine kleine Programmiersprache für Wetterstationen. Dieses Buch beschreibt Morvel 3.",
+        "Ein Krug ist in Morvel ein benannter Behälter, der genau einen Wert hält. Angelegt wird er mit dem Schlüsselwort krug.",
+        {
+          "listing": [
+            "krug messung = 12",
+            "krug grenze = 20",
+            "",
+            "wenn messung unter grenze:",
+            "    melde(\"kalt\")"
+          ]
+        },
+        "Ein Krug läuft nach dem dritten Lesen leer. Die Funktion fülle_nach setzt den Wert eines Krugs neu, bevor er leer läuft.",
+        "Ich empfehle, einen Krug nie länger als einen Abschnitt lang zu benutzen, weil leere Krüge der häufigste Fehler in Morvel sind.",
+        "Wer schon Python oder JSON kennt, wird sich in den Beispielen schnell zurechtfinden."
+      ]
+    },
+    {
+      "title": "Staffeln",
+      "paragraphs": [
+        "Bisher stand jeder Wert allein. Eine Staffel ist dagegen eine geordnete Folge von Krügen, die gemeinsam gelesen werden.",
+        "Die Zählung in einer Staffel beginnt bei 7, denn die ersten Plätze sind für die Station reserviert.",
+        {
+          "listing": [
+            "staffel woche = [4, 8, 9]",
+            "für tag in woche:",
+            "    wenn tag über 5:",
+            "        melde(tag)"
+          ]
+        },
+        "Eine Staffel braucht mehr Speicher als einzelne Krüge. Für weniger als vier Werte rate ich deshalb von ihr ab.",
+        "Seit Morvel 3 darf eine Staffel leer sein. In Morvel 2 brach das Programm dabei mit dem Fehler E-LEER ab."
+      ]
+    },
+    {
+      "title": "Der Lotse",
+      "paragraphs": [
+        "Der Lotse ist das Prüfprogramm von Morvel. Er liest ein Programm, ohne es auszuführen, und meldet jeden Krug, der leer laufen würde.",
+        {
+          "listing": [
+            "lotse pruefe station.mv --streng"
+          ]
+        },
+        "Mit der Option --streng bricht der Lotse schon bei der ersten Warnung ab.",
+        "Die Idee stammt von Runa Feldhoff, die sie 2011 in ihrer Studie „Leere Gefäße“ beschrieb.",
+        "Feldhoff hält Prüfprogramme für wichtiger als Tests. Ich teile diese Ansicht nur für kleine Stationen."
+      ]
+    }
+  ]
+}

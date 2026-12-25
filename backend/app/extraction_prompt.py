@@ -6,23 +6,25 @@ from typing import Any
 
 from app.extraction_schemas import ChapterParagraph, KnownEntity
 from app.output_language import DEFAULT_OUTPUT_LANGUAGE, language_name
-from app.prompt_composition import compose_prompt
+from app.prompt_composition import fill_slots, read_sections, require_exact_slots
 from app.schemas import BookKind, BookSubject
 
 _PROMPTS_DIRECTORY = Path(__file__).parent / "prompts"
+_SUBJECTS_DIRECTORY = _PROMPTS_DIRECTORY / "subjects"
 _CORE_PATH = _PROMPTS_DIRECTORY / "extraction" / "core.txt"
 _SECOND_PASS_PATH = _PROMPTS_DIRECTORY / "extraction" / "second_pass.txt"
 _OUTPUT_LANGUAGE_PATH = _PROMPTS_DIRECTORY / "extraction" / "output_language.txt"
 
 
 class UnsupportedBookKindError(Exception):
-    """No extraction prompt exists for the book's kind yet."""
+    """No extraction prompt exists for the book's kind or subject yet."""
 
     code = "book_kind_not_supported"
 
-    def __init__(self, kind: BookKind | str) -> None:
-        super().__init__("Notizen für Sachbücher sind noch nicht verfügbar.")
+    def __init__(self, kind: BookKind | str, subject: BookSubject | str | None) -> None:
+        super().__init__("Notizen für dieses Fachgebiet sind noch nicht verfügbar.")
         self.kind = str(kind)
+        self.subject = None if subject is None else str(subject)
 
 
 @dataclass(frozen=True)
@@ -46,16 +48,20 @@ class ExtractionProfile:
     """What differs between the kinds of book in the extraction prompt.
 
     `section_name` names the file `prompts/extraction/<section_name>.txt` that fills the
-    slots of the shared core prompt; `output_shape` is the `required_output_shape` hint
-    of the chapter input.
+    slots of the shared core and second-pass prompts; `output_shape` is the
+    `required_output_shape` hint of the chapter input. `subjects` are the supported values of
+    `Book.subject`; each has a section `prompts/subjects/<subject>.txt`, and `None` stands for
+    a book without a subject.
     """
 
     section_name: str
     output_shape: Mapping[str, Any]
+    subjects: frozenset[BookSubject | None]
 
 
 _FICTION_PROFILE = ExtractionProfile(
     section_name="fiction",
+    subjects=frozenset({None}),
     output_shape={
         "entities": [
             {
@@ -100,19 +106,79 @@ _FICTION_PROFILE = ExtractionProfile(
     },
 )
 
-# A kind without a profile has no extraction prompt yet; adding one makes it extractable.
-_PROFILES: Mapping[BookKind, ExtractionProfile] = {BookKind.FICTION: _FICTION_PROFILE}
+_NONFICTION_PROFILE = ExtractionProfile(
+    section_name="nonfiction",
+    # Finance follows with its own subject section (#175).
+    subjects=frozenset({BookSubject.PROGRAMMING}),
+    output_shape={
+        "entities": [
+            {
+                "canonical_name": "string",
+                "entity_type": "person|place|group|term|tool|work",
+            }
+        ],
+        "aliases": [
+            {
+                "entity_name": "canonical name",
+                "alias": "string",
+            }
+        ],
+        "facts": [
+            {
+                "entity_name": "canonical name",
+                "text": (
+                    "self-contained, supported fact in one or two sentences, naming the "
+                    "condition, reason, or limit when stated; the author's opinions as the "
+                    "author's"
+                ),
+                "source_excerpt": (
+                    "verbatim excerpt of at most 200 characters; quotes from several "
+                    "paragraphs joined by …"
+                ),
+                "kind": "description|relationship|event|definition|example|claim",
+            }
+        ],
+        "relationships": [
+            {
+                "entity_a_name": "canonical name",
+                "entity_b_name": "canonical name",
+                "label": (
+                    "lasting connection from entity_a to entity_b in at most three words, "
+                    "such as part of, kind of, builds on, alternative to"
+                ),
+            }
+        ],
+        "block_summary": (
+            "short account of what the supplied paragraphs explain or argue, or null when "
+            "they explain nothing"
+        ),
+    },
+)
+
+_PROFILES: Mapping[BookKind, ExtractionProfile] = {
+    BookKind.FICTION: _FICTION_PROFILE,
+    BookKind.NONFICTION: _NONFICTION_PROFILE,
+}
 
 
-def extraction_profile(kind: BookKind | str) -> ExtractionProfile:
+def extraction_profile(
+    kind: BookKind | str, subject: BookSubject | str | None
+) -> ExtractionProfile:
+    """The profile of a book; a subject whose section does not exist yet is refused."""
     try:
-        return _PROFILES[BookKind(kind)]
+        profile = _PROFILES[BookKind(kind)]
+        supported = (None if subject is None else BookSubject(subject)) in profile.subjects
     except (KeyError, ValueError) as error:
-        raise UnsupportedBookKindError(kind) from error
+        raise UnsupportedBookKindError(kind, subject) from error
+    if not supported:
+        raise UnsupportedBookKindError(kind, subject)
+    return profile
 
 
-def require_extraction_supported(kind: BookKind | str) -> None:
-    extraction_profile(kind)
+def require_extraction_supported(
+    kind: BookKind | str, subject: BookSubject | str | None
+) -> None:
+    extraction_profile(kind, subject)
 
 
 def extraction_system_prompt(
@@ -124,17 +190,21 @@ def extraction_system_prompt(
 ) -> str:
     """The system prompt of a book: the shared core with the kind's section in its slots.
 
-    The `subject` is part of the signature so that callers already pass it; no kind with a
-    subject section is supported yet. A second pass appends its own instruction. The output
-    language comes last: named only in passing, smaller models sometimes wrote English (#193).
+    The section of the `subject` follows. A second pass appends its own instruction, worded for
+    the kind as well. The output language comes last: named only in passing, smaller models
+    sometimes wrote English (#193).
     """
-    profile = extraction_profile(kind)
-    prompt = compose_prompt(
-        _CORE_PATH, _PROMPTS_DIRECTORY / "extraction" / f"{profile.section_name}.txt"
-    )
-    parts = [prompt]
+    profile = extraction_profile(kind, subject)
+    sections = read_sections(_PROMPTS_DIRECTORY / "extraction" / f"{profile.section_name}.txt")
+    core = _CORE_PATH.read_text(encoding="utf-8")
+    second_pass_template = _SECOND_PASS_PATH.read_text(encoding="utf-8")
+    require_exact_slots([core, second_pass_template], sections, section_name=profile.section_name)
+    parts = [fill_slots(core, sections)]
+    if subject is not None:
+        subject_path = _SUBJECTS_DIRECTORY / f"{BookSubject(subject).value}.txt"
+        parts.append(subject_path.read_text(encoding="utf-8").strip())
     if second_pass:
-        parts.append(_SECOND_PASS_PATH.read_text(encoding="utf-8").strip())
+        parts.append(fill_slots(second_pass_template, sections))
     parts.append(
         _OUTPUT_LANGUAGE_PATH.read_text(encoding="utf-8")
         .strip()
@@ -146,6 +216,7 @@ def extraction_system_prompt(
 def build_chapter_input(
     *,
     kind: BookKind | str,
+    subject: BookSubject | str | None,
     chapter_title: str | None,
     paragraphs: list[ChapterParagraph],
     known_entities: list[KnownEntity],
@@ -175,7 +246,7 @@ def build_chapter_input(
             }
             for entity in known_entities
         ],
-        "required_output_shape": extraction_profile(kind).output_shape,
+        "required_output_shape": extraction_profile(kind, subject).output_shape,
     }
     if second_pass is not None:
         payload["already_extracted_facts"] = [

@@ -1,0 +1,49 @@
+{
+  "description": "Target notes for the synthetic programming book about an invented language. Positions are 0-based paragraph positions of the uploaded book; each chapter's title is its first paragraph. Python, JSON, and the variables of the listings are left out on purpose: the book does not explain them, so they count as entities not in the targets.",
+  "entities": [
+    {
+      "key": "morvel",
+      "names": [{"name": "Morvel", "at": {"position": 1}}]
+    },
+    {
+      "key": "krug",
+      "names": [{"name": "Krug", "at": {"position": 2}}]
+    },
+    {
+      "key": "fuelle_nach",
+      "names": [{"name": "fülle_nach", "at": {"position": 4}}]
+    },
+    {
+      "key": "staffel",
+      "names": [{"name": "Staffel", "at": {"position": 7}}]
+    },
+    {
+      "key": "lotse",
+      "names": [{"name": "Lotse", "at": {"position": 13}}]
+    },
+    {
+      "key": "feldhoff",
+      "names": [
+        {"name": "Runa Feldhoff", "at": {"position": 17}},
+        {"name": "Feldhoff", "at": {"position": 17}}
+      ]
+    },
+    {
+      "key": "leere_gefaesse",
+      "names": [{"name": "Leere Gefäße", "at": {"position": 17}}]
+    }
+  ],
+  "facts": [
+    {"entity": "morvel", "at": {"position": 1}, "keywords": ["Programmiersprache"]},
+    {"entity": "krug", "at": {"position": 2}, "keywords": ["Behälter"]},
+    {"entity": "krug", "at": {"position": 4}, "keywords": ["dritten"]},
+    {"entity": "krug", "at": {"position": 5}, "keywords": ["Abschnitt"]},
+    {"entity": "staffel", "at": {"position": 8}, "keywords": ["Folge"]},
+    {"entity": "staffel", "at": {"position": 9}, "keywords": ["7"]},
+    {"entity": "staffel", "at": {"position": 11}, "keywords": ["als vier"]},
+    {"entity": "staffel", "at": {"position": 12}, "keywords": ["E-LEER"]},
+    {"entity": "lotse", "at": {"position": 14}, "keywords": ["Prüfprogramm"]},
+    {"entity": "lotse", "at": {"position": 16}, "keywords": ["--streng", "Warnung"]},
+    {"entity": "feldhoff", "at": {"position": 18}, "keywords": ["Tests"]}
+  ]
+}

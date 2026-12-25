@@ -3,6 +3,7 @@
 Run from `backend/`: `python -m app.extraction_evaluation <book-id>` evaluates against the
 synthetic reference book's targets, `--targets <file>` against others (`-` reads stdin), and
 `--write-reference-epub <file>` writes the reference book for upload (`-` writes stdout).
+`--reference programming` uses the synthetic programming book instead of the novel.
 Without arguments it lists the books. The report names target keys and counts, never book
 text, and target files for books that are not synthetic stay out of the repository.
 """
@@ -28,7 +29,11 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import SessionLocal
-from app.evaluation.reference_book import build_reference_epub, reference_targets_json
+from app.evaluation.reference_book import (
+    ReferenceName,
+    build_reference_epub,
+    reference_targets_json,
+)
 from app.extraction_jobs import CANCELLED_ERROR_CODE
 from app.extraction_schemas import normalize_entity_name
 from app.extraction_yield import excerpt_parts
@@ -493,12 +498,23 @@ def main(
     parser.add_argument("--input-price", type=float, help="price per million input tokens")
     parser.add_argument("--output-price", type=float, help="price per million output tokens")
     parser.add_argument("--write-reference-epub", metavar="FILE", help="write the reference book")
+    parser.add_argument(
+        "--reference",
+        type=ReferenceName,
+        choices=list(ReferenceName),
+        default=ReferenceName.NOVEL,
+        help="which synthetic reference book to write or evaluate against (default: novel)",
+    )
     arguments = parser.parse_args(argv)
     if arguments.write_reference_epub:
-        _write_bytes(arguments.write_reference_epub, build_reference_epub())
+        _write_bytes(arguments.write_reference_epub, build_reference_epub(arguments.reference))
         return 0
     try:
-        targets = ReferenceTargets.model_validate_json(_read_text(arguments.targets))
+        targets = ReferenceTargets.model_validate_json(
+            reference_targets_json(arguments.reference)
+            if arguments.targets is None
+            else _read_text(arguments.targets)
+        )
     except (OSError, ValidationError) as error:
         print(f"Invalid targets: {error}", file=sys.stderr)
         return 1
@@ -524,9 +540,7 @@ def main(
     return 0
 
 
-def _read_text(path: str | None) -> str:
-    if path is None:
-        return reference_targets_json()
+def _read_text(path: str) -> str:
     if path == "-":
         return sys.stdin.read()
     with open(path, encoding="utf-8") as file:
