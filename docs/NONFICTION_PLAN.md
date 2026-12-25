@@ -1,6 +1,6 @@
 # Non-fiction books: plan
 
-Status: decisions confirmed, not implemented yet. Findings describe `origin/main` at
+Status: decisions confirmed, steps 1 to 5 implemented. Findings describe `origin/main` at
 commit `6949898`.
 
 ## Goal
