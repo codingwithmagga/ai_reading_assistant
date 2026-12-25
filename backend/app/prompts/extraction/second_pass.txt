@@ -3,15 +3,12 @@ Second pass
 These paragraphs were already extracted once; already_extracted_facts lists the
 facts stored for them. The paragraphs marked "without_fact": true have no stored
 fact yet. Go through the marked paragraphs one by one and add only important
-facts they state: what a reader needs to follow the story, such as who someone
-is, what someone reveals, decides, or learns, how people are related, why
-something happens, and turning points of the plot.
+{{second_pass_facts}}
 
 - Take the source_excerpt only from marked paragraphs. The other paragraphs are
   context; facts about them are discarded.
 - Do not repeat or rephrase an already extracted fact.
-- Many marked paragraphs state nothing important; add nothing for them. Skip
-  minor details such as gestures, looks, and small talk.
+{{second_pass_skips}}
 - Use the known entities; add a new entity only when an important fact needs it.
 - Every rule above for facts, evidence, and source_excerpt still applies.
 - Set block_summary to null.

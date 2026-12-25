@@ -1,0 +1,182 @@
+[
+  {
+    "entities": [
+      {
+        "canonical_name": "Morvel",
+        "entity_type": "tool",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Krug",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "fülle_nach",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [],
+    "facts": [
+      {
+        "entity_name": "Morvel",
+        "text": "Morvel ist eine kleine Programmiersprache für Wetterstationen.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Morvel ist eine kleine Programmiersprache für Wetterstationen.",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Krug",
+        "text": "Ein Krug ist ein benannter Behälter, der genau einen Wert hält.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ein Krug ist in Morvel ein benannter Behälter, der genau einen Wert hält.",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Krug",
+        "text": "Ein Krug `messung` mit dem Wert 12 wird mit `krug messung = 12` angelegt.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "krug messung = 12\nkrug grenze = 20",
+        "kind": "example"
+      },
+      {
+        "entity_name": "Krug",
+        "text": "Ein Krug läuft nach dem dritten Lesen leer.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ein Krug läuft nach dem dritten Lesen leer.",
+        "kind": "description"
+      },
+      {
+        "entity_name": "fülle_nach",
+        "text": "Die Funktion `fülle_nach` setzt den Wert eines Krugs neu, bevor er leer läuft.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Die Funktion fülle_nach setzt den Wert eines Krugs neu",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Krug",
+        "text": "Der Autor empfiehlt, einen Krug nie länger als einen Abschnitt lang zu benutzen, weil leere Krüge der häufigste Fehler in Morvel sind.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ich empfehle, einen Krug nie länger als einen Abschnitt lang zu benutzen",
+        "kind": "claim"
+      }
+    ],
+    "relationships": [
+      {
+        "entity_a_name": "Krug",
+        "entity_b_name": "Morvel",
+        "label": "Teil von",
+        "paragraph_ref": "p0"
+      }
+    ],
+    "block_summary": "Der Abschnitt führt Krüge als Behälter für einzelne Werte ein und erklärt, wann sie leer laufen."
+  },
+  {
+    "entities": [
+      {
+        "canonical_name": "Staffel",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [],
+    "facts": [
+      {
+        "entity_name": "Staffel",
+        "text": "Eine Staffel ist eine geordnete Folge von Krügen, die gemeinsam gelesen werden.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Eine Staffel ist dagegen eine geordnete Folge von Krügen",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Staffel",
+        "text": "Die Zählung in einer Staffel beginnt bei 7, weil die ersten Plätze für die Station reserviert sind.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Die Zählung in einer Staffel beginnt bei 7",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Staffel",
+        "text": "Für weniger als vier Werte rät der Autor von einer Staffel ab, weil sie mehr Speicher braucht als einzelne Krüge.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Für weniger als vier Werte rate ich deshalb von ihr ab.",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Staffel",
+        "text": "Seit Morvel 3 darf eine Staffel leer sein; in Morvel 2 brach das Programm dabei mit dem Fehler `E-LEER` ab.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Seit Morvel 3 darf eine Staffel leer sein.",
+        "kind": "description"
+      }
+    ],
+    "relationships": [],
+    "block_summary": "Der Abschnitt erklärt Staffeln als Folgen von Krügen, ihre Zählung und ihre Grenzen."
+  },
+  {
+    "entities": [
+      {
+        "canonical_name": "Lotse",
+        "entity_type": "tool",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Runa Feldhoff",
+        "entity_type": "person",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Leere Gefäße",
+        "entity_type": "work",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [
+      {
+        "entity_name": "Runa Feldhoff",
+        "alias": "Feldhoff",
+        "paragraph_ref": "p0"
+      }
+    ],
+    "facts": [
+      {
+        "entity_name": "Lotse",
+        "text": "Der Lotse ist das Prüfprogramm von Morvel und meldet Krüge, die leer laufen würden, ohne das Programm auszuführen.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Der Lotse ist das Prüfprogramm von Morvel.",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Lotse",
+        "text": "Mit der Option `--streng` bricht der Lotse schon bei der ersten Warnung ab.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Mit der Option --streng bricht der Lotse schon bei der ersten Warnung ab.",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Leere Gefäße",
+        "text": "Runa Feldhoff beschrieb die Idee des Lotsen 2011 in der Studie „Leere Gefäße“.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "die sie 2011 in ihrer Studie „Leere Gefäße“ beschrieb",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Runa Feldhoff",
+        "text": "Runa Feldhoff hält Prüfprogramme für wichtiger als Tests.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Feldhoff hält Prüfprogramme für wichtiger als Tests.",
+        "kind": "claim"
+      }
+    ],
+    "relationships": [
+      {
+        "entity_a_name": "Runa Feldhoff",
+        "entity_b_name": "Leere Gefäße",
+        "label": "Autorin von",
+        "paragraph_ref": "p0"
+      }
+    ],
+    "block_summary": "Der Abschnitt stellt das Prüfprogramm Lotse vor und ordnet ein, woher die Idee stammt."
+  }
+]

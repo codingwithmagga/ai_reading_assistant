@@ -1,5 +1,5 @@
-"""Non-fiction books have no extraction prompt yet: every way to start or resume extraction
-work for them is refused, and so is a worker that meets such a book anyway."""
+"""Non-fiction books of a subject without an extraction prompt: every way to start or resume
+extraction work for them is refused, and so is a worker that meets such a book anyway."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,9 +11,11 @@ from app.extraction_jobs import process_extraction_job
 from app.extraction_prompt import UnsupportedBookKindError
 from app.models import Book, Chapter, Job, Paragraph
 from tests.summary_fakes import RecordingSummarizer
-from tests.test_book_kind_api import NONFICTION, add_job, error_code, uploaded_id
+from tests.test_book_kind_api import NONFICTION as PROGRAMMING
+from tests.test_book_kind_api import add_job, error_code, uploaded_id
 from tests.test_extraction_jobs import FakeExtractor
 
+FINANCE = {"kind": "nonfiction", "subject": "finance"}
 NOT_SUPPORTED = "book_kind_not_supported"
 
 
@@ -37,21 +39,30 @@ def _extraction_jobs(client: TestClient, book_id: str) -> list[dict]:
 
 
 def test_starting_an_extraction_is_refused(client: TestClient, queued: list[str]) -> None:
-    book_id = uploaded_id(client, "start", NONFICTION)
+    book_id = uploaded_id(client, "start", FINANCE)
 
     response = client.post(f"/books/{book_id}/extraction-jobs")
 
     assert response.status_code == 409
     assert error_code(response) == NOT_SUPPORTED
-    assert "Sachbücher" in response.json()["detail"]["message"]
+    assert "Fachgebiet" in response.json()["detail"]["message"]
     assert _extraction_jobs(client, book_id) == []
     assert queued == []
+
+
+def test_a_programming_book_can_be_extracted(client: TestClient, queued: list[str]) -> None:
+    book_id = uploaded_id(client, "programming", PROGRAMMING)
+
+    response = client.post(f"/books/{book_id}/extraction-jobs")
+
+    assert response.status_code == 202, response.text
+    assert len(_extraction_jobs(client, book_id)) == 1
 
 
 def test_re_extraction_is_refused_and_keeps_the_notes(
     client: TestClient, queued: list[str]
 ) -> None:
-    book_id = uploaded_id(client, "re", NONFICTION)
+    book_id = uploaded_id(client, "re", FINANCE)
     add_job(client, book_id, status="completed", checkpoint=True)
 
     response = client.post(f"/books/{book_id}/re-extraction")
@@ -62,13 +73,13 @@ def test_re_extraction_is_refused_and_keeps_the_notes(
     assert queued == []
 
 
-def test_re_extraction_into_nonfiction_is_refused_and_changes_nothing(
+def test_re_extraction_into_an_unsupported_subject_is_refused_and_changes_nothing(
     client: TestClient, queued: list[str]
 ) -> None:
     book_id = uploaded_id(client, "into")
     add_job(client, book_id, status="completed", checkpoint=True)
 
-    response = client.post(f"/books/{book_id}/re-extraction", json=NONFICTION)
+    response = client.post(f"/books/{book_id}/re-extraction", json=FINANCE)
 
     assert response.status_code == 409
     assert error_code(response) == NOT_SUPPORTED
@@ -78,7 +89,7 @@ def test_re_extraction_into_nonfiction_is_refused_and_changes_nothing(
 
 
 def test_retrying_skipped_blocks_is_refused(client: TestClient, queued: list[str]) -> None:
-    book_id = uploaded_id(client, "retry", NONFICTION)
+    book_id = uploaded_id(client, "retry", FINANCE)
     add_job(client, book_id, status="completed")
     job = _first_job(client, book_id)
     with Session(client.app.state.test_engine) as session:
@@ -93,7 +104,7 @@ def test_retrying_skipped_blocks_is_refused(client: TestClient, queued: list[str
 
 
 def test_resuming_a_paused_job_is_refused(client: TestClient, queued: list[str]) -> None:
-    book_id = uploaded_id(client, "resume", NONFICTION)
+    book_id = uploaded_id(client, "resume", FINANCE)
     add_job(client, book_id, status="pending")
     job = _first_job(client, book_id)
     with Session(client.app.state.test_engine) as session:
@@ -108,10 +119,10 @@ def test_resuming_a_paused_job_is_refused(client: TestClient, queued: list[str])
     assert _first_job(client, book_id).paused is True
 
 
-def test_worker_fails_a_job_of_a_nonfiction_book_with_a_safe_error(session: Session) -> None:
+def test_worker_fails_a_job_of_an_unsupported_subject_with_a_safe_error(session: Session) -> None:
     book = Book(
         title="Sachbuch", source_hash="d" * 64, status="parsed", kind="nonfiction",
-        subject="programming",
+        subject="finance",
     )
     chapter = Chapter(book=book, index=0, start_position=0, end_position=0, title="Eins")
     book.paragraphs.append(Paragraph(chapter=chapter, position=0, text="Eine Funktion."))
@@ -134,5 +145,5 @@ def test_worker_fails_a_job_of_a_nonfiction_book_with_a_safe_error(session: Sess
     assert extractor.calls == []
     assert job.status == "error"
     assert job.error_code == "UnsupportedBookKindError"
-    assert job.error == "Notizen für Sachbücher sind noch nicht verfügbar."
+    assert job.error == "Notizen für dieses Fachgebiet sind noch nicht verfügbar."
     assert book.status == "parsed"

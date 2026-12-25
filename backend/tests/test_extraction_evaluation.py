@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import Settings
 from app.epub_parser import parse_epub
 from app.evaluation.reference_book import (
+    ReferenceListing,
+    ReferenceName,
     build_reference_epub,
     load_reference_book,
     reference_targets_json,
@@ -35,6 +37,7 @@ from tests.test_backup_api import upload
 from tests.test_openai_extractor import FakeResponses
 
 ANSWERS_PATH = Path(__file__).parent / "fixtures" / "reference_answers.json"
+PROGRAMMING_ANSWERS_PATH = ANSWERS_PATH.with_name("programming_answers.json")
 
 
 def _answers() -> list[dict]:
@@ -46,8 +49,8 @@ def _targets(changes: dict | None = None) -> ReferenceTargets:
     return ReferenceTargets.model_validate(targets)
 
 
-def _book_texts() -> list[str]:
-    parsed = parse_epub(build_reference_epub())
+def _book_texts(reference: ReferenceName) -> list[str]:
+    parsed = parse_epub(build_reference_epub(reference))
     return [text for chapter in parsed.chapters for text in chapter.paragraphs]
 
 
@@ -56,7 +59,10 @@ def _session(client: TestClient) -> Session:
 
 
 def _extract(client: TestClient, answers: list[dict | str]) -> str:
-    book_id = upload(client, build_reference_epub())
+    return _extract_book(client, upload(client, build_reference_epub()), answers)
+
+
+def _extract_book(client: TestClient, book_id: str, answers: list[dict | str]) -> str:
     settings = Settings(
         _env_file=None,
         extraction_max_paragraphs_per_block=20,
@@ -106,22 +112,33 @@ def _evaluate(client: TestClient, book_id: str, targets: ReferenceTargets) -> Ev
         return evaluate_extraction(session, book_id, targets)
 
 
-def test_reference_epub_holds_the_reference_book() -> None:
-    book = load_reference_book()
-    parsed = parse_epub(build_reference_epub())
+@pytest.mark.parametrize("reference", list(ReferenceName))
+def test_reference_epub_holds_the_reference_book(reference: ReferenceName) -> None:
+    book = load_reference_book(reference)
+    parsed = parse_epub(build_reference_epub(reference))
 
     assert parsed.title == book.title
     assert [chapter.title for chapter in parsed.chapters] == [
         chapter.title for chapter in book.chapters
     ]
     assert [list(chapter.paragraphs) for chapter in parsed.chapters] == [
-        [chapter.title, *chapter.paragraphs] for chapter in book.chapters
+        [
+            chapter.title,
+            *(
+                "\n".join(paragraph.listing)
+                if isinstance(paragraph, ReferenceListing)
+                else paragraph
+                for paragraph in chapter.paragraphs
+            ),
+        ]
+        for chapter in book.chapters
     ]
 
 
-def test_every_target_is_where_the_reference_book_says_it_is() -> None:
-    texts = [text.casefold() for text in _book_texts()]
-    targets = _targets()
+@pytest.mark.parametrize("reference", list(ReferenceName))
+def test_every_target_is_where_the_reference_book_says_it_is(reference: ReferenceName) -> None:
+    texts = [text.casefold() for text in _book_texts(reference)]
+    targets = ReferenceTargets.model_validate_json(reference_targets_json(reference))
 
     # A name is where the extraction finds it, which includes inflected forms.
     for entity in targets.entities:
@@ -152,6 +169,42 @@ def test_recorded_answers_reach_the_targets_without_spoilers(client: TestClient)
     assert (report.blocks, report.skipped_blocks) == (3, 0)
     assert report.input_tokens > 0
     assert report.output_tokens > 0
+
+
+def test_answers_for_the_programming_book_reach_its_targets(
+    client: TestClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    epub = build_reference_epub(ReferenceName.PROGRAMMING)
+    response = client.post(
+        "/books",
+        files={"file": ("morvel.epub", epub, "application/epub+zip")},
+        data={"kind": "nonfiction", "subject": "programming"},
+    )
+    assert response.status_code == 201, response.text
+    answers = json.loads(PROGRAMMING_ANSWERS_PATH.read_text("utf-8"))
+
+    book_id = _extract_book(client, response.json()["id"], answers)
+
+    session_factory = sessionmaker(bind=client.app.state.test_engine)
+    assert main([book_id, "--reference", "programming"], session_factory=session_factory) == 0
+    report = capsys.readouterr().out
+    assert "spoiler violations: 0" in report
+    assert "entities: 7 of 7 found (100 %), 0 split, 0 conflated, 0 not in targets" in report
+    assert "facts: 11 of 11 found (100 %)" in report
+    assert "blocks: 3, 0 skipped" in report
+    with _session(client) as session:
+        example = session.scalars(select(Fact).where(Fact.kind == "example")).one()
+        # The excerpt spans two lines of the listing, which is one paragraph.
+        assert example.position == 3
+
+
+def test_command_writes_the_chosen_reference_epub(tmp_path: Path) -> None:
+    epub_path = tmp_path / "programming.epub"
+
+    assert main(["--reference", "programming", "--write-reference-epub", str(epub_path)]) == 0
+
+    programming = load_reference_book(ReferenceName.PROGRAMMING)
+    assert parse_epub(epub_path.read_bytes()).title == programming.title
 
 
 def test_alias_the_model_knows_before_the_book_names_it_is_not_stored(
@@ -447,7 +500,7 @@ def test_report_lists_counts_and_cost_without_book_text(client: TestClient) -> N
     assert "blocks: 3, 0 skipped" in text
     expected_cost = (report.input_tokens * 1.0 + report.output_tokens * 4.0) / 1_000_000
     assert f"cost: {expected_cost:.4f}" in text
-    assert not any(paragraph in text for paragraph in _book_texts())
+    assert not any(paragraph in text for paragraph in _book_texts(ReferenceName.NOVEL))
 
 
 @pytest.mark.parametrize(

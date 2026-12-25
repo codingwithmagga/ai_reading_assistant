@@ -108,6 +108,7 @@ class OpenAIChapterExtractor:
         )
         user_input = build_chapter_input(
             kind=kind,
+            subject=subject,
             chapter_title=chapter_title,
             paragraphs=paragraphs,
             known_entities=known_entities,
