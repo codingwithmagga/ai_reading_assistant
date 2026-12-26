@@ -9,6 +9,7 @@ import {
   NoteFact,
   NotesLoadError,
   RelationshipList,
+  SummaryParagraphs,
 } from "./noteBlocks";
 import { ExpandedSections } from "./useExpandedSections";
 import { volumeText } from "./volumeLabels";
@@ -123,7 +124,7 @@ function ChapterEntries({
   const count = chapter.facts.length + chapter.relationships.length;
   return (
     <>
-      {chapter.summary !== null && <p>{chapter.summary}</p>}
+      {chapter.summary !== null && <SummaryParagraphs text={chapter.summary} />}
       {chapter.key_points.length > 0 && (
         <>
           <Typography component="h3" variant="subtitle1">

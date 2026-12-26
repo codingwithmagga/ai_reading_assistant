@@ -212,6 +212,17 @@ export function RelationshipList({
   );
 }
 
+/** A longer summary separates its paragraphs with blank lines. */
+export function SummaryParagraphs({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/\n\s*\n/).map((paragraph, index) => (
+        <p key={index}>{paragraph}</p>
+      ))}
+    </>
+  );
+}
+
 /** The summaries of an entry or of the story; earlier volumes are labeled. */
 export function SummaryList({ copy, summaries }: { copy: Copy; summaries: Summary[] }) {
   return (
