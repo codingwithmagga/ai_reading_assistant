@@ -7,6 +7,12 @@ information from later chapters, or external sources. Do not infer plot details
 unless they are explicitly supported by the text. Omit any detail that is not
 clearly supported.
 
+preceding_paragraphs, when present, is the text right before the supplied
+paragraphs. Read it only to understand them: who speaks, whom a pronoun means,
+which place or thing "it" or "the door" is. Never quote them, never retell them
+in block_summary, and return no entity, alias, fact, or relationship that only
+they support.
+
 Some known entities can come from earlier volumes of the same series. They are
 only names you may refer to, never text of this book: state a fact about them
 only if the supplied paragraphs support it, and do not add facts you remember

@@ -1,5 +1,5 @@
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -224,6 +224,7 @@ def build_chapter_input(
     known_entities: list[KnownEntity],
     output_language: str = DEFAULT_OUTPUT_LANGUAGE,
     second_pass: SecondPassContext | None = None,
+    preceding_paragraphs: Sequence[str] = (),
 ) -> str:
     payload: dict[str, Any] = {
         "task": (
@@ -233,6 +234,7 @@ def build_chapter_input(
         ),
         "output_language": language_name(output_language),
         "chapter_title": chapter_title,
+        **({"preceding_paragraphs": list(preceding_paragraphs)} if preceding_paragraphs else {}),
         "paragraphs": [
             {"text": paragraph.text, "without_fact": True}
             if second_pass is not None

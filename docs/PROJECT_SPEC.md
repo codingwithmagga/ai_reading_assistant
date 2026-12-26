@@ -185,7 +185,10 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
      lookup; the shared limits apply to the combined list. The model still
      references them by canonical name, and persistence creates such an
      entity in the current book at its first use there. Earlier volumes are
-     names only, never text.
+     names only, never text. A block that does not start its chapter is sent with
+     the chapter's last few paragraphs before it, for understanding only: every
+     fact still needs evidence in the block itself, and text after the block is
+     never sent.
    - Validated JSON output (Pydantic schema): new entities, aliases, facts
      (with paragraph reference and short source excerpt), and relationships.
      An entity type or fact kind that the book's kind does not allow fails

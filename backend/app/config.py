@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     extraction_max_block_characters: int = Field(default=10_000, ge=500, le=100_000)
     # A second request per block fills paragraphs the first one left without a fact.
     extraction_second_pass: bool = True
+    # Paragraphs of the chapter sent before a block, for understanding only; 0 sends none.
+    extraction_preceding_paragraphs: int = Field(default=5, ge=0, le=20)
     extraction_context_entity_limit: int = Field(default=30, ge=1, le=500)
     extraction_context_main_entity_limit: int = Field(default=8, ge=1, le=100)
     summary_max_words: int = Field(default=400, ge=50, le=2_000)

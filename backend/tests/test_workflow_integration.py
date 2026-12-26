@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -29,10 +31,12 @@ class FakeExtractor:
         chapter_title: str | None,
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
+        preceding_paragraphs: Sequence[str],
     ) -> ExtractionResponse:
         assert chapter_title == "Kapitel Eins"
         assert [paragraph.reference for paragraph in paragraphs] == ["p0", "p1", "p2"]
         assert known_entities == []
+        assert preceding_paragraphs == []
         extraction = ChapterExtraction(
             entities=[
                 EntityExtraction(

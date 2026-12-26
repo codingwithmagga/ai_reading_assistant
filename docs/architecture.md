@@ -20,8 +20,8 @@ to help contributors navigate the code.
 - **Persistence:** Books, chapters, paragraphs, extracted entities and facts,
   jobs, and reading progress are stored in SQLite.
 - **External AI:** The OpenAI client is used for extraction only. The source
-  EPUB is parsed locally; extraction sends only the approved text block and
-  known-entity context required for that operation. All Responses API requests
+  EPUB is parsed locally; extraction sends only the approved text block, a
+  few paragraphs before it, and the known-entity context required for that operation. All Responses API requests
   set `store=False`; provider-side processing and retention remain subject to
   the provider's current terms.
 
@@ -367,6 +367,18 @@ longer matches the book).
   checkpoints from before counting) and kept in backups; they contain no book
   text. `python -m app.extraction_yield_report <book-id>` sums them per book,
   and a second extraction pass separately.
+
+### Text before a block
+
+A block often starts in the middle of a scene. Both passes therefore send the last
+`EXTRACTION_PRECEDING_PARAGRAPHS` (default 5, 0 turns it off) paragraphs of the
+same chapter before the block as `preceding_paragraphs` (issue 221). Whole
+paragraphs are taken backwards from the block until one would exceed 2,000
+characters in total. The model may only read them. The server does not rely on
+that: references and evidence are resolved against the block alone, so an item
+quoted only from the preceding text is dropped as `evidence_missing`, and a fact
+that quotes both is placed at its quote inside the block. Because only earlier
+text is added, no later content can reach a note.
 
 ### Second extraction pass
 
