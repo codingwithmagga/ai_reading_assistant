@@ -271,6 +271,26 @@ def test_parser_falls_back_to_spine_when_navigation_fragment_is_ambiguous(
     assert any("ambiguous_fragment" in message for message in messages)
 
 
+def test_parser_names_documents_without_heading_after_the_navigation() -> None:
+    navigation = b"""<?xml version="1.0"?>
+    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+      <body><nav epub:type="toc"><ol>
+        <li><a href="Text/leer.xhtml">Umschlag</a></li>
+        <li><a href="Text/zwei.xhtml#part">1.1 Abschnitt</a></li>
+        <li><a href="Text/zwei.xhtml">1. Kapitel v2.0</a></li>
+        <li><a href="Text/eins.xhtml">Anderer Name</a></li>
+      </ol></nav></body>
+    </html>"""
+    content = rewrite_epub(
+        build_navigation_epub(navigation=navigation),
+        {"EPUB/Text/zwei.xhtml": b"<html><body><p id='part'>Text.</p></body></html>"},
+    )
+
+    chapters = parse_epub(content).chapters
+
+    assert [chapter.title for chapter in chapters] == ["1. Kapitel v2.0", "Erstes Kapitel"]
+
+
 def test_parser_falls_back_to_spine_when_ncx_is_malformed() -> None:
     with ZipFile(BytesIO(build_epub())) as archive:
         package = archive.read("EPUB/content.opf").replace(b' properties="nav"', b"")

@@ -62,7 +62,8 @@ to help contributors navigate the code.
   It uses EPUB 3 navigation or EPUB 2 NCX targets for chapter titles and
   boundaries only when they resolve unambiguously to the spine and document
   anchors; otherwise it records a safe fallback to one chapter per readable
-  spine document. All spine text and its order are retained, and parsing does
+  spine document. A document without a heading takes its title from a navigation
+  entry for the whole document, before its file name is used. All spine text and its order are retained, and parsing does
   not call the AI service.
 - `app/extraction_jobs.py`, `app/openai_extractor.py`,
   `app/extraction_schemas.py`, and `app/extraction_prompt.py` implement
