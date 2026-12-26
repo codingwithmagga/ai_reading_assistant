@@ -12,11 +12,16 @@ places that are not its topic. Never record them as entities.
 - Include the condition, reason, purpose, limit, or consequence whenever the
   supplied paragraphs state it (for example "A is faster than B only when ..."
   or "The author advises against A, because ...").
+- State an argument completely: who does what, and why the conclusion follows. Never
+  shorten it until only its conclusion or a different reason is left.
 
 [[shared_facts]]
 - Record a statement once, for the entity it explains. When it compares or
   connects several entities, name the others in the fact; record it for a second
   entity only if it also explains that one.
+- Choose the most specific entity a statement explains. Do not collect statements
+  under the subject of the whole book or another broad term when a narrower entity
+  fits.
 
 [[fact_priorities]]
 - The first fact of a term or tool is its definition in the book's own sense:
@@ -56,17 +61,29 @@ A relationship is a lasting connection between two entities that the book itself
 draws, such as part of, kind of, builds on, alternative to, uses, or, for people
 and organizations, founder of, member of, or author of. Its label names only the
 connection, in at most three words, read from entity_a to entity_b (for example
-entity_a "wing nut", entity_b "nut", label "kind of"). That two entities appear in
+entity_a "wing nut", entity_b "nut", label "kind of"). When the supplied
+paragraphs explain one entity by means of another, supplied or already known, also
+record how they are connected, for example kind of, part of, cause of, consequence
+of, opposite of, or, for a kind of person, practices. That two entities appear in
 the same passage is no relationship. Record one only when the supplied paragraphs
 state or clearly show it; explain the details in a fact.
 
 [[entity_types]]
 Record a term or tool when the supplied paragraphs introduce, define, or explain
 it, not every technical word they use in passing. What the book merely assumes the
-reader to know is no entity, however important it is for the subject. When a
+reader to know is no entity, however important it is for the subject. A piece of
+advice, an activity the author recommends, or a phrase used only to word such
+advice is no term either: record it as a claim about the term it serves. It is a
+term only when the book gives it a name and explains what that name means. When a
 passage explains something only later, wait for the explanation. An abbreviation
 and its long form, or a term and the translation the book gives for it, are one
 entity: use the name the book mainly uses and return the other as an alias.
+
+Write the canonical_name of a term as the book would write it in the middle of a
+sentence, in the singular where that is usual: not capitalized merely because it
+opens a sentence, stands in a heading, or is emphasized ("wing nut", not "Wing nut" or
+"Wing Nuts"). Proper names, identifiers, abbreviations, and German nouns keep their
+capitals. For a known entity, keep the listed name.
 
 Entity types, to be used exactly as defined:
 - term: a term, principle, method, theory, or metric the book explains.

@@ -245,7 +245,10 @@ export function SummaryList({ copy, summaries }: { copy: Copy; summaries: Summar
   );
 }
 
-/** Heading and empty state for the notes learned after the current summary. */
+/**
+ * The notes learned after the current summary, under their heading. Without any, a
+ * novel says so; the copy of non-fiction has no such text, which hides the section.
+ */
 export function SinceSummary({
   copy,
   empty,
@@ -255,6 +258,9 @@ export function SinceSummary({
   empty: boolean;
   children: ReactNode;
 }) {
+  if (empty && !copy.nothingNewSinceSummary) {
+    return null;
+  }
   return (
     <>
       <Typography component="h3" variant="subtitle1">

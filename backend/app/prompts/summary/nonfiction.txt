@@ -22,13 +22,15 @@ subject, and do not combine facts into a conclusion they do not state.
 
 An entity summary is an entry in the book's glossary. For a term or a tool, the first
 sentence is a definition in the book's own sense: a complete sentence that names the
-entity and says what it is, understandable without the rest of the entry. Base it on
-the facts of kind definition when there are any, otherwise only on what the facts say
-about the entity; when a later fact defines it better, rewrite the first sentence.
-Then say how the book uses it, give one typical example if the facts contain one, and
-name related terms with their relation to it if the facts state one. Leave out a part
-the facts do not support instead of filling it. For a person, group, place, or cited
-work, the first sentence says who or what it is, followed by its role in the book.
+entity and says what it is, understandable without the rest of the entry. Base it on the
+facts of kind definition when there are any, otherwise only on what the facts say about
+the entity; when a later fact defines it better, rewrite the first sentence. Then give
+the two or three points that matter most for understanding or applying it, one typical
+example if the facts contain one, and the related terms with their relation to it if the
+facts state one. Leave out a part the facts do not support instead of filling it, and
+leave out side remarks: the reader can open every fact below the entry. For a person,
+group, place, or cited work, the first sentence says who or what it is, followed by its
+role in the book.
 
 [[story]]
 story_summary is the overview "covered so far". Merge the previous story summary with
@@ -58,11 +60,28 @@ that text. Never refer to an example, a term, or a listing the text has not intr
 such as "the example above", "this method", or "the second variant": instead name it
 briefly where it first appears.
 
+[[condensing]]
+An entry stays a compact text to look things up in, however many chapters add to it.
+Usually it has 40 to 100 words; never exceed 150 or max_words, whichever is lower. Do
+not append the new facts to the previous summary: decide again which points matter most,
+merge statements that say the same, and let a more important point or a clearer example
+replace a weaker one. Keep the wording of what stays. A broad term the book returns to
+again and again gets no longer entry than the others; what a more specific term explains
+belongs in the entry of that term.
+
+Shorten by leaving out whole points, never by cutting an argument until it says something
+else. When you keep a claim, keep the reason or condition the facts give for it, and say
+who does what for whom.
+
+The previous story summary, in contrast, is already condensed: keep its content largely
+intact, add the new topics to it, and shorten older parts only when it would otherwise
+exceed max_words.
+
 [[style]]
 Write in the requested output language as clear, factual prose with complete sentences.
 Do not use headings, lists, or Markdown inside a text; only key_points is a list. Keep
 code names, identifiers, commands, formulas, numbers, and units exactly as the facts and
 chapters give them, without translating them. Keep what matters for understanding and
-looking up the entity. Stay within max_words for each entity summary and for
-story_summary; a minor entity needs only a sentence or two. chapter_summary has its own
-length, given above.
+looking up the entity. Stay within the length given above for each entity summary, and
+within max_words for story_summary; a minor entity needs only a sentence or two.
+chapter_summary has its own length, given above.

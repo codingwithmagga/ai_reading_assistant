@@ -17,14 +17,7 @@ merges the previous summary with the new facts.
 
 {{self_contained}}
 
-A previous summary is already condensed: it covers all earlier chapters and was
-shortened before. Keep its content and wording largely intact, change it only
-where the new facts correct, update, or connect to it, and add the new
-developments to it. Do not shorten it again just because it is older. New facts
-are detailed single statements; give a new development only as much room as its
-importance for the entity or the story deserves, not as much as its facts take
-up. Shorten older parts only when the summary would otherwise exceed max_words,
-and then drop minor details first instead of shortening everything evenly.
+{{condensing}}
 
 Use only the previous summaries, facts, and chapters supplied in the current request. Do
 not use prior knowledge about the book, its author, adaptations, or later
