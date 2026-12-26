@@ -267,7 +267,8 @@ second pass is worded per kind in the same way. The composed novel prompts of
 both passes are guarded by tests against frozen copies, so novel extraction
 stays unchanged. For non-fiction, a term is recorded where the book introduces
 or explains it, not where it only uses it; advice without a named concept is a
-claim about the term it serves, not an entry of its own. Names are written as in
+claim about the term it serves, and something shown only to illustrate a term is
+an example of that term, not an entry of its own. Names are written as in
 running text, and a term explained by means of another gets a relationship to
 it. Its first fact is its definition in the book's sense; claims and
 recommendations are reported as the author's; and `block_summary` states what
@@ -284,9 +285,10 @@ and the composed novel prompt and input are guarded by frozen copies too.
 Summaries of non-fiction books use the same storage and calls with other
 content: the summary of a term or tool is a glossary entry whose first sentence
 is its definition in the book's sense, followed by its two or three main points,
-a typical example, and related terms, in at most 150 words; the story recap is
-the overview "covered so far" (topics and line of argument); and the chapter
-summary comes with up to five key takeaways, stored as a list in
+a typical example, and related terms, in at most 150 words, with a translation
+of a foreign-language name in parentheses; the story recap is the overview
+"covered so far" (topics and line of argument); and the chapter summary comes
+with up to five key takeaways, stored as a list in
 `chapter_summaries.key_points`. Novels have no key takeaways (`NULL`).
 
 ## 7a. Query API

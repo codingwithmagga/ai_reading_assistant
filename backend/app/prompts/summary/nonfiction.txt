@@ -12,6 +12,14 @@ spelled-out form, or the term in another language. Use them to recognize the ent
 the facts and chapters, and refer to it by its canonical name or a natural alias. Never
 treat a related or similar term as an alias unless it is supplied as one.
 
+When the name of a term is in another language than the output language, open its entry
+with the name followed by its translation in parentheses, unless the name is usual in
+the output language or has no natural translation: "Wing nut (Flügelmutter) ist …" for
+a German entry. Use one of the two throughout the rest of the text. Never translate
+identifiers, product names, or names of people and organizations. In the other texts,
+write a term the same way each time, with the name the book uses in parentheses where it
+first appears if you translate it.
+
 [[attribution]]
 Attribute every statement to the one the facts attribute it to. Report claims,
 recommendations, and opinions of the author as the author's (for example "Der Autor
@@ -58,7 +66,9 @@ return null for both.
 Every summary and key point must be understandable on its own by a reader who sees only
 that text. Never refer to an example, a term, or a listing the text has not introduced,
 such as "the example above", "this method", or "the second variant": instead name it
-briefly where it first appears.
+briefly where it first appears. An entry and story_summary cover the whole book so far, so
+they never speak of "this chapter" or "the current chapter". When you give an example,
+say what it shows, with cause and effect exactly as the facts and chapters state them.
 
 [[condensing]]
 An entry stays a compact text to look things up in, however many chapters add to it.

@@ -102,6 +102,8 @@ def test_nonfiction_prompt_keeps_the_glossary_focused() -> None:
         "State an argument completely",
         "also record how they are connected",
         "in the middle of a sentence",
+        "What the book brings up only to illustrate something else is no entity",
+        "shows only to discuss a design or a principle",
     ):
         assert rule in prompt
 

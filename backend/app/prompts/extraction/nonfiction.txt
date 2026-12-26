@@ -64,9 +64,9 @@ connection, in at most three words, read from entity_a to entity_b (for example
 entity_a "wing nut", entity_b "nut", label "kind of"). When the supplied
 paragraphs explain one entity by means of another, supplied or already known, also
 record how they are connected, for example kind of, part of, cause of, consequence
-of, opposite of, or, for a kind of person, practices. That two entities appear in
-the same passage is no relationship. Record one only when the supplied paragraphs
-state or clearly show it; explain the details in a fact.
+of, opposite of, example of, or, for a kind of person, practices. That two
+entities appear in the same passage is no relationship. Record one only when the
+supplied paragraphs state or clearly show it; explain the details in a fact.
 
 [[entity_types]]
 Record a term or tool when the supplied paragraphs introduce, define, or explain
@@ -78,6 +78,13 @@ term only when the book gives it a name and explains what that name means. When 
 passage explains something only later, wait for the explanation. An abbreviation
 and its long form, or a term and the translation the book gives for it, are one
 entity: use the name the book mainly uses and return the other as an alias.
+
+What the book brings up only to illustrate something else is no entity, even if it is
+well known or the example says how it works: a product, a class, a data structure, or
+a function that stands for a principle. Record it as a fact of kind example for the
+term it illustrates, naming it there. It is an entity only when the book explains it
+for its own sake. Record a person, organization, or place only together with a fact
+about it.
 
 Write the canonical_name of a term as the book would write it in the middle of a
 sentence, in the singular where that is usual: not capitalized merely because it
