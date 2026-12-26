@@ -141,6 +141,7 @@ def parse_epub(
     language = _metadata_value(book, "language")
 
     spine_documents: list[_SpineDocument] = []
+    document_titles = _document_titles(navigation_candidates)
     stylesheets = {
         posixpath.normpath(unquote(item.get_name())): parse_code_rules(
             item.get_content().decode("utf-8", errors="replace")
@@ -160,10 +161,16 @@ def parse_epub(
         if not paragraphs:
             continue
 
+        document_path = posixpath.normpath(unquote(item.get_name()))
+        title_text = (
+            _heading_title(body)
+            or document_titles.get(document_path)
+            or posixpath.splitext(posixpath.basename(document_path))[0]
+        )
         spine_documents.append(
             _SpineDocument(
-                path=posixpath.normpath(unquote(item.get_name())),
-                title=_bounded_metadata(_chapter_title(body, item.get_name()), 500) or "",
+                path=document_path,
+                title=_bounded_metadata(title_text, 500) or "",
                 paragraphs=tuple(paragraphs),
                 anchors={name: tuple(positions) for name, positions in anchors.items()},
                 rich_text=tuple(rich_text),
@@ -465,6 +472,22 @@ def _chapters_from_navigation(
             )
             next_position = chapter_end + 1
     return (chapters, "") if chapters else (None, "navigation_has_no_sections")
+
+
+def _document_titles(candidates: tuple[_NavigationCandidate, ...]) -> dict[str, str]:
+    """Return the navigation titles that point to whole documents, by spine path.
+
+    They name documents without a heading, also when the navigation cannot split the
+    book, for example because it lists a cover without text.
+    """
+    titles: dict[str, str] = {}
+    for candidate in candidates:
+        for entry in candidate.entries:
+            reference = _resolve_epub_reference(candidate.path, entry.href)
+            if reference is not None and not reference[1]:
+                path = posixpath.relpath(reference[0], candidate.package_directory or ".")
+                titles.setdefault(path, entry.title)
+    return titles
 
 
 def _chapters_from_spine(spine_documents: list[_SpineDocument]) -> list[ParsedChapter]:
@@ -788,10 +811,6 @@ def _normalize_text(text: str) -> str:
     return _WHITESPACE.sub(" ", text).strip()
 
 
-def _chapter_title(body: BeautifulSoup, fallback: str) -> str:
+def _heading_title(body: Tag | BeautifulSoup) -> str | None:
     heading = body.find(["h1", "h2", "h3", "title"])
-    if heading is not None:
-        text = _normalize_text(heading.get_text(" ", strip=True))
-        if text:
-            return text
-    return fallback.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    return _normalize_text(heading.get_text(" ", strip=True)) or None if heading else None
