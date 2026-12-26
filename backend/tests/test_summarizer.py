@@ -262,10 +262,10 @@ def test_request_for_a_novel_never_mentions_key_points() -> None:
 
 
 def test_nonfiction_prompt_asks_for_glossary_overview_and_key_points() -> None:
-    prompt = summary_system_prompt(BookKind.NONFICTION)
+    prompt = " ".join(summary_system_prompt(BookKind.NONFICTION).split())
 
     assert "{{" not in prompt and "[[" not in prompt
-    assert "the first sentence is a definition" in " ".join(prompt.split())
+    assert "the first sentence is a definition" in prompt
     assert "typical example" in prompt
     assert "related terms" in prompt
     assert '"covered so far"' in prompt
