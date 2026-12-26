@@ -55,6 +55,7 @@ class _ContextEntry:
     aliases: list[str]
     fact_count: int
     mentioned: bool
+    partly_mentioned: bool
     sort_key: tuple[int, int, str, str]
 
 
@@ -77,6 +78,10 @@ def known_entities_at_position(
     An entity is named as the reader knows it at `names_from`, by default `position`. A
     second pass names it as before its block: a name revealed inside the block does not
     resolve for the block's earlier paragraphs.
+
+    When the limit is reached, entries the block mentions by a complete name come first,
+    then the main people, then people it mentions by a part of their name, then the
+    earliest entries.
     """
     book = session.get(Book, book_id)
     if book is None:
@@ -96,13 +101,12 @@ def known_entities_at_position(
             ).all()
         )
 
-    normalized_block = " ".join(block_text.split()).casefold()
     scope_order = {scope.book_id: index for index, scope in enumerate(scopes)}
     entries = [
         _context_entry(
             group,
             fact_counts,
-            normalized_block,
+            block_text,
             scope_order,
             book_id,
             names_from=position if names_from is None else names_from,
@@ -111,21 +115,18 @@ def known_entities_at_position(
     ]
     entries.sort(key=lambda entry: entry.sort_key)
 
-    mentioned = [entry for entry in entries if entry.mentioned]
     main = sorted(
         (entry for entry in entries if entry.entity_type == "person"),
         key=lambda entry: (-entry.fact_count, entry.sort_key),
     )[:main_entity_limit]
-    selected = {id(entry) for entry in mentioned} | {id(entry) for entry in main}
-    if len(selected) < entity_limit:
-        for entry in entries:
-            if len(selected) >= entity_limit:
-                break
-            selected.add(id(entry))
-        chosen = [entry for entry in entries if id(entry) in selected]
-    else:
-        chosen = list({id(entry): entry for entry in mentioned + main}.values())[:entity_limit]
-        chosen.sort(key=lambda entry: entry.sort_key)
+    ranked = [
+        *(entry for entry in entries if entry.mentioned),
+        *main,
+        *(entry for entry in entries if entry.partly_mentioned),
+        *entries,
+    ]
+    chosen = list({id(entry): entry for entry in ranked}.values())[:entity_limit]
+    chosen.sort(key=lambda entry: entry.sort_key)
 
     return [
         KnownEntity(
@@ -144,7 +145,7 @@ _MAX_KNOWN_ALIASES = 100
 def _context_entry(
     group: list[ScopedEntity],
     fact_counts: dict[str, int],
-    normalized_block: str,
+    block_text: str,
     scope_order: dict[str, int],
     current_book_id: str,
     *,
@@ -171,14 +172,16 @@ def _context_entry(
                 seen.add(key)
                 aliases.append(name)
     first = group[0]
+    names = [canonical, *aliases]
+    normalized_block = " ".join(block_text.split()).casefold()
     return _ContextEntry(
         canonical_name=canonical,
         entity_type=primary.entity.type,
         aliases=aliases,
         fact_count=sum(fact_counts.get(member.entity.id, 0) for member in group),
-        mentioned=any(
-            _mentions(normalized_block, name) for name in [canonical, *aliases]
-        ),
+        mentioned=any(_mentions(normalized_block, name) for name in names),
+        partly_mentioned=primary.entity.type == EntityType.PERSON
+        and any(_mentions_part(block_text, name) for name in names),
         sort_key=(
             scope_order[first.scope.book_id],
             first.entity.first_position,
@@ -263,6 +266,41 @@ def _mentions(block_text: str, name: str) -> bool:
         return False
     escaped_name = re.escape(normalized_name)
     return re.search(rf"(?<!\w){escaped_name}(?!\w)", block_text) is not None
+
+
+# Capitalized words of a person's name that many people share: they identify nobody.
+_TITLE_WORDS = frozenset(
+    {
+        "herr", "herrn", "frau", "fräulein", "doktor", "professor", "professorin",
+        "onkel", "tante", "mutter", "vater", "bruder", "schwester", "oma", "opa",
+        "großmutter", "großvater", "vetter", "cousin", "cousine", "könig", "königin",
+        "prinz", "prinzessin", "graf", "gräfin", "baron", "baronin", "kapitän", "meister",
+        "mister", "miss", "mrs", "doctor", "uncle", "aunt", "mother", "father",
+        "brother", "sister", "grandma", "grandpa", "grandmother", "grandfather",
+        "sir", "madam", "madame", "lord", "lady", "king", "queen", "prince", "princess",
+        "count", "countess", "captain", "master", "der", "die", "das", "von", "the",
+    }
+)  # fmt: skip
+_MIN_NAME_PART = 3
+
+
+def _mentions_part(block_text: str, name: str) -> bool:
+    """Whether the block contains a first or last name out of a person's full name.
+
+    The spelling must agree, capital letter included: "Ernst" is not "ernst".
+    """
+    parts = [word.strip(".,'’\"„“»«()") for word in name.split()]
+    distinctive = [
+        re.escape(part)
+        for part in parts
+        if len(part) >= _MIN_NAME_PART
+        and part[0].isupper()
+        and part.casefold() not in _TITLE_WORDS
+    ]
+    if not distinctive:
+        return False
+    # German adds the genitive ending without an apostrophe ("Konrads Hut").
+    return re.search(rf"(?<!\w)(?:{'|'.join(distinctive)})s?(?!\w)", block_text) is not None
 
 
 def persist_block_extraction(
