@@ -290,6 +290,15 @@ def test_nonfiction_entries_stay_compact_instead_of_growing_with_each_chapter() 
     assert "previous story summary, in contrast, is already condensed" in prompt
 
 
+def test_nonfiction_prompt_unifies_foreign_terms_and_avoids_chapter_references() -> None:
+    prompt = " ".join(summary_system_prompt(BookKind.NONFICTION).split())
+
+    assert "the name followed by its translation in parentheses" in prompt
+    assert "Never translate identifiers" in prompt
+    assert 'never speak of "this chapter"' in prompt
+    assert "with cause and effect exactly as" in prompt
+
+
 def _nonfiction_answer(**changes: object) -> str:
     return json.dumps(
         json.loads(VALID) | {"chapter_summary": "Das Kapitel erklärt Tee."} | changes
