@@ -102,8 +102,10 @@ reader shows such a paragraph as a monospace block that scrolls sideways; code
 without a line break wraps like other text. Many books show code only through a
 monospace font in their stylesheets; `epub_code_markup.py` rewrites that markup to
 `code` and `pre` before the text is extracted. A listing set as one paragraph per
-line stays one paragraph per line, and a font set for the whole book or for every
-paragraph does not count as code. Books imported before this keep their old text
+line becomes one `pre`; its indentation is estimated from the paragraphs' left
+margins and text indents. Lines longer than code usually is keep such text as
+paragraphs, and a font set for the whole book or for every paragraph does not
+count as code. Books imported before this keep their old text
 until they are deleted and uploaded again.
 Navigation-derived chapter boundaries apply to newly parsed books. Re-uploading
 an identical EPUB reuses its stored book rather than changing existing reading

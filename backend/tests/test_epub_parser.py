@@ -481,6 +481,47 @@ def test_parser_keeps_the_layout_of_a_styled_listing(css: str, body: str) -> Non
     ]
 
 
+LINE_CSS = """
+p { margin: 0 }
+.l0, .l1, .l2, .star, .gap { font-family: Courier; margin: 0 0 0 4.7% }
+.l1 { text-indent: 4.4% }
+.l2 { margin: 0 0 0 18%; text-indent: -4.5% }
+.star { text-indent: 0.8% }
+.gap { margin-top: 1.3em }
+"""
+
+
+def test_parser_joins_code_lines_set_as_paragraphs_into_one_listing() -> None:
+    chapter = parse_styled_body(
+        LINE_CSS,
+        "<p>Vorher.</p>"
+        '<p class="l0">/**</p>\n<p class="star">* Doku.</p>\n<p class="star">*/</p>'
+        '<p class="l0">if a:</p><p class="l1">if <i>b</i>:</p>'
+        '<p class="l2" id="line">c()</p><p class="gap">d()</p>'
+        '<p class="l0">&#160;</p><p class="l0">&#160;&#160;e()</p>'
+        "<p>Nachher.</p>",
+    )
+
+    listing = "/**\n * Doku.\n */\nif a:\n    if b:\n        c()\n\nd()\n\n  e()"
+    assert chapter.paragraphs == ("Vorher.", listing, "Nachher.")
+    assert chapter.rich_text is not None
+    assert chapter.rich_text[1] == [
+        {"text": listing[: listing.index("b:")], "code": True},
+        {"text": "b", "italic": True, "code": True},
+        {"text": listing[listing.index("b:") + 1 :], "code": True},
+    ]
+
+
+def test_parser_keeps_a_single_code_line_and_long_typewriter_text_as_paragraphs() -> None:
+    letter = "Lieber Leser, " * 12
+    chapter = parse_styled_body(
+        LINE_CSS,
+        f'<p class="l1">a()</p><p>Text.</p><p class="l0">{letter}</p><p class="l0">Gruß</p>',
+    )
+
+    assert chapter.paragraphs == ("a()", "Text.", letter.strip(), "Gruß")
+
+
 @pytest.mark.parametrize(
     "css",
     [
