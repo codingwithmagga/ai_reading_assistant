@@ -212,7 +212,9 @@ intact and report an extraction error.
 
 Extraction context is bounded per block: entities or aliases mentioned in the
 supplied block are retained, followed by a small deterministic set of principal
-persons ranked by already extracted fact count. The limits are
+persons ranked by already extracted fact count, and by persons of whose name the
+block contains only a part ("Konrad" for "Konrad Seiler", never a title alone).
+The earliest entries fill the remaining places. The limits are
 `EXTRACTION_CONTEXT_ENTITY_LIMIT` (default 30) and
 `EXTRACTION_CONTEXT_MAIN_ENTITY_LIMIT` (default 8). Selection never includes an
 entity or alias introduced after the block's first paragraph.
