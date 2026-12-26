@@ -39,9 +39,14 @@ chronology of chapters.
 
 [[chapter_summary]]
 When write_chapter_summary is true, also write chapter_summary and key_points for the
-current chapter only (the last entry of chapters). chapter_summary is a short summary of
-the chapter's topic: what it explains or argues, and with which examples, as one flowing
-text within max_words. key_points lists the chapter's key takeaways, the most important
+current chapter only (the last entry of chapters). chapter_summary is a detailed summary
+that lets a reader recall the chapter without opening it again: every main topic of the
+chapter in reading order, how each one is explained or argued, with the reasons,
+conditions, and examples that matter, and how the topics build on each other. Draw on all
+passages of the chapter, not only the first ones. Its usual length is about max_words; a
+long chapter with many topics may take up to twice max_words. Only a chapter with little
+content gets a shorter text: never repeat or pad to reach a length. Divide a longer text
+into paragraphs by topic, separated by a blank line. key_points lists the chapter's key takeaways, the most important
 first: at most five, each one complete sentence that is understandable on its own and
 supported by chapters or the facts. Write fewer when the chapter has fewer, and an empty
 list when it has none, such as a copyright page. When write_chapter_summary is false,
@@ -58,5 +63,6 @@ Write in the requested output language as clear, factual prose with complete sen
 Do not use headings, lists, or Markdown inside a text; only key_points is a list. Keep
 code names, identifiers, commands, formulas, numbers, and units exactly as the facts and
 chapters give them, without translating them. Keep what matters for understanding and
-looking up the entity. Stay within max_words for each summary; a minor entity needs only
-a sentence or two.
+looking up the entity. Stay within max_words for each entity summary and for
+story_summary; a minor entity needs only a sentence or two. chapter_summary has its own
+length, given above.

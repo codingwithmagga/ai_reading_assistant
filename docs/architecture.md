@@ -410,7 +410,9 @@ entity.
   (`app/prompt_composition.py`), from `app/prompts/summary/core.txt` and
   `app/prompts/summary/<kind>.txt`; `SummaryProfile` in `app/summarizer.py` holds
   each kind's section, answer schema, and output shape. The novel prompt, input,
-  and schema are unchanged. For non-fiction, `NonfictionChapterSummaries` adds
+  and schema are unchanged. A non-fiction chapter summary is meant to be detailed:
+  about `SUMMARY_MAX_WORDS` long, up to twice that for a long chapter, in
+  paragraphs separated by a blank line. For non-fiction, `NonfictionChapterSummaries` adds
   `key_points`: a list of at most five takeaways, required (possibly empty)
   whenever a chapter summary is requested and otherwise null, stored in the
   nullable JSON column `chapter_summaries.key_points`. `chapter-overview` returns

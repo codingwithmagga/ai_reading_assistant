@@ -270,6 +270,8 @@ def test_nonfiction_prompt_asks_for_glossary_overview_and_key_points() -> None:
     assert "related terms" in prompt
     assert '"covered so far"' in prompt
     assert "key_points lists the chapter's key takeaways" in prompt
+    assert "chapter_summary is a detailed summary" in prompt
+    assert "up to twice max_words" in prompt
     # Story-only instructions stay out, the shared safety rules stay in.
     assert "narrat" not in prompt
     assert "maiden name" not in prompt

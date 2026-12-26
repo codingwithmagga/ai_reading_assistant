@@ -442,6 +442,22 @@ describe("Content views", () => {
     expect(screen.getByText(/the traveler \(Band 1 \(Band Eins\)\)/)).toBeVisible();
   });
 
+  it("shows a long chapter summary in paragraphs", async () => {
+    vi.mocked(api.getChapterOverview).mockResolvedValue({
+      position: 4,
+      chapters: [
+        {
+          ...overview.chapters[0],
+          summary: "The chapter explains keys.\n\nIt then compares locks.",
+        },
+      ],
+    });
+    await openView("Kapitel");
+
+    expect(await screen.findByText("The chapter explains keys.")).toBeVisible();
+    expect(screen.getByText("It then compares locks.")).toBeVisible();
+  });
+
   it("labels the chapters of earlier volumes and offers no source jump for them", async () => {
     const earlier = { book_id: "book-0", book_title: "Band Eins", series_volume: 1 };
     vi.mocked(api.getChapterOverview).mockResolvedValue({

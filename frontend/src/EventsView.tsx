@@ -10,6 +10,7 @@ import {
   NotesLoadError,
   SinceSummary,
   SummaryList,
+  SummaryParagraphs,
 } from "./noteBlocks";
 import { notesSinceSummary } from "./summaries";
 import { ExpandedSections } from "./useExpandedSections";
@@ -214,7 +215,7 @@ function ChapterSummaries({
           initiallyExpanded={order === summaries.length - 1}
           sections={sections}
         >
-          <p>{summary.text}</p>
+          <SummaryParagraphs text={summary.text} />
         </CollapsibleSection>
       ))}
     </section>
