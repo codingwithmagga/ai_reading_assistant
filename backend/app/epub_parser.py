@@ -10,8 +10,10 @@ from zipfile import BadZipFile, ZipFile
 
 from bs4 import BeautifulSoup, Comment, NavigableString, Tag
 from bs4.element import PageElement
-from ebooklib import ITEM_DOCUMENT, epub
+from ebooklib import ITEM_DOCUMENT, ITEM_STYLE, epub
 from ebooklib.exceptions import EpubException
+
+from app.epub_code_markup import CODE_TAGS, CssRule, mark_styled_code, parse_code_rules
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,11 @@ _FONT_OBFUSCATION_ALGORITHMS = {
     "http://ns.adobe.com/pdf/enc#RC",
 }
 _BLOCK_TAGS = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "li"}
+# Text in these tags belongs to the sentence around it.
+_INLINE_TAGS = CODE_TAGS | {
+    "a", "abbr", "b", "big", "cite", "del", "dfn", "em", "font", "i", "ins", "mark", "q",
+    "s", "small", "span", "strike", "strong", "sub", "sup", "u", "var",
+}  # fmt: skip
 _WHITESPACE = re.compile(r"\s+")
 _LEADING_BLANK_LINES = re.compile(r"\A(?:[^\S\n]*\n)+")
 
@@ -134,13 +141,20 @@ def parse_epub(
     language = _metadata_value(book, "language")
 
     spine_documents: list[_SpineDocument] = []
+    stylesheets = {
+        posixpath.normpath(unquote(item.get_name())): parse_code_rules(
+            item.get_content().decode("utf-8", errors="replace")
+        )
+        for item in book.get_items_of_type(ITEM_STYLE)
+    }
 
     for idref, _linear in book.spine:
         item = book.get_item_with_id(idref)
         if item is None or item.get_type() != ITEM_DOCUMENT:
             continue
 
-        soup = BeautifulSoup(item.get_content(), "lxml")
+        soup = BeautifulSoup(item.content, "lxml")
+        mark_styled_code(soup, _document_rules(soup, item.get_name(), stylesheets))
         body = soup.body or soup
         paragraphs, rich_text, anchors = _extract_paragraphs_and_anchors(body)
         if not paragraphs:
@@ -182,6 +196,21 @@ def parse_epub(
         language=_bounded_metadata(language, 32),
         chapters=tuple(parsed_chapters),
     )
+
+
+def _document_rules(
+    soup: BeautifulSoup, document_name: str, stylesheets: dict[str, tuple[CssRule, ...]]
+) -> list[CssRule]:
+    """Return the code-related CSS rules of a document in the order they apply."""
+    rules: list[CssRule] = []
+    for element in soup.find_all(["link", "style"]):
+        if element.name == "style":
+            rules.extend(parse_code_rules(element.string or ""))
+            continue
+        reference = _resolve_epub_reference(unquote(document_name), str(element.get("href", "")))
+        if reference is not None:
+            rules.extend(stylesheets.get(reference[0], ()))
+    return rules
 
 
 def _read_navigation_candidates(
@@ -546,15 +575,15 @@ def _extract_paragraphs_and_anchors(
 ) -> tuple[list[str], list[list[dict[str, object]] | None], dict[str, list[int]]]:
     paragraphs: list[str] = []
     rich_text: list[list[dict[str, object]] | None] = []
-    fragments: list[str] = []
     anchors: dict[str, list[int]] = {}
+    # Text outside of block tags is collected here until its paragraph ends.
+    inline_run = Tag(name="p")
 
     def flush() -> None:
-        text = _normalize_text(" ".join(fragments))
-        if text:
-            paragraphs.append(text)
-            rich_text.append(None)
-        fragments.clear()
+        nonlocal inline_run
+        finished_run, inline_run = inline_run, Tag(name="p")
+        if finished_run.contents:
+            add_paragraph(finished_run)
 
     def record_anchors(element: Tag, paragraph_index: int | None = None) -> None:
         index = len(paragraphs) if paragraph_index is None else paragraph_index
@@ -565,12 +594,27 @@ def _extract_paragraphs_and_anchors(
             if isinstance(name, str) and name:
                 anchors.setdefault(name, []).append(index)
 
+    def add_paragraph(element: Tag) -> None:
+        paragraph_index = len(paragraphs)
+        record_anchors(element)
+        for descendant in element.find_all(True):
+            record_anchors(descendant, paragraph_index)
+        inline_segments = _extract_inline_segments(element)
+        if inline_segments is not None:
+            text = "".join(str(segment["text"]) for segment in inline_segments)
+            if element.name != "pre":
+                text = _normalize_text(text)
+        else:
+            text = _normalize_text(element.get_text(" ", strip=True))
+        if text:
+            paragraphs.append(text)
+            rich_text.append(inline_segments)
+
     def visit(element: Tag | NavigableString) -> None:
         if isinstance(element, Comment):
             return
         if isinstance(element, NavigableString):
-            if element.strip():
-                fragments.append(str(element).strip())
+            inline_run.append(copy(element))
             return
         if element.name in {"script", "style"}:
             return
@@ -578,50 +622,41 @@ def _extract_paragraphs_and_anchors(
             flush()
             record_anchors(element)
             return
-        is_listing = element.name == "pre"
         # A listing inside a list item or quote needs its own paragraph to keep its layout.
-        if element.name in _BLOCK_TAGS and (is_listing or element.find("pre") is None):
-            flush()
-            paragraph_index = len(paragraphs)
-            record_anchors(element)
-            for descendant in element.find_all(True):
-                record_anchors(descendant, paragraph_index)
-            inline_segments = _extract_inline_segments(element)
-            if inline_segments is not None:
-                text = "".join(str(segment["text"]) for segment in inline_segments)
-                if not is_listing:
-                    text = _normalize_text(text)
-            else:
-                text = _normalize_text(element.get_text(" ", strip=True))
-            if text:
-                paragraphs.append(text)
-                rich_text.append(inline_segments)
-            return
         if element.name in _BLOCK_TAGS:
             flush()
-            record_anchors(element)
-            visit_around_listings(element)
+            if element.name == "pre" or element.find("pre") is None:
+                add_paragraph(element)
+            else:
+                record_anchors(element)
+                visit_around_listings(element)
+            return
+        if element.name in _INLINE_TAGS and all(
+            descendant.name in _INLINE_TAGS for descendant in element.find_all(True)
+        ):
+            inline_run.append(copy(element))
             return
         if element.name == "div":
             flush()
+        elif element.name not in _INLINE_TAGS:
+            inline_run.append(" ")
         record_anchors(element)
         for child in element.children:
             if isinstance(child, (Tag, NavigableString)):
                 visit(child)
         if element.name == "div":
             flush()
+        elif element.name not in _INLINE_TAGS:
+            inline_run.append(" ")
 
     def visit_around_listings(element: Tag) -> None:
         """Visit a block that holds a listing; text beside it forms own paragraphs."""
-        inline_run = Tag(name="p")
         for child in element.children:
             if _is_inline(child):
                 inline_run.append(copy(child))
                 continue
-            visit(inline_run)
-            inline_run = Tag(name="p")
+            flush()
             visit(child)
-        visit(inline_run)
         flush()
 
     visit(body)
@@ -655,7 +690,7 @@ def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
             styles["underline"] = True
         if tag_name in {"s", "del", "strike"}:
             styles["strike"] = True
-        if tag_name in {"code", "tt"}:
+        if tag_name in CODE_TAGS:
             styles["code"] = True
         if tag_name == "sub":
             styles["sub"] = True

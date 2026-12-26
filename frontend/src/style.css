@@ -315,10 +315,28 @@ body {
   white-space: pre-wrap;
 }
 
+.reader-text article pre,
+.reader-text article code {
+  /* Mixed from the text color, so it fits every reading background. */
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 4px;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+.reader-text article code {
+  padding: 0.1em 0.3em;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+  /* Keeps the background complete where code wraps to the next line. */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 .reader-text article pre {
   margin: 0 0 1em;
+  padding: var(--space-2);
   overflow-x: auto;
-  font-family: ui-monospace, monospace;
+  border-left: 3px solid color-mix(in srgb, currentColor 35%, transparent);
   font-size: calc(var(--reader-font-size) * 0.9);
   line-height: 1.5;
   tab-size: 4;
@@ -326,6 +344,8 @@ body {
 }
 
 .reader-text article pre code {
+  padding: 0;
+  background: none;
   font: inherit;
 }
 

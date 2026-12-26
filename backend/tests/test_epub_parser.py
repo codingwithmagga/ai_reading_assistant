@@ -399,6 +399,111 @@ def test_parser_keeps_formatted_text_around_a_nested_code_listing() -> None:
     )
 
 
+def parse_styled_body(css: str, body: str) -> ParsedChapter:
+    book = epub.EpubBook()
+    book.set_identifier("styled-book")
+    book.set_title("Buch")
+    book.add_item(
+        epub.EpubItem("css", "Styles/main.css", media_type="text/css", content=css.encode())
+    )
+    chapter = epub.EpubHtml(uid="one", file_name="Text/eins.xhtml", content="<p>x</p>")
+    book.add_item(chapter)
+    book.spine = ["one"]
+    book.add_item(epub.EpubNcx())
+    book.add_item(epub.EpubNav())
+    output = BytesIO()
+    epub.write_epub(output, book)
+    document = (
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Buch</title>'
+        '<link rel="stylesheet" type="text/css" href="../Styles/main.css"/></head>'
+        f"<body>{body}</body></html>"
+    )
+    return parse_epub(
+        rewrite_epub(output.getvalue(), {"EPUB/Text/eins.xhtml": document.encode()})
+    ).chapters[0]
+
+
+INLINE_CODE = [{"text": "Nutze "}, {"text": "print()", "code": True}, {"text": "."}]
+
+
+@pytest.mark.parametrize(
+    ("css", "body"),
+    [
+        (
+            ".c1 { font-family: 'Courier New', serif }",
+            '<p>Nutze <span class="c1">print()</span>.</p>',
+        ),
+        ("p .c1 { font: 0.9em monospace }", '<p>Nutze <span class="c1">print()</span>.</p>'),
+        (
+            "/* x */ @import 'a.css'; @media all { .a, .c1 { font-family: UbuntuMono } }",
+            '<p>Nutze <span class="c1">print()</span>.</p>',
+        ),
+        ("", '<p>Nutze <span style="font-family: Consolas">print()</span>.</p>'),
+        ("", '<p>Nutze <span class="inline-code">print()</span>.</p>'),
+        ("", "<p>Nutze <kbd>print()</kbd>.</p>"),
+        ("", "<div>Nutze <code>print()</code>.</div>"),
+    ],
+)
+def test_parser_marks_code_in_a_sentence(css: str, body: str) -> None:
+    chapter = parse_styled_body(css, body)
+
+    assert chapter.paragraphs == ("Nutze print().",)
+    assert chapter.rich_text == (INLINE_CODE,)
+
+
+@pytest.mark.parametrize(
+    ("css", "body"),
+    [
+        (
+            ".c { font-family: Courier }",
+            '<p class="c">if a:<br/>\n&#160;&#160;<b>b</b>()<br/>\nc()</p>',
+        ),
+        (
+            ".c { font-family: Courier }",
+            '<p><span class="c">if a:<br/>&#160;&#160;<b>b</b>()</span><br/>'
+            '<span class="c">c()</span></p>',
+        ),
+        (
+            ".c { font-family: Courier; white-space: pre-wrap }",
+            '<div class="c">if a:\n  <b>b</b>()\nc()\n</div>',
+        ),
+    ],
+)
+def test_parser_keeps_the_layout_of_a_styled_listing(css: str, body: str) -> None:
+    chapter = parse_styled_body(css, f"<p>Vorher.</p>{body}<p>Nachher.</p>")
+
+    assert chapter.paragraphs == ("Vorher.", "if a:\n  b()\nc()", "Nachher.")
+    assert chapter.rich_text is not None
+    assert chapter.rich_text[1] == [
+        {"text": "if a:\n  ", "code": True},
+        {"text": "b", "bold": True, "code": True},
+        {"text": "()\nc()", "code": True},
+    ]
+
+
+@pytest.mark.parametrize(
+    "css",
+    [
+        "body { font-family: Courier }",
+        "p { font-family: Courier }",
+        ".x { font-family: 'Monotype Corsiva' }",
+        ".x { font-family: Courier } p.x { font-family: Georgia }",
+        ".x::first-letter { font-family: Courier }",
+    ],
+)
+def test_parser_does_not_take_the_book_font_for_code(css: str) -> None:
+    document = parse_styled_body(css, '<p class="x">Text<br/>weiter.</p>')
+
+    assert document.rich_text == (None,)
+    assert document.paragraphs == ("Text weiter.",)
+
+
+def test_parser_keeps_table_cells_apart_next_to_formatted_text() -> None:
+    chapter = parse_body("<table><tr><td><b>Eins</b></td><td>Zwei</td></tr></table>")
+
+    assert chapter.paragraphs == ("Eins Zwei",)
+
+
 def test_parser_rejects_non_epub_and_empty_input() -> None:
     with pytest.raises(EpubParsingError, match="leer"):
         parse_epub(b"")
