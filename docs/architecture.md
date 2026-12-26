@@ -441,7 +441,10 @@ entity.
 - Condensing: the prompt treats a previous summary as already condensed. It is
   kept largely intact and extended, and older parts are shortened only when the
   length limit would otherwise be exceeded, so early chapters are not
-  re-compressed with every chapter.
+  re-compressed with every chapter. The entries of non-fiction are the exception:
+  their section (`[[condensing]]`) limits them to about 100, at most 150 words and
+  asks to weigh the points anew instead of appending, so that a term every chapter
+  mentions does not grow into a list. The facts below the entry stay complete.
 - Failures: an answer that stays invalid after `OPENAI_MAX_ATTEMPTS`
   (`InvalidSummaryOutputError`) marks the chapter's checkpoint as skipped and
   the job continues; because input is "everything newer than the latest

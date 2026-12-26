@@ -146,7 +146,7 @@ _NONFICTION_PROFILE = ExtractionProfile(
                 "entity_b_name": "canonical name",
                 "label": (
                     "lasting connection from entity_a to entity_b in at most three words, "
-                    "such as part of, kind of, builds on, alternative to"
+                    "such as part of, kind of, cause of, consequence of, alternative to"
                 ),
             }
         ],

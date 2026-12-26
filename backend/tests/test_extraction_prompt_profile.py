@@ -91,6 +91,21 @@ def test_every_type_and_kind_of_nonfiction_is_explained_and_offered() -> None:
         assert f"\n- {value}: " in prompt
 
 
+def test_nonfiction_prompt_keeps_the_glossary_focused() -> None:
+    prompt = " ".join(
+        extraction_system_prompt(BookKind.NONFICTION, BookSubject.PROGRAMMING).split()
+    )
+
+    for rule in (
+        "is no term either: record it as a claim about the term it serves",
+        "Choose the most specific entity a statement explains",
+        "State an argument completely",
+        "also record how they are connected",
+        "in the middle of a sentence",
+    ):
+        assert rule in prompt
+
+
 def test_output_shape_of_nonfiction_asks_for_no_story() -> None:
     shape = json.loads(_programming_input())["required_output_shape"]
 

@@ -264,26 +264,30 @@ untrusted text, known entities, names, aliases, self-contained facts) whose
 slots are filled by the section of the book's kind (`fiction` or `nonfiction`),
 followed for non-fiction by the section of its subject. The instruction of the
 second pass is worded per kind in the same way. The composed novel prompts of
-both passes are guarded by tests against frozen copies, so novel extraction stays
-unchanged. For non-fiction, a term is recorded where the book introduces or
-explains it, not where it only uses it; its first fact is its definition in the
-book's sense; claims and recommendations are reported as the author's; and
-`block_summary` states what the passage explains. Only the subject `programming`
-has a section so far. Until a subject has one (`finance`), extraction work for
-its books is refused: `POST /books/{id}/extraction-jobs`, `/re-extraction` (also
-with a new `kind` and `subject`, before anything is discarded), `.../resume`, and
-`.../retry-skipped` answer HTTP 409 `book_kind_not_supported`, and a worker that
-meets such a book (for example from a restored backup) ends the job in `error`
-with the code `UnsupportedBookKindError`.
+both passes are guarded by tests against frozen copies, so novel extraction
+stays unchanged. For non-fiction, a term is recorded where the book introduces
+or explains it, not where it only uses it; advice without a named concept is a
+claim about the term it serves, not an entry of its own. Names are written as in
+running text, and a term explained by means of another gets a relationship to
+it. Its first fact is its definition in the book's sense; claims and
+recommendations are reported as the author's; and `block_summary` states what
+the passage explains. Only the subject `programming` has a section so far. Until
+a subject has one (`finance`), extraction work for its books is refused: `POST
+/books/{id}/extraction-jobs`, `/re-extraction` (also with a new `kind` and
+`subject`, before anything is discarded), `.../resume`, and `.../retry-skipped`
+answer HTTP 409 `book_kind_not_supported`, and a worker that meets such a book
+(for example from a restored backup) ends the job in `error` with the code
+`UnsupportedBookKindError`.
 
-The summary system prompt is composed the same way (`fiction`, `nonfiction`), and
-the composed novel prompt and input are guarded by frozen copies too. Summaries of
-non-fiction books use the same storage and calls with other content: the summary
-of a term or tool is a glossary entry whose first sentence is its definition in
-the book's sense, followed by its use in the book, a typical example, and related
-terms; the story recap is the overview "covered so far" (topics and line of
-argument); and the chapter summary comes with up to five key takeaways, stored as
-a list in `chapter_summaries.key_points`. Novels have no key takeaways (`NULL`).
+The summary system prompt is composed the same way (`fiction`, `nonfiction`),
+and the composed novel prompt and input are guarded by frozen copies too.
+Summaries of non-fiction books use the same storage and calls with other
+content: the summary of a term or tool is a glossary entry whose first sentence
+is its definition in the book's sense, followed by its two or three main points,
+a typical example, and related terms, in at most 150 words; the story recap is
+the overview "covered so far" (topics and line of argument); and the chapter
+summary comes with up to five key takeaways, stored as a list in
+`chapter_summaries.key_points`. Novels have no key takeaways (`NULL`).
 
 ## 7a. Query API
 
@@ -344,7 +348,8 @@ a list in `chapter_summaries.key_points`. Novels have no key takeaways (`NULL`).
 - UI: persons, lookup results, and "What has happened so far" show the
   summaries first, then the notes of the current book after its summary ("New
   since the summary"), and keep all facts or events with source excerpts in a
-  collapsed "Show text evidence" block. Entries without a summary keep the
+  collapsed "Show text evidence" block. Without notes after the summary, a novel says
+  so and non-fiction leaves the section out. Entries without a summary keep the
   plain fact list. A collapsed person shows the first sentence of its
   summary. "What has happened so far" also lists the chapter summaries as
   collapsible blocks, the latest one open.

@@ -232,6 +232,36 @@ describe("glossary", () => {
     expect(screen.getByText("binder fills Slot")).toBeInTheDocument();
   });
 
+  it.each([
+    ["leaves the section out of a glossary entry", guide, "Glossar", /^Slot/, 0],
+    ["still says so for a novel", novel, "Personen", /^Ada Quill/, 1],
+  ] as const)("without news since the summary %s", async (_, book, view, entry, count) => {
+    vi.mocked(api.getBookEntities).mockResolvedValue([
+      slot,
+      { ...ada, summaries: slot.summaries },
+    ]);
+    await openReader(book);
+    openView(view);
+
+    fireEvent.click(await screen.findByRole("button", { name: entry }));
+
+    await screen.findByText("Stand: Ende von Chapter 0");
+    expect(screen.queryAllByText("Neu seit der Zusammenfassung")).toHaveLength(count);
+    expect(screen.queryAllByText("Seitdem nichts Neues.")).toHaveLength(count);
+  });
+
+  it("keeps the notes learned since the summary", async () => {
+    vi.mocked(api.getBookEntities).mockResolvedValue([
+      { ...binder, summaries: slot.summaries },
+    ]);
+    await openReader();
+    openView("Glossar");
+
+    fireEvent.click(await screen.findByRole("button", { name: /^binder/ }));
+
+    expect(await screen.findByText("Neu seit der Zusammenfassung")).toBeInTheDocument();
+  });
+
   it("says so when nothing has been explained yet", async () => {
     vi.mocked(api.getBookEntities).mockResolvedValue([ada]);
     vi.mocked(api.getChapterOverview).mockResolvedValue({ position: 1, chapters: [] });
