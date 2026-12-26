@@ -81,6 +81,9 @@ class ExtractionStopped(Exception):
 # Error code of a job that was cancelled with its notes kept; the UI shows it as cancelled.
 CANCELLED_ERROR_CODE = "ExtractionCancelled"
 
+# Keeps the text before a block small next to the block when its paragraphs are long.
+_MAX_PRECEDING_CHARACTERS = 2_000
+
 
 class ChapterExtractor(Protocol):
     def extract_with_usage(
@@ -92,6 +95,7 @@ class ChapterExtractor(Protocol):
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
         second_pass: SecondPassContext | None = None,
+        preceding_paragraphs: Sequence[str] = (),
     ) -> ExtractionResponse: ...
 
 
@@ -620,6 +624,9 @@ def _process_chapters(
                 entity_limit=settings.extraction_context_entity_limit,
                 main_entity_limit=settings.extraction_context_main_entity_limit,
             )
+            preceding_paragraphs = _preceding_paragraphs(
+                paragraph_map[chapter.id], block, settings
+            )
             try:
                 response = extractor.extract_with_usage(
                     kind=BookKind(book.kind),
@@ -630,6 +637,7 @@ def _process_chapters(
                         for index, paragraph in enumerate(block)
                     ],
                     known_entities=known_entities,
+                    preceding_paragraphs=preceding_paragraphs,
                 )
             except InvalidExtractionOutputError as error:
                 # The answer stays unusable; the block yields no notes and the job goes on.
@@ -665,7 +673,13 @@ def _process_chapters(
                 if settings.extraction_second_pass:
                     _renew_lease(session, job, worker_id, settings)
                     second = _extract_second_pass(
-                        session, extractor, book, chapter, block, settings
+                        session,
+                        extractor,
+                        book,
+                        chapter,
+                        block,
+                        settings,
+                        preceding_paragraphs,
                     )
                     second_yield, second_skipped = second.item_yield, second.skipped
                     dropped_items += second.dropped_items
@@ -752,6 +766,7 @@ def _extract_second_pass(
     chapter: Chapter,
     block: list[Paragraph],
     settings: Settings,
+    preceding_paragraphs: Sequence[str],
 ) -> _SecondPass:
     """Ask for the important facts of the paragraphs the first pass left without one (#196).
 
@@ -822,6 +837,7 @@ def _extract_second_pass(
             paragraphs=paragraphs,
             known_entities=known_entities,
             second_pass=second_pass,
+            preceding_paragraphs=preceding_paragraphs,
         )
     except InvalidExtractionOutputError as error:
         # The first pass stays stored; only the additions of this answer are lost.
@@ -943,6 +959,32 @@ def _make_blocks(paragraphs: Sequence[Paragraph], settings: Settings) -> list[li
     if current:
         blocks.append(current)
     return blocks
+
+
+def _preceding_paragraphs(
+    chapter_paragraphs: Sequence[Paragraph], block: Sequence[Paragraph], settings: Settings
+) -> list[str]:
+    """The last texts of the chapter before the block, in reading order (#221).
+
+    A paragraph that does not fit the character limit ends the selection, so the texts
+    always reach up to the block without a gap.
+    """
+    before = [
+        paragraph.text
+        for paragraph in chapter_paragraphs
+        if paragraph.position < block[0].position
+    ]
+    texts: list[str] = []
+    characters = 0
+    for text in reversed(before):
+        characters += len(text)
+        if (
+            len(texts) == settings.extraction_preceding_paragraphs
+            or characters > _MAX_PRECEDING_CHARACTERS
+        ):
+            break
+        texts.append(text)
+    return texts[::-1]
 
 
 def _item_yield_json(item_yield: ExtractionYield | None) -> str | None:

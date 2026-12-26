@@ -32,8 +32,8 @@ are touched) and mirror the Copilot instructions in `.github/instructions/`:
 - Filter data in the backend before returning it. Do not fetch later content
   and attempt to hide it in the frontend.
 - During extraction, process chapters in reading order. Give the model only
-  the supplied chapter text and previously known entities; never expose later
-  chapters.
+  the supplied chapter text (including a few paragraphs before the block, for
+  understanding only) and previously known entities; never expose later chapters.
 - Calculate positions server-side from validated paragraph references. Do not
   trust model-provided positions.
 - Facts must be evidence-based and include a short source excerpt and chapter

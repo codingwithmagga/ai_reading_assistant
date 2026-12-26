@@ -1,5 +1,5 @@
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from openai.types.responses import ResponseInputParam
@@ -98,8 +98,13 @@ class OpenAIChapterExtractor:
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
         second_pass: SecondPassContext | None = None,
+        preceding_paragraphs: Sequence[str] = (),
     ) -> ExtractionResponse:
-        """Extract a block; with `second_pass` it is the block's second pass."""
+        """Extract a block; with `second_pass` it is the block's second pass.
+
+        `preceding_paragraphs` is the text right before the block. The model only reads it:
+        references and evidence are resolved against `paragraphs` alone.
+        """
         system_prompt = extraction_system_prompt(
             kind,
             subject,
@@ -114,6 +119,7 @@ class OpenAIChapterExtractor:
             known_entities=known_entities,
             output_language=self._settings.app_output_language,
             second_pass=second_pass,
+            preceding_paragraphs=preceding_paragraphs,
         )
         base_input: ResponseInputParam = [
             {"role": "system", "content": system_prompt},
