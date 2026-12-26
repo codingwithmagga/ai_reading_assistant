@@ -99,8 +99,12 @@ Text separated by HTML line breaks is also parsed in reading order.
 A `pre` block is one paragraph that keeps its line breaks and indentation, also
 inside a list item or quote; all its rich-text segments are marked as code. The
 reader shows such a paragraph as a monospace block that scrolls sideways; code
-without a line break wraps like other text. Books imported before this keep
-their flattened listings until they are deleted and uploaded again.
+without a line break wraps like other text. Many books show code only through a
+monospace font in their stylesheets; `epub_code_markup.py` rewrites that markup to
+`code` and `pre` before the text is extracted. A listing set as one paragraph per
+line stays one paragraph per line, and a font set for the whole book or for every
+paragraph does not count as code. Books imported before this keep their old text
+until they are deleted and uploaded again.
 Navigation-derived chapter boundaries apply to newly parsed books. Re-uploading
 an identical EPUB reuses its stored book rather than changing existing reading
 positions or extraction checkpoints. Backups still require an exact chapter
