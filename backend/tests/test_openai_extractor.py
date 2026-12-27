@@ -13,7 +13,7 @@ from app.openai_extractor import (
     OpenAIChapterExtractor,
     ResponsesAPI,
 )
-from app.schemas import BookKind
+from app.schemas import BookKind, BookSubject
 
 VALID_OUTPUT = json.dumps(
     {
@@ -512,3 +512,94 @@ def test_connection_retries_do_not_consume_validation_attempts() -> None:
     _extract(_connection_extractor(responses, []))
 
     assert responses.calls == 2
+
+
+ENGLISH_FACT = "The author recommends that the module hides what it knows."
+GERMAN_FACT = "Der Autor empfiehlt, dass das Modul sein Wissen nicht zeigt."
+
+
+def _module_answer(*texts: str) -> str:
+    return json.dumps(
+        {
+            "entities": [],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "module",
+                    "text": text,
+                    "paragraph_ref": "p0",
+                    "source_excerpt": "hides what it knows",
+                    "kind": "claim",
+                }
+                for text in texts
+            ],
+            "relationships": [],
+        }
+    )
+
+
+def _extract_module(extractor: OpenAIChapterExtractor, kind: BookKind = BookKind.NONFICTION):
+    nonfiction = kind is BookKind.NONFICTION
+    return extractor.extract_with_usage(
+        kind=kind,
+        subject=BookSubject.PROGRAMMING if nonfiction else None,
+        chapter_title="Modules",
+        paragraphs=[ChapterParagraph(reference="p0", text="A module hides what it knows.")],
+        known_entities=[
+            KnownEntity(
+                canonical_name="module",
+                entity_type=EntityType.TERM if nonfiction else EntityType.PERSON,
+            )
+        ],
+    )
+
+
+def test_nonfiction_facts_in_the_wrong_language_are_requested_again() -> None:
+    responses = FakeResponses([_module_answer(ENGLISH_FACT), _module_answer(GERMAN_FACT)])
+
+    result = _extract_module(_extractor(responses))
+
+    assert [fact.text for fact in result.extraction.facts] == [GERMAN_FACT]
+    assert len(responses.requests) == 2
+    assert "in German" in responses.requests[1]["input"][-1]["content"]
+    assert (result.input_tokens, result.output_tokens) == (24, 10)
+
+
+@pytest.mark.parametrize(
+    ("outputs", "max_attempts"),
+    [
+        ([_module_answer(ENGLISH_FACT)], 1),
+        ([_module_answer(ENGLISH_FACT)] * 2, 3),
+        ([_module_answer(ENGLISH_FACT), "{}", "{}"], 3),
+    ],
+    ids=["no attempt left", "foreign again", "invalid afterwards"],
+)
+def test_foreign_facts_are_kept_when_asking_again_does_not_help(
+    outputs: list[str], max_attempts: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    responses = FakeResponses(outputs)
+
+    result = _extract_module(_extractor(responses, max_attempts=max_attempts))
+
+    assert [fact.text for fact in result.extraction.facts] == [ENGLISH_FACT]
+    assert len(responses.requests) == len(outputs)
+    assert result.input_tokens == 12 * len(outputs)
+    assert "not in the output language" in caplog.text
+
+
+def test_a_single_foreign_fact_is_not_worth_another_request() -> None:
+    responses = FakeResponses([_module_answer(ENGLISH_FACT, GERMAN_FACT)])
+
+    _extract_module(_extractor(responses))
+
+    assert len(responses.requests) == 1
+
+
+def test_novel_answers_are_not_checked_for_their_language() -> None:
+    answer = _module_answer(ENGLISH_FACT).replace('"claim"', '"description"')
+    responses = FakeResponses([answer])
+
+    result = _extract_module(_extractor(responses), BookKind.FICTION)
+
+    assert [fact.text for fact in result.extraction.facts] == [ENGLISH_FACT]
+    assert len(responses.requests) == 1
