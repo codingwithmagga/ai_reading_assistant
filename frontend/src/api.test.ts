@@ -22,6 +22,7 @@ import {
   pauseExtractionJob,
   resumeExtractionJob,
   retrySkippedExtractionBlocks,
+  rewriteSummaries,
   reExtractBook,
   startExtractionJob,
   uploadBook,
@@ -313,6 +314,17 @@ describe("notes API client", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       "/api/books/b%2F1/extraction-jobs/j%2F1/retry-skipped",
+      { method: "POST" },
+    );
+  });
+
+  it("requests a rewrite of the summaries and validates the returned job", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "job-1" })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(rewriteSummaries("b/1", "j/1")).rejects.toThrow("invalid response");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/books/b%2F1/extraction-jobs/j%2F1/rewrite-summaries",
       { method: "POST" },
     );
   });

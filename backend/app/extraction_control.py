@@ -19,6 +19,7 @@ from app.extraction_jobs import (
 from app.extraction_prompt import require_extraction_supported
 from app.extraction_reset import discard_extraction_range
 from app.models import Book, Job
+from app.summaries import discard_summaries_from
 
 STOP_PAUSE = "pause"
 STOP_CANCEL_KEEP = "cancel_keep"
@@ -146,6 +147,30 @@ def retry_skipped_blocks(session: Session, job: Job) -> Job:
             "extraction_job_no_skipped_blocks",
             "Die Extraktion hat keine übersprungenen Abschnitte oder Zusammenfassungen.",
         )
+    _require_no_active_job(session, job)
+    _queue_again(session, job, retry_skipped=True)
+    return job
+
+
+def rewrite_summaries(session: Session, job: Job) -> Job:
+    """Queue a finished job again so that it writes all summaries of the book anew.
+
+    Notes and checkpoints stay, so no block is extracted again: the worker finds every
+    chapter without a summary and repeats only that step.
+    """
+    _require_book_extractable(session, job)
+    if job.status != "completed":
+        raise ExtractionJobStateError(
+            "extraction_job_not_finished",
+            "Zusammenfassungen lassen sich erst nach Abschluss der Extraktion neu schreiben.",
+        )
+    _require_no_active_job(session, job)
+    discard_summaries_from(session, job.book_id, 0)
+    _queue_again(session, job, retry_skipped=False)
+    return job
+
+
+def _require_no_active_job(session: Session, job: Job) -> None:
     active_job = session.scalar(
         select(Job.id).where(
             Job.book_id == job.book_id,
@@ -155,14 +180,16 @@ def retry_skipped_blocks(session: Session, job: Job) -> Job:
     )
     if active_job is not None:
         raise ExtractionJobAlreadyActiveError("Für dieses Buch läuft bereits ein Extraktionsjob.")
+
+
+def _queue_again(session: Session, job: Job, *, retry_skipped: bool) -> None:
     job.status = "pending"
-    job.retry_skipped = True
+    job.retry_skipped = retry_skipped
     book = session.get(Book, job.book_id)
     if book is not None:
         book.status = "parsed"
     session.commit()
     session.refresh(job)
-    return job
 
 
 def cancel_job(session: Session, job: Job, *, keep_notes: bool) -> None:

@@ -1,5 +1,9 @@
 """Rolling summaries: after a chapter, merge each entity's previous summary with its new facts.
 
+An entry of a non-fiction book is written afresh from all facts up to the chapter's end
+instead: a chapter usually adds one detail of a broad term, and merging it into the previous
+text over and over narrows the entry to the latest chapters (#175).
+
 The call also gets the block narrations of the chapter (and of chapters since the last
 story recap) as context, and combines the current chapter's narrations into a chapter
 summary. Every summary is stored at the end position of its chapter, and the input holds
@@ -85,7 +89,7 @@ def summarize_chapter(
     kind = BookKind(book.kind)
     session.execute(delete(EntitySummary).where(EntitySummary.chapter_id == chapter.id))
     session.execute(delete(ChapterSummary).where(ChapterSummary.chapter_id == chapter.id))
-    entities, entity_ids = _entity_inputs(session, book_id, chapter)
+    entities, entity_ids = _entity_inputs(session, book_id, chapter, kind)
     previous_story, chapters = _story_context(session, book_id, chapter)
     story = StorySummaryInput(previous_summary=previous_story) if chapters else None
     current = chapters[-1] if chapters and chapters[-1].chapter_index == chapter.index else None
@@ -227,12 +231,13 @@ def fully_extracted_chapter_indexes(
 
 
 def _entity_inputs(
-    session: Session, book_id: str, chapter: Chapter
+    session: Session, book_id: str, chapter: Chapter, kind: BookKind
 ) -> tuple[list[EntitySummaryInput], dict[str, str]]:
     """Entities with facts newer than their latest summary before this chapter.
 
-    Usually these are the facts of this chapter; after a skipped step they also include
-    the facts of the skipped chapters.
+    A novel's entity comes with its previous summary and these newer facts: usually those of
+    this chapter, after a skipped step also those of the skipped chapters. A non-fiction
+    entity comes with all its facts up to the end of this chapter and no previous summary.
     """
     latest = (
         select(EntitySummary.entity_id, func.max(EntitySummary.position).label("position"))
@@ -265,7 +270,11 @@ def _entity_inputs(
         facts.setdefault(entity.id, []).append(
             SummaryFact(text=fact.text, kind=FactKind(fact.kind), chapter_index=chapter_index)
         )
-    previous = _previous_summaries(session, latest, list(entities))
+    if kind is BookKind.NONFICTION:
+        facts = _facts_up_to(session, chapter, list(entities))
+        previous: dict[str, str] = {}
+    else:
+        previous = _previous_summaries(session, latest, list(entities))
     visible_aliases = {
         entity.id: aliases
         for entity, aliases in list_entities_at_position(
@@ -289,6 +298,24 @@ def _entity_inputs(
             )
         )
     return inputs, entity_ids
+
+
+def _facts_up_to(
+    session: Session, chapter: Chapter, entity_ids: Sequence[str]
+) -> dict[str, list[SummaryFact]]:
+    """All facts of the entities up to the chapter's end, in reading order."""
+    rows = session.execute(
+        select(Fact, Chapter.index)
+        .join(Chapter, Chapter.id == Fact.chapter_id)
+        .where(Fact.entity_id.in_(entity_ids), Fact.position <= chapter.end_position)
+        .order_by(Fact.position, Fact.id)
+    )
+    facts: dict[str, list[SummaryFact]] = {}
+    for fact, chapter_index in rows:
+        facts.setdefault(fact.entity_id, []).append(
+            SummaryFact(text=fact.text, kind=FactKind(fact.kind), chapter_index=chapter_index)
+        )
+    return facts
 
 
 def _previous_summaries(

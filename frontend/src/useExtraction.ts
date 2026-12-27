@@ -11,6 +11,7 @@ import {
   reExtractBook,
   resumeExtractionJob,
   retrySkippedExtractionBlocks,
+  rewriteSummaries as requestSummaryRewrite,
   startExtractionJob,
 } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
@@ -55,6 +56,7 @@ export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => v
     job === null ? "none" : isActive ? "active" : paused ? "paused" : job.status;
   const previousJobPhase = useRef<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [rewriteDialogOpen, setRewriteDialogOpen] = useState(false);
   const [reExtractDialogOpen, setReExtractDialogOpen] = useState(false);
   const [reExtractStart, setReExtractStart] = useState("0");
   const [reExtractLimit, setReExtractLimit] = useState("all");
@@ -242,6 +244,14 @@ export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => v
     job &&
     runJobAction(async () => setJob(await retrySkippedExtractionBlocks(book.id, job.id)));
 
+  async function rewriteSummaries() {
+    setRewriteDialogOpen(false);
+    if (!job) {
+      return;
+    }
+    await runJobAction(async () => setJob(await requestSummaryRewrite(book.id, job.id)));
+  }
+
   async function cancel(keepNotes: boolean) {
     setCancelDialogOpen(false);
     if (!job) {
@@ -339,6 +349,11 @@ export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => v
       !loading && !starting && job?.status === "completed" &&
       job.skipped_blocks + job.skipped_summaries > 0,
     retrySkipped,
+    canRewriteSummaries: !loading && !starting && job?.status === "completed",
+    rewriteSummaries,
+    rewriteDialogOpen,
+    openRewriteDialog: () => setRewriteDialogOpen(true),
+    closeRewriteDialog: () => setRewriteDialogOpen(false),
     cancel,
     cancelDialogOpen,
     openCancelDialog: () => setCancelDialogOpen(true),

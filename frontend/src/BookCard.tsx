@@ -8,6 +8,7 @@ import { CancelExtractionDialog } from "./CancelExtractionDialog";
 import { ExtractionDialog } from "./ExtractionDialog";
 import { ReExtractDialog } from "./ReExtractDialog";
 import { ExtractionStatus } from "./ExtractionStatus";
+import { RewriteSummariesDialog } from "./RewriteSummariesDialog";
 import { SeriesDialog } from "./SeriesDialog";
 import { StatusNotice } from "./StatusNotice";
 import { useBookKind } from "./useBookKind";
@@ -107,6 +108,17 @@ export function BookCard({
           )}
           {extraction.supported && (
             <MenuItem
+              disabled={!extraction.canRewriteSummaries}
+              onClick={() => {
+                setMenuAnchor(null);
+                extraction.openRewriteDialog();
+              }}
+            >
+              {copy.rewriteSummaries}
+            </MenuItem>
+          )}
+          {extraction.supported && (
+            <MenuItem
               disabled={!extraction.canPause && !extraction.canResume}
               onClick={() => {
                 setMenuAnchor(null);
@@ -160,6 +172,7 @@ export function BookCard({
       <ExtractionStatus copy={copy} extraction={extraction} />
       <ExtractionDialog book={book} copy={copy} extraction={extraction} />
       <ReExtractDialog book={book} copy={copy} extraction={extraction} />
+      <RewriteSummariesDialog copy={copy} extraction={extraction} />
       <CancelExtractionDialog copy={copy} extraction={extraction} />
       <SeriesDialog book={book} copy={copy} series={series} />
       <BookKindDialog book={book} copy={copy} bookKind={bookKind} />

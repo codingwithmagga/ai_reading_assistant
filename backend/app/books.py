@@ -40,6 +40,7 @@ from app.extraction_control import (
     pause_job,
     resume_job,
     retry_skipped_blocks,
+    rewrite_summaries,
 )
 from app.extraction_jobs import (
     ChaptersAlreadyExtractedError,
@@ -609,6 +610,36 @@ def retry_skipped_extraction_blocks(
     _require_book(session, book_id)
     try:
         job = retry_skipped_blocks(session, get_extraction_job(session, book_id, job_id))
+    except ExtractionJobAlreadyActiveError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "extraction_job_active", "message": str(error)},
+        ) from error
+    except UnsupportedBookKindError as error:
+        raise kind_not_supported(error) from error
+    except (ExtractionJobNotFoundError, ExtractionJobStateError, ExtractionJobBusyError) as error:
+        raise _job_action_error(error) from error
+    background_tasks.add_task(run_extraction_queue_background, session.get_bind())
+    return job
+
+
+@router.post(
+    "/{book_id}/extraction-jobs/{job_id}/rewrite-summaries",
+    response_model=JobResponse,
+    status_code=202,
+)
+def rewrite_book_summaries(
+    book_id: str,
+    job_id: str,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+) -> Job:
+    """Queue the job again to write all summaries of the book anew from the stored notes."""
+    if session.get_bind().dialect.name == "sqlite":
+        _lock_library(session)
+    _require_book(session, book_id)
+    try:
+        job = rewrite_summaries(session, get_extraction_job(session, book_id, job_id))
     except ExtractionJobAlreadyActiveError as error:
         raise HTTPException(
             status_code=409,

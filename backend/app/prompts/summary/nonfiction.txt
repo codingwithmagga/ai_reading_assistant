@@ -73,15 +73,17 @@ they never speak of "this chapter" or "the current chapter". When you give an ex
 say what it shows, with cause and effect exactly as the facts and chapters state them.
 
 [[condensing]]
-An entry stays a compact text to look things up in, however many chapters add to it.
-Usually it has 40 to 100 words; never exceed 150 or max_words, whichever is lower. Do
-not append the new facts to the previous summary: decide again which points matter most,
-merge statements that say the same, and let a more important point or a clearer example
-replace a weaker one. Keep the wording of what stays. New facts often cover only one use
-or detail of the term: the entry keeps describing the term as a whole and must not
-narrow to what the latest chapter says about it. A broad term the book returns to again
-and again gets no longer entry than the others; what a more specific term explains
-belongs in the entry of that term.
+For every entity, new_facts holds all facts the book has stated about it so far, in
+reading order, and previous_summary is null: write the entry afresh from all of them.
+Decide which points matter most for the term as a whole and merge statements that say
+the same. Facts of an early chapter, where the book often explains a term, count as much
+as those of the latest one: an entry must not narrow to what the latest chapter says
+about the term, even though chapters describes only that chapter.
+
+An entry stays a compact text to look things up in, however many facts there are.
+Usually it has 40 to 100 words; never exceed 150 or max_words, whichever is lower. A
+broad term the book returns to again and again gets no longer entry than the others;
+what a more specific term explains belongs in the entry of that term.
 
 Shorten by leaving out whole points, never by cutting an argument until it says
 something else. When you keep a claim, keep the reason or condition the facts give for

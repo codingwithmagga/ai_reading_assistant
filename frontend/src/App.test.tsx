@@ -1102,6 +1102,39 @@ describe("App", () => {
       );
     });
 
+    it("rewrites the summaries of a finished extraction after a confirmation", async () => {
+      const completed = { ...extractionJob, status: "completed" as const, progress: 100 };
+      vi.mocked(api.getBookJobs).mockResolvedValue([completed]);
+      vi.spyOn(api, "rewriteSummaries").mockResolvedValue({ ...completed, status: "pending" });
+      render(<App />);
+
+      expect(await screen.findByText(/Abgeschlossen/)).toBeInTheDocument();
+      await clickMenuItem("Zusammenfassungen neu schreiben");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Zusammenfassungen neu schreiben",
+      });
+      expect(dialog).toHaveTextContent("Die Notizen selbst bleiben erhalten");
+      expect(dialog).toHaveTextContent("Kosten für KI-Aufrufe");
+      expect(api.rewriteSummaries).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Neu schreiben" }));
+
+      await waitFor(() => expect(api.rewriteSummaries).toHaveBeenCalledWith(book.id, "job-1"));
+      expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+    });
+
+    it("offers no summary rewrite while an extraction is unfinished", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...extractionJob, status: "error", error_code: "ExtractionCancelled" },
+      ]);
+      render(<App />);
+
+      expect(await screen.findByText(/Abgebrochen/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Aktionen/ }));
+      expect(
+        screen.getByRole("menuitem", { name: "Zusammenfassungen neu schreiben" }),
+      ).toHaveAttribute("aria-disabled", "true");
+    });
+
     it("shows no skipped-block notice when nothing was skipped", async () => {
       vi.mocked(api.getBookJobs).mockResolvedValue([
         { ...extractionJob, status: "completed", progress: 100 },
