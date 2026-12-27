@@ -6,6 +6,7 @@ import pytest
 from openai import APIConnectionError, APITimeoutError, RateLimitError
 
 from app.config import Settings
+from app.extraction_prompt import SecondPassContext
 from app.extraction_schemas import ChapterParagraph, EntityType, KnownEntity
 from app.openai_extractor import (
     ExtractionConfigurationError,
@@ -518,7 +519,7 @@ ENGLISH_FACT = "The author recommends that the module hides what it knows."
 GERMAN_FACT = "Der Autor empfiehlt, dass das Modul sein Wissen nicht zeigt."
 
 
-def _module_answer(*texts: str) -> str:
+def _module_answer(*texts: str, kind: BookKind = BookKind.NONFICTION) -> str:
     return json.dumps(
         {
             "entities": [],
@@ -529,7 +530,7 @@ def _module_answer(*texts: str) -> str:
                     "text": text,
                     "paragraph_ref": "p0",
                     "source_excerpt": "hides what it knows",
-                    "kind": "claim",
+                    "kind": "claim" if kind is BookKind.NONFICTION else "description",
                 }
                 for text in texts
             ],
@@ -538,7 +539,11 @@ def _module_answer(*texts: str) -> str:
     )
 
 
-def _extract_module(extractor: OpenAIChapterExtractor, kind: BookKind = BookKind.NONFICTION):
+def _extract_module(
+    extractor: OpenAIChapterExtractor,
+    kind: BookKind = BookKind.NONFICTION,
+    second_pass: SecondPassContext | None = None,
+):
     nonfiction = kind is BookKind.NONFICTION
     return extractor.extract_with_usage(
         kind=kind,
@@ -551,13 +556,17 @@ def _extract_module(extractor: OpenAIChapterExtractor, kind: BookKind = BookKind
                 entity_type=EntityType.TERM if nonfiction else EntityType.PERSON,
             )
         ],
+        second_pass=second_pass,
     )
 
 
-def test_nonfiction_facts_in_the_wrong_language_are_requested_again() -> None:
-    responses = FakeResponses([_module_answer(ENGLISH_FACT), _module_answer(GERMAN_FACT)])
+@pytest.mark.parametrize("kind", list(BookKind))
+def test_facts_in_the_wrong_language_are_requested_again(kind: BookKind) -> None:
+    responses = FakeResponses(
+        [_module_answer(ENGLISH_FACT, kind=kind), _module_answer(GERMAN_FACT, kind=kind)]
+    )
 
-    result = _extract_module(_extractor(responses))
+    result = _extract_module(_extractor(responses), kind)
 
     assert [fact.text for fact in result.extraction.facts] == [GERMAN_FACT]
     assert len(responses.requests) == 2
@@ -600,11 +609,37 @@ def test_a_single_foreign_fact_is_not_worth_another_request() -> None:
     assert len(responses.requests) == 1
 
 
-def test_novel_answers_are_not_checked_for_their_language() -> None:
-    answer = _module_answer(ENGLISH_FACT).replace('"claim"', '"description"')
-    responses = FakeResponses([answer])
+def test_a_novel_keeps_its_foreign_facts_when_asking_again_does_not_help() -> None:
+    answer = _module_answer(ENGLISH_FACT, kind=BookKind.FICTION)
+    responses = FakeResponses([answer, answer])
 
     result = _extract_module(_extractor(responses), BookKind.FICTION)
 
     assert [fact.text for fact in result.extraction.facts] == [ENGLISH_FACT]
+    assert len(responses.requests) == 2
+
+
+def test_a_novel_answer_in_the_output_language_is_not_requested_again() -> None:
+    responses = FakeResponses([_module_answer(GERMAN_FACT, kind=BookKind.FICTION)])
+
+    _extract_module(_extractor(responses), BookKind.FICTION)
+
     assert len(responses.requests) == 1
+
+
+def test_a_second_pass_in_the_wrong_language_is_requested_again() -> None:
+    kind = BookKind.FICTION
+    responses = FakeResponses(
+        [_module_answer(ENGLISH_FACT, kind=kind), _module_answer(GERMAN_FACT, kind=kind)]
+    )
+
+    result = _extract_module(
+        _extractor(responses),
+        kind,
+        second_pass=SecondPassContext(
+            already_extracted_facts=[], uncovered_references=frozenset({"p0"})
+        ),
+    )
+
+    assert [fact.text for fact in result.extraction.facts] == [GERMAN_FACT]
+    assert len(responses.requests) == 2

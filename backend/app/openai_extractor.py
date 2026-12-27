@@ -165,10 +165,7 @@ class OpenAIChapterExtractor:
                 last_error = error
                 feedback = str(error)
             else:
-                # Novel extraction stays as it is; only non-fiction answers are asked for again.
-                is_foreign = kind is BookKind.NONFICTION and has_mostly_foreign_facts(
-                    result, self._settings.app_output_language
-                )
+                is_foreign = has_mostly_foreign_facts(result, self._settings.app_output_language)
                 if is_foreign and foreign_answer is None:
                     foreign_answer = (result, item_yield)
                     language = language_name(self._settings.app_output_language)
