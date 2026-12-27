@@ -35,6 +35,7 @@ from app.openai_extractor import (
     OpenAIChapterExtractor,
     received_items,
 )
+from app.provider_errors import UsageLimitError
 from app.schemas import BookKind, BookSubject
 from app.summaries import (
     discard_skipped_summaries,
@@ -183,6 +184,7 @@ def next_pending_extraction_job_id(session: Session, *, exclude: set[str]) -> st
             Job.type == "extraction",
             Job.status == "pending",
             Job.paused.is_(False),
+            or_(Job.resume_at.is_(None), Job.resume_at <= datetime.now(UTC)),
             Job.id.not_in(exclude),
         )
         .order_by(Job.created_at, Job.id)
@@ -469,6 +471,7 @@ def process_extraction_job(
                 error=None,
                 error_code=None,
                 stop_request=None,
+                resume_at=None,
                 lease_expires_at=lease_expires_at,
                 worker_id=worker_id,
             )
@@ -537,6 +540,12 @@ def process_extraction_job(
 
             session.rollback()
             return finish_stopped_job(session, job_id, worker_id, stop.action)
+        except UsageLimitError as limit:
+            from app.extraction_control import wait_for_usage_limit
+
+            session.rollback()
+            logger.warning("Extraction waits for the provider's usage limit: job_id=%s", job_id)
+            return wait_for_usage_limit(session, job_id, worker_id, limit.resets_at)
         except Exception as error:
             if isinstance(error, ExtractionJobBusyError):
                 session.rollback()
@@ -1055,7 +1064,7 @@ def _lease_seconds(settings: Settings) -> int:
     return max(
         120,
         int(
-            settings.openai_timeout_seconds
+            settings.request_timeout_seconds
             * settings.openai_max_attempts
             * settings.openai_connection_attempts
             + sum(settings.rate_limit_waits())

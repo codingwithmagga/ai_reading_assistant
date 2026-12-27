@@ -2,10 +2,11 @@
 
 A running job is stopped cooperatively: the request is stored on the job and its worker
 acts on it before the next block, so checkpoints and notes always stay consistent. Jobs
-that no worker holds are changed directly.
+that no worker holds are changed directly. A job that hits the provider's usage limit goes
+back to the queue and waits there until the limit resets.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -20,6 +21,11 @@ from app.extraction_prompt import require_extraction_supported
 from app.extraction_reset import discard_extraction_range
 from app.models import Book, Job
 from app.summaries import discard_summaries_from
+
+# Without a reset time from the provider, a limited job tries again after this time.
+_UNKNOWN_LIMIT_WAIT = timedelta(minutes=30)
+# Keeps a reset time that is just over, or a wrong clock, from repeating requests at once.
+_MINIMUM_LIMIT_WAIT = timedelta(minutes=1)
 
 STOP_PAUSE = "pause"
 STOP_CANCEL_KEEP = "cancel_keep"
@@ -66,6 +72,7 @@ def _release(job: Job) -> None:
     job.lease_expires_at = None
     job.worker_id = None
     job.stop_request = None
+    job.resume_at = None
 
 
 def _park_book(session: Session, job: Job) -> None:
@@ -104,10 +111,11 @@ def pause_job(session: Session, job: Job) -> Job:
 
 
 def resume_job(session: Session, job: Job) -> Job:
-    """Make a paused job eligible for the queue again, or withdraw a pending pause."""
+    """Make a paused or waiting job eligible for the queue again, or withdraw a pending pause."""
     _require_book_extractable(session, job)
-    if job.status == "pending" and job.paused:
+    if job.status == "pending" and (job.paused or job.resume_at is not None):
         job.paused = False
+        job.resume_at = None
         session.commit()
         session.refresh(job)
         return job
@@ -209,10 +217,7 @@ def cancel_job(session: Session, job: Job, *, keep_notes: bool) -> None:
 
 def finish_stopped_job(session: Session, job_id: str, worker_id: str, action: str) -> Job | None:
     """Called by the worker that noticed a stop request. Returns None if the job was removed."""
-    job = session.get(Job, job_id)
-    if job is None or job.status != "running" or job.worker_id != worker_id:
-        session.rollback()
-        raise ExtractionJobBusyError("Ein anderer Worker besitzt die Lease dieses Extraktionsjobs.")
+    job = _require_held_job(session, job_id, worker_id)
     _release(job)
     if action == STOP_PAUSE:
         job.status = "pending"
@@ -222,6 +227,35 @@ def finish_stopped_job(session: Session, job_id: str, worker_id: str, action: st
         session.refresh(job)
         return job
     return _end_cancelled(session, job, keep_notes=action == STOP_CANCEL_KEEP)
+
+
+def wait_for_usage_limit(
+    session: Session, job_id: str, worker_id: str, resets_at: datetime | None
+) -> Job | None:
+    """Called by the worker whose request hit the provider's usage limit.
+
+    The unfinished block is extracted again after the limit reset. A stop request that
+    arrived meanwhile wins. Returns None if that removed the job.
+    """
+    job = _require_held_job(session, job_id, worker_id)
+    if job.stop_request is not None:
+        return finish_stopped_job(session, job_id, worker_id, job.stop_request)
+    now = datetime.now(UTC)
+    _release(job)
+    job.status = "pending"
+    job.resume_at = max(resets_at or now + _UNKNOWN_LIMIT_WAIT, now + _MINIMUM_LIMIT_WAIT)
+    _park_book(session, job)
+    session.commit()
+    session.refresh(job)
+    return job
+
+
+def _require_held_job(session: Session, job_id: str, worker_id: str) -> Job:
+    job = session.get(Job, job_id)
+    if job is None or job.status != "running" or job.worker_id != worker_id:
+        session.rollback()
+        raise ExtractionJobBusyError("Ein anderer Worker besitzt die Lease dieses Extraktionsjobs.")
+    return job
 
 
 def _end_cancelled(session: Session, job: Job, *, keep_notes: bool) -> Job | None:

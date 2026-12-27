@@ -19,20 +19,8 @@ development guidelines are in
 ## Start with Docker Compose
 
 Docker and Docker Compose are required. Optionally, copy `.env.example` to
-`.env` and add an OpenAI API key. Extraction requires a key and sends only the
-text paragraphs and known-entity context supplied to the extractor for each
-request to the OpenAI Responses API, not the EPUB file. Requests explicitly set
-`store=false` so this application does not request provider-side response
-storage. This is not a guarantee of zero data retention or no other data
-processing; OpenAI's current retention, abuse-monitoring, and data-handling
-terms apply. The model, output
-language, timeout, and number of validation attempts are configurable in `.env`.
-`OPENAI_SUMMARY_MODEL` optionally sets a separate model for the rolling
-summaries; it receives only stored facts and previous summaries, so a stronger
-model there costs few tokens. When it is empty, `OPENAI_MODEL` is used.
-`OPENAI_MODEL` defaults to `gpt-6-luna`. A value in an existing `.env` overrides
-this default: OpenAI shuts down the former default `gpt-4o-mini` on 2027-01-14, so
-replace it there and recreate the containers with `docker compose up -d`.
+`.env` and set up the AI provider as described in
+[AI provider](#ai-provider); without it the app starts, but extraction fails.
 The AI output language defaults to German and can be changed with
 `APP_OUTPUT_LANGUAGE` (for example, `APP_OUTPUT_LANGUAGE=en`). The interface
 also defaults to German; switch to English on the settings page (gear icon in
@@ -437,7 +425,52 @@ GitHub Actions runs backend and frontend checks for pull requests and pushes
 to `main`. It also builds both container images and starts an isolated Compose
 stack, waits for the containers' health checks, verifies
 `/api/health`, and removes the stack afterward. This smoke test uses no
-OpenAI key, private book data, or extraction.
+provider credentials, private book data, or extraction.
+
+## AI provider
+
+`AI_PROVIDER` in `.env` selects who writes the notes:
+
+- `claude` (default) uses your Claude plan (Pro or higher) through the Claude
+  Code program, which the backend image contains. Requests count toward the
+  plan's usage limits, which you share with your other Claude use; they are not
+  billed to an API account.
+- `openai` uses the OpenAI API, which is billed per request.
+
+Both receive only the text paragraphs and known-entity context of a request,
+never the EPUB file.
+
+### Claude
+
+Create a token with the Claude Code program on your computer, sign in with the
+account of your plan, and put the token into `.env` as
+`CLAUDE_CODE_OAUTH_TOKEN`. It is valid for one year. Treat it like a password.
+
+```bash
+claude setup-token
+```
+
+Then recreate the containers with `docker compose up --build -d`.
+
+- `CLAUDE_MODEL` defaults to `claude-sonnet-5-6`; `CLAUDE_SUMMARY_MODEL`
+  optionally sets another model for the rolling summaries.
+- `CLAUDE_REASONING_EFFORT` defaults to `high`. With `medium`, Sonnet left whole
+  text blocks without facts in our comparison.
+- When the plan's usage limit is reached, the extraction waits and continues by
+  itself after the reset; the book card shows the time. "Extraktion fortsetzen"
+  in the book menu tries again earlier.
+- Use the token only for yourself: Anthropic's terms do not allow serving other
+  people through your plan. See its
+  [legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance).
+
+### OpenAI
+
+Set `AI_PROVIDER=openai` and `OPENAI_API_KEY`. `OPENAI_MODEL` defaults to
+`gpt-6-luna`; a value in an existing `.env` overrides this default. OpenAI shuts
+down the former default `gpt-4o-mini` on 2027-01-14, so replace it there.
+`OPENAI_SUMMARY_MODEL` optionally sets a separate model for the rolling
+summaries; it receives only stored facts and previous summaries, so a stronger
+model there costs few tokens. When it is empty, `OPENAI_MODEL` is used.
 
 ## Configuration and privacy
 
@@ -447,10 +480,11 @@ intended for private use with a personally owned copy and must not be made
 public. The self-hosted MVP has no authentication; see the access requirements
 in the [project specification](./docs/PROJECT_SPEC.md). For AI extraction,
 only the text paragraphs and known-entity context supplied to the extractor are
-sent to OpenAI; the EPUB file itself is not transmitted. Every Responses API
-request sets `store=false`. This setting prevents an application-requested
-stored response, but it does not guarantee zero data retention or that no other
+sent to the selected provider (Anthropic or OpenAI); the EPUB file itself is not
+transmitted. OpenAI requests set `store=false`, and Claude requests keep no
+session on disk. Neither guarantees zero data retention or that no other
 processing occurs. Provider-side retention and data-handling rules may change;
-review OpenAI's current documentation and terms before processing private text.
-The app can start without
-`OPENAI_API_KEY`, but extraction requests fail with a configuration error.
+review the provider's current documentation and terms, and for Claude your
+account's privacy settings, before processing private text.
+The app can start without credentials, but extraction requests fail with a
+configuration error.

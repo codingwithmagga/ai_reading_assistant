@@ -151,7 +151,7 @@ class OpenAIChapterSummarizer:
         self._settings = settings or get_settings()
         self._responses = RetryingResponsesClient(
             self._settings,
-            model=self._settings.openai_summary_model or self._settings.openai_model,
+            model=self._settings.summary_model,
             client=client,
             sleep=sleep,
         )
@@ -211,7 +211,7 @@ class OpenAIChapterSummarizer:
                 feedback = str(error)
 
         raise InvalidSummaryOutputError(
-            "OpenAI lieferte nach den erlaubten Versuchen keine gültige Zusammenfassung.",
+            "Das KI-Modell lieferte nach den erlaubten Versuchen keine gültige Zusammenfassung.",
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         ) from last_error

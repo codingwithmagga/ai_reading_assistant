@@ -17,9 +17,12 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(autouse=True)
-def no_openai_key(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
-    """Keep a developer's real key in `.env` out of tests, so no test reaches OpenAI."""
+def no_model_access(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Keep a developer's real key and Claude sign-in out of tests, so no test reaches a model."""
+    monkeypatch.setenv("AI_PROVIDER", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
+    monkeypatch.setenv("CLAUDE_EXECUTABLE", "no-claude-in-tests")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

@@ -7,19 +7,35 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
+ModelName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
+OptionalModelName = (
+    Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None
+)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
 
     database_url: str = "sqlite:///./backend/data/reading_assistant.db"
+    # Who answers extraction, summary, and check requests.
+    ai_provider: Literal["claude", "openai"] = "claude"
+    # From `claude setup-token`; unset uses the sign-in of the local Claude Code program.
+    claude_code_oauth_token: SecretStr | None = None
+    claude_model: ModelName = "claude-sonnet-5-6"
+    claude_summary_model: OptionalModelName = None
+    # Below "high", Sonnet left whole blocks without facts.
+    claude_reasoning_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+    claude_timeout_seconds: float = Field(default=300, gt=0, le=1_800)
+    claude_executable: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1)
+    ] = "claude"
     openai_api_key: SecretStr | None = None
-    openai_model: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
-    ] = "gpt-6-luna"
+    openai_model: ModelName = "gpt-6-luna"
     # Summaries read only stored facts, so a stronger model costs few tokens here.
-    openai_summary_model: Annotated[
-        str, StringConstraints(strip_whitespace=True, max_length=100)
-    ] | None = None
+    openai_summary_model: OptionalModelName = None
+    # The attempts per invalid answer and the connection attempts apply to both providers.
     openai_max_attempts: int = Field(default=3, ge=1, le=5)
     openai_timeout_seconds: float = Field(default=60, gt=0, le=300)
     openai_rate_limit_attempts: int = Field(default=5, ge=1, le=10)
@@ -49,6 +65,25 @@ class Settings(BaseSettings):
     log_retention_days: int = Field(default=14, ge=1, le=365)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
+    @property
+    def extraction_model(self) -> str:
+        return self.claude_model if self.ai_provider == "claude" else self.openai_model
+
+    @property
+    def summary_model(self) -> str:
+        summary_model = (
+            self.claude_summary_model
+            if self.ai_provider == "claude"
+            else self.openai_summary_model
+        )
+        return summary_model or self.extraction_model
+
+    @property
+    def request_timeout_seconds(self) -> float:
+        if self.ai_provider == "claude":
+            return self.claude_timeout_seconds
+        return self.openai_timeout_seconds
+
     def rate_limit_waits(self) -> list[float]:
         """Waits between rate-limited attempts: doubling, capped at the maximum."""
         return [
@@ -66,7 +101,7 @@ class Settings(BaseSettings):
             for retry in range(self.openai_connection_attempts - 1)
         ]
 
-    @field_validator("openai_summary_model")
+    @field_validator("openai_summary_model", "claude_summary_model")
     @classmethod
     def empty_summary_model_means_unset(cls, model: str | None) -> str | None:
         return model or None

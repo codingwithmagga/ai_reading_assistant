@@ -59,6 +59,8 @@ export interface ExtractionJob {
   lease_expires_at: string | null;
   /** A paused job stays "pending" but is skipped by the queue. */
   paused: boolean;
+  /** When a job that hit the AI provider's usage limit continues by itself. */
+  resume_at: string | null;
   stop_request: ExtractionStopRequest | null;
   /** Text blocks whose model answer stayed invalid; they produced no notes. */
   skipped_blocks: number;
