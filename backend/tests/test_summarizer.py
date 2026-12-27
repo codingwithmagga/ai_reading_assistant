@@ -299,6 +299,15 @@ def test_nonfiction_prompt_unifies_foreign_terms_and_avoids_chapter_references()
     assert "with cause and effect exactly as" in prompt
 
 
+def test_nonfiction_entries_keep_the_whole_term_and_the_direction_of_statements() -> None:
+    prompt = " ".join(summary_system_prompt(BookKind.NONFICTION).split())
+
+    assert "must not narrow to what the latest chapter says" in prompt
+    assert "advises against never joins a list of what the author recommends" in prompt
+    assert "not by how recent they are" in prompt
+    assert 'Never switch between "der Autor" and "die Autorin"' in prompt
+
+
 def _nonfiction_answer(**changes: object) -> str:
     return json.dumps(
         json.loads(VALID) | {"chapter_summary": "Das Kapitel erklärt Tee."} | changes

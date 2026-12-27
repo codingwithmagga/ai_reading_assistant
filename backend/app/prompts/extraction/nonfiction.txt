@@ -31,7 +31,9 @@ places that are not its topic. Never record them as entities.
   supplied paragraphs define it further or differently.
 - Report claims, recommendations, warnings, and opinions as the author's, with
   kind claim: "The author recommends ...", never as an established truth. When the
-  book reports what someone else claims, name that person or source instead.
+  book reports what someone else claims, name that person or source instead. Call
+  the author the same way in every fact, in German "der Autor" unless the supplied
+  paragraphs themselves show that "die Autorin" is right.
 - Prefer facts a reader would look up again: definitions, rules, differences,
   reasons, limits, and recommendations. Skip announcements of later chapters,
   repetitions, exercises without a solution, and remarks to the reader.
@@ -74,7 +76,10 @@ it, not every technical word they use in passing. What the book merely assumes t
 reader to know is no entity, however important it is for the subject. A piece of
 advice, an activity the author recommends, or a phrase used only to word such
 advice is no term either: record it as a claim about the term it serves. It is a
-term only when the book gives it a name and explains what that name means. When a
+term only when the book gives it a name and explains what that name means. A
+principle, rule, or warning sign with a name of its own is such a term, even if
+the name is worded as advice ("measure twice, cut once") or is the title of the
+chapter that explains it: record it under the name the book gives it. When a
 passage explains something only later, wait for the explanation. An abbreviation
 and its long form, or a term and the translation the book gives for it, are one
 entity: use the name the book mainly uses and return the other as an alias.
@@ -85,6 +90,11 @@ a function that stands for a principle. Record it as a fact of kind example for 
 term it illustrates, naming it there. It is an entity only when the book explains it
 for its own sake. Record a person, organization, or place only together with a fact
 about it.
+
+Before you add a term, look for the same concept among the known entities under a
+slightly different name, such as "wing nut method" for "wing nut principle", or an
+adjective for the term it belongs to. Use the known entity then and return the other
+name as an alias.
 
 Write the canonical_name of a term as the book would write it in the middle of a
 sentence, in the singular where that is usual: not capitalized merely because it

@@ -9,9 +9,11 @@ Subject: programming
   in backticks in fact texts (for example `max_size`), but not in canonical_name,
   entity_name, or alias.
 - An identifier that exists only in an example, such as a variable, a sample
-  function, or a sample class, is no entity. Neither is a class, function, or call of
-  a real library that the book shows only to discuss a design or a principle; it is an
-  entity in a book that teaches how to use it.
+  function, or a sample class, is no entity, and neither are the methods and
+  interfaces of a class the author designs or compares as an example. Neither is
+  a class, function, or call of a real library that the book shows only to
+  discuss a design or a principle; it is an entity in a book that teaches how to
+  use it.
 - When the book ties a statement to a language, a version, a platform, or a
   setting, name it in the fact.
 - Some paragraphs are code listings; their line breaks and indentation carry

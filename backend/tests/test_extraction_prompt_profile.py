@@ -104,6 +104,9 @@ def test_nonfiction_prompt_keeps_the_glossary_focused() -> None:
         "in the middle of a sentence",
         "What the book brings up only to illustrate something else is no entity",
         "shows only to discuss a design or a principle",
+        "warning sign with a name of its own is such a term",
+        "look for the same concept among the known entities",
+        'in German "der Autor" unless',
     ):
         assert rule in prompt
 
