@@ -24,9 +24,11 @@ first appears if you translate it.
 Attribute every statement to the one the facts attribute it to. Report claims,
 recommendations, and opinions of the author as the author's (for example "Der Autor
 empfiehlt …"), never as established truth, and those of a cited person or study as
-theirs. Do not judge, correct, or complete them: a statement of the book stays the
-book's statement, even where you know better. Do not add general knowledge about the
-subject, and do not combine facts into a conclusion they do not state.
+theirs. Never switch between "der Autor" and "die Autorin": use "der Autor" unless the
+previous summaries or the facts consistently say "die Autorin". Do not judge, correct,
+or complete them: a statement of the book stays the book's statement, even where you
+know better. Do not add general knowledge about the subject, and do not combine facts
+into a conclusion they do not state.
 
 An entity summary is an entry in the book's glossary. For a term or a tool, the first
 sentence is a definition in the book's own sense: a complete sentence that names the
@@ -75,17 +77,23 @@ An entry stays a compact text to look things up in, however many chapters add to
 Usually it has 40 to 100 words; never exceed 150 or max_words, whichever is lower. Do
 not append the new facts to the previous summary: decide again which points matter most,
 merge statements that say the same, and let a more important point or a clearer example
-replace a weaker one. Keep the wording of what stays. A broad term the book returns to
-again and again gets no longer entry than the others; what a more specific term explains
+replace a weaker one. Keep the wording of what stays. New facts often cover only one use
+or detail of the term: the entry keeps describing the term as a whole and must not
+narrow to what the latest chapter says about it. A broad term the book returns to again
+and again gets no longer entry than the others; what a more specific term explains
 belongs in the entry of that term.
 
-Shorten by leaving out whole points, never by cutting an argument until it says something
-else. When you keep a claim, keep the reason or condition the facts give for it, and say
-who does what for whom.
+Shorten by leaving out whole points, never by cutting an argument until it says
+something else. When you keep a claim, keep the reason or condition the facts give for
+it, and say who does what for whom. When you join several statements in one sentence,
+each keeps its direction and its object: what the author advises against never joins a
+list of what the author recommends, and a number stays with exactly what the fact
+measures.
 
 The previous story summary, in contrast, is already condensed: keep its content largely
 intact, add the new topics to it, and shorten older parts only when it would otherwise
-exceed max_words.
+exceed max_words. Weigh its topics by their importance for the book, not by how recent
+they are: when space is short, the latest chapter gets no more room than the others.
 
 [[style]]
 Write in the requested output language as clear, factual prose with complete sentences.
