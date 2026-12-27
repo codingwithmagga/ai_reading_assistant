@@ -42,6 +42,7 @@ from app.extraction_control import (
     retry_skipped_blocks,
 )
 from app.extraction_jobs import (
+    ChaptersAlreadyExtractedError,
     ExtractionJobAlreadyActiveError,
     ExtractionJobBusyError,
     ExtractionJobNotFoundError,
@@ -446,6 +447,11 @@ def start_extraction_job(
                 "code": "extraction_job_active",
                 "message": str(error),
             },
+        ) from error
+    except ChaptersAlreadyExtractedError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "chapters_already_extracted", "message": str(error)},
         ) from error
     except ValueError as error:
         raise HTTPException(

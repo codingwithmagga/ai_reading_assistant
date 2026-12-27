@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.entity_resolution import known_entities_at_position
 from app.extraction_jobs import (
+    ChaptersAlreadyExtractedError,
     ExtractionJobAlreadyActiveError,
     ExtractionJobBusyError,
     create_extraction_job,
@@ -150,15 +151,39 @@ def test_failed_job_is_continued_when_the_same_range_is_started_again(session: S
     assert len(resume_worker.calls) == 2
 
 
-def test_completed_full_range_can_be_restarted_with_different_start(session: Session) -> None:
+def test_completed_chapters_are_not_extracted_a_second_time(session: Session) -> None:
     book = _create_parsed_book(session)
-    original = _run(session, create_extraction_job(session, book.id), FakeExtractor())
+    _run(session, create_extraction_job(session, book.id), FakeExtractor())
+
+    with pytest.raises(ChaptersAlreadyExtractedError, match="Zweites"):
+        create_extraction_job(session, book.id, min_chapter_index=1)
+
     assert book.status == "ready"
+    assert len(session.scalars(select(Job)).all()) == 1
 
-    replacement = create_extraction_job(session, book.id, min_chapter_index=1)
 
-    assert replacement.id != original.id
-    assert _run(session, replacement, FakeExtractor()).status == "completed"
+def test_extending_a_job_into_chapters_of_another_job_is_refused(session: Session) -> None:
+    book = _create_parsed_book(session)
+    later = create_extraction_job(session, book.id, min_chapter_index=1)
+    _run(session, later, FakeExtractor())
+    earlier = create_extraction_job(session, book.id, max_chapter_index=0)
+    _run(session, earlier, FakeExtractor())
+
+    with pytest.raises(ChaptersAlreadyExtractedError):
+        create_extraction_job(session, book.id)
+
+    assert (earlier.status, earlier.max_chapter_index) == ("completed", 0)
+
+
+def test_chapters_after_the_extracted_ones_can_follow_in_a_new_job(session: Session) -> None:
+    book = _create_parsed_book(session)
+    first = create_extraction_job(session, book.id, max_chapter_index=0)
+    _run(session, first, FakeExtractor())
+
+    second = create_extraction_job(session, book.id, min_chapter_index=1)
+
+    assert second.id != first.id
+    assert _run(session, second, FakeExtractor()).status == "completed"
 
 
 @pytest.mark.parametrize("start,end", [(2, None), (1, 0), (0, 3)])

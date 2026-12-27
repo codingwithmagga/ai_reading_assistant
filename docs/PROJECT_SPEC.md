@@ -449,7 +449,10 @@ with up to five key takeaways, stored as a list in
 - `GET /books/{id}/jobs` (processing progress)
 - `POST /books/{id}/extraction-jobs` (start or resume AI extraction; optional
   `min_chapter_index` defaults to 0, and `max_chapter_index` bounds work
-  through that chapter, inclusive; omit or pass `null` for no end limit)
+  through that chapter, inclusive; omit or pass `null` for no end limit). A range
+  with a chapter that another job has extracted completely is refused with
+  HTTP 409 `chapters_already_extracted`, because its notes would be stored
+  twice; continuing a job skips the chapters it extracted itself
 - `POST /books/{id}/re-extraction` (discard the notes, extraction jobs, and
   checkpoints of a chapter range, then start a new extraction for it; same
   optional range fields; the range grows to cover every overlapping job, and the

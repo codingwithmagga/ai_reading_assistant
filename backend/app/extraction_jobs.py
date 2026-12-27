@@ -39,6 +39,7 @@ from app.schemas import BookKind, BookSubject
 from app.summaries import (
     discard_skipped_summaries,
     discard_summaries_from,
+    fully_extracted_chapter_indexes,
     pending_summary_chapters,
     summarize_chapter,
 )
@@ -64,6 +65,10 @@ class ExtractionJobNotFoundError(LookupError):
 
 class ExtractionBookNotReadyError(ValueError):
     pass
+
+
+class ChaptersAlreadyExtractedError(ValueError):
+    """The chosen range holds chapters that another job has extracted completely."""
 
 
 class ExtractionJobPausedError(RuntimeError):
@@ -247,6 +252,9 @@ def create_extraction_job(
                 raise ExtractionBookNotReadyError(
                     "Der Extraktionsumfang kann bei einer Wiederaufnahme nicht verkleinert werden."
                 )
+            _refuse_extracted_chapters(
+                session, chapters, min_chapter_index, max_chapter_index, continued_job=active_job
+            )
             active_job.max_chapter_index = max_chapter_index
             active_job.status = "pending"
             active_job.lease_expires_at = None
@@ -274,6 +282,9 @@ def create_extraction_job(
         and _is_expanded_limit(latest_job.max_chapter_index, max_chapter_index)
     ):
         # A cancelled job whose notes were kept continues from its checkpoints.
+        _refuse_extracted_chapters(
+            session, chapters, min_chapter_index, max_chapter_index, continued_job=latest_job
+        )
         latest_job.max_chapter_index = max_chapter_index
         latest_job.status = "pending"
         latest_job.error = None
@@ -292,6 +303,9 @@ def create_extraction_job(
         and failed_job.min_chapter_index == min_chapter_index
         and _is_expanded_limit(failed_job.max_chapter_index, max_chapter_index)
     ):
+        _refuse_extracted_chapters(
+            session, chapters, min_chapter_index, max_chapter_index, continued_job=failed_job
+        )
         failed_job.max_chapter_index = max_chapter_index
         failed_job.status = "pending"
         failed_job.error = None
@@ -308,6 +322,9 @@ def create_extraction_job(
         and latest_job.min_chapter_index == min_chapter_index
         and _is_expanded_limit(latest_job.max_chapter_index, max_chapter_index)
     ):
+        _refuse_extracted_chapters(
+            session, chapters, min_chapter_index, max_chapter_index, continued_job=latest_job
+        )
         latest_job.max_chapter_index = max_chapter_index
         latest_job.status = "pending"
         latest_job.progress = 0
@@ -317,6 +334,7 @@ def create_extraction_job(
         session.refresh(latest_job)
         return latest_job
 
+    _refuse_extracted_chapters(session, chapters, min_chapter_index, max_chapter_index)
     if book.status == "ready":
         book.status = "parsed"
     job = Job(
@@ -346,6 +364,40 @@ def create_extraction_job(
         ) from error
     session.refresh(job)
     return job
+
+
+def _refuse_extracted_chapters(
+    session: Session,
+    chapters: Sequence[Chapter],
+    min_chapter_index: int,
+    max_chapter_index: int | None,
+    *,
+    continued_job: Job | None = None,
+) -> None:
+    """Refuse a range that would extract a chapter again and store its notes twice.
+
+    The chapters a continued job extracted itself are fine: it skips them by checkpoint.
+    """
+    extracted = fully_extracted_chapter_indexes(session, chapters[0].book_id, None)
+    if continued_job is not None:
+        extracted -= set(
+            session.scalars(
+                select(ExtractionCheckpoint.chapter_index).where(
+                    ExtractionCheckpoint.job_id == continued_job.id
+                )
+            )
+        )
+    repeated = [
+        chapter.title or f"Kapitel {chapter.index + 1}"
+        for chapter in chapters
+        if chapter.index in extracted
+        and chapter.index >= min_chapter_index
+        and (max_chapter_index is None or chapter.index <= max_chapter_index)
+    ]
+    if repeated:
+        raise ChaptersAlreadyExtractedError(
+            f"Diese Kapitel haben schon Notizen: {', '.join(repeated)}."
+        )
 
 
 def process_extraction_job(

@@ -140,6 +140,7 @@ export const translations = {
     extractionRangeWarning: "Vorhandene Notizen bleiben auch außerhalb des Bereichs erhalten; frühere bekannte Entitäten können weiterhin als Kontext dienen. Der Buchtext im Reader bleibt unverändert.",
     extractionResumeFrom: "Fortsetzen ab",
     allChapters: "Alle Kapitel",
+    chaptersAlreadyExtracted: "In diesem Bereich liegen Kapitel, die schon Notizen haben. Beginne beim ersten Kapitel ohne Notizen, oder nutze „Neu extrahieren“, um vorhandene Notizen zu ersetzen.",
     startExtraction: "Extraktion starten",
     retryExtraction: "Extraktion erneut versuchen",
     continueExtraction: "Extraktion fortsetzen",
@@ -476,6 +477,7 @@ export const translations = {
     extractionRangeWarning: "Existing notes remain outside the selected range; earlier known entities may still be used as context. The reader's book text is unchanged.",
     extractionResumeFrom: "Continue from",
     allChapters: "All chapters",
+    chaptersAlreadyExtracted: "This range contains chapters that already have notes. Start at the first chapter without notes, or use “Extract again” to replace existing notes.",
     startExtraction: "Start extraction",
     retryExtraction: "Retry extraction",
     continueExtraction: "Continue extraction",
@@ -766,6 +768,8 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
       case "extraction_job_busy":
       case "job_not_found":
         return copy.extractionJobChanged;
+      case "chapters_already_extracted":
+        return copy.chaptersAlreadyExtracted;
       case "extraction_job_active":
         return copy.bookKindJobActive;
       case "series_kind_mismatch":
