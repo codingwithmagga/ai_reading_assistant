@@ -57,7 +57,7 @@ def pending_summary_chapters(
     max_chapter_index: int | None,
 ) -> list[Chapter]:
     """Fully extracted chapters, in reading order, whose summary step has not run yet."""
-    extracted = _fully_extracted_chapter_indexes(session, book_id, current_job_id)
+    extracted = fully_extracted_chapter_indexes(session, book_id, current_job_id)
     summarized = select(SummaryCheckpoint.chapter_id).where(SummaryCheckpoint.book_id == book_id)
     query = select(Chapter).where(
         Chapter.book_id == book_id,
@@ -199,13 +199,14 @@ def discard_skipped_summaries(session: Session, book_id: str) -> None:
     )
 
 
-def _fully_extracted_chapter_indexes(
-    session: Session, book_id: str, current_job_id: str
+def fully_extracted_chapter_indexes(
+    session: Session, book_id: str, current_job_id: str | None
 ) -> set[int]:
     """Chapters with checkpoints for all their blocks.
 
-    The current job calls this only after finishing a chapter, and a completed job covers
-    whole chapters; the last chapter of an unfinished job may still miss blocks.
+    The current job (`None` for no job) calls this only after finishing a chapter, and a
+    completed job covers whole chapters; the last chapter of an unfinished job may still
+    miss blocks.
     """
     indexes: set[int] = set()
     jobs = session.scalars(

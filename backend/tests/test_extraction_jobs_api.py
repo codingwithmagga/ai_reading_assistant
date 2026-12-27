@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.extraction_jobs import process_extraction_job, recover_interrupted_extraction_jobs
@@ -210,6 +210,44 @@ def test_extraction_job_api_validates_and_persists_chapter_range(
     assert started.json()["max_chapter_index"] == 1
     listed = client.get(f"/books/{book_id}/jobs").json()[0]
     assert (listed["min_chapter_index"], listed["max_chapter_index"]) == (1, 1)
+
+
+def test_starting_over_extracted_chapters_is_refused(client: TestClient) -> None:
+    upload = client.post(
+        "/books",
+        files={"file": ("sample.epub", build_test_epub(), "application/epub+zip")},
+    )
+    book_id = upload.json()["id"]
+    with Session(client.app.state.test_engine) as session:
+        first_index = session.scalar(
+            select(func.min(Chapter.index)).where(Chapter.book_id == book_id)
+        )
+        session.add(
+            Chapter(
+                book_id=book_id, index=first_index + 1, title="Second",
+                start_position=3, end_position=3,
+            )
+        )
+        job = Job(
+            book_id=book_id, type="extraction", status="completed",
+            min_chapter_index=first_index, max_chapter_index=None,
+        )
+        job.extraction_checkpoints.append(
+            ExtractionCheckpoint(
+                chapter_index=first_index + 1, block_index=0, first_paragraph_position=3,
+                paragraph_count=1, result_json="{}", input_tokens=0, output_tokens=0,
+            )
+        )
+        session.add(job)
+        session.commit()
+
+    response = client.post(
+        f"/books/{book_id}/extraction-jobs", json={"min_chapter_index": first_index + 1}
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "chapters_already_extracted"
+    assert "Second" in response.json()["detail"]["message"]
 
 
 def test_extraction_job_api_recovers_expired_worker_lease(

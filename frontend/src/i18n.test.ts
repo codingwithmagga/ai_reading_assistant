@@ -43,11 +43,13 @@ describe("book kind copy", () => {
 
   it.each([
     ["extraction_job_active", "de", "Extraktion"],
+    ["chapters_already_extracted", "de", "schon Notizen"],
     ["series_kind_mismatch", "de", "Reihe"],
     ["invalid_book_kind", "de", "Fachgebiet"],
     ["kind_change_needs_whole_book", "de", "ganze Buch"],
     ["book_kind_not_supported", "de", "dieses Fachgebiets sind noch nicht verfügbar"],
     ["extraction_job_active", "en", "extraction"],
+    ["chapters_already_extracted", "en", "already have notes"],
     ["series_kind_mismatch", "en", "series"],
     ["invalid_book_kind", "en", "subject"],
     ["kind_change_needs_whole_book", "en", "whole book"],

@@ -182,7 +182,8 @@ the start defaults to 0 and a null or omitted end includes the remaining
 sections. Partial jobs can be extended later without reprocessing completed
 chapter blocks. Changing the start or narrowing the end creates a new job:
 existing notes and checkpoints are retained, and earlier existing entities
-may still be used as context. To redo an extraction, the book card menu
+may still be used as context. A new range must not contain a chapter that another
+job has already extracted completely (HTTP 409), since its notes would be stored twice. To redo an extraction, the book card menu
 offers "Neu extrahieren" / "Extract again". Its dialog selects the chapter
 range (the whole book by default) and warns about the model cost; it calls
 `POST /api/books/{id}/re-extraction`, which discards the notes, jobs, and
