@@ -643,6 +643,8 @@ data model.
 
 AI-generated notes default to German. Set `APP_OUTPUT_LANGUAGE` (for example,
 to `en`) to request another output language independently of the UI language.
+A non-fiction passage whose facts mostly come back in another language is
+requested once more.
 
 ## 10. Roadmap
 

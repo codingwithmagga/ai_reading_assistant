@@ -1,3 +1,4 @@
+import logging
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ from app.openai_client import (
     json_schema_format,
     validation_feedback,
 )
+from app.output_language import is_in_another_language, language_name
 from app.schemas import BookKind, BookSubject
 
 __all__ = [
@@ -34,6 +36,10 @@ __all__ = [
     "OpenAIChapterExtractor",
     "ResponsesAPI",
 ]
+
+logger = logging.getLogger(__name__)
+
+FOREIGN_FACTS_KEPT = "Kept extraction facts that are not in the output language."
 
 
 class InvalidExtractionOutputError(ValueError):
@@ -133,6 +139,8 @@ class OpenAIChapterExtractor:
         last_error: ValidationError | ValueError | None = None
         input_tokens = 0
         output_tokens = 0
+        # A valid answer in the wrong language: better than no notes if the retry fails too.
+        foreign_answer: tuple[ChapterExtraction, ExtractionYield] | None = None
         for _ in range(self._settings.openai_max_attempts):
             response_input = list(base_input)
             if feedback is not None:
@@ -150,24 +158,56 @@ class OpenAIChapterExtractor:
                 item_yield = received_items(result)
                 result = normalize_extraction(result, paragraphs, known_entities, item_yield)
                 result = validate_chapter_references(result, paragraphs, item_yield)
-                return ExtractionResponse(
-                    extraction=result,
-                    input_tokens=input_tokens,
-                    output_tokens=output_tokens,
-                    item_yield=item_yield,
-                )
             except ValidationError as error:
                 last_error = error
                 feedback = validation_feedback(error)
             except ValueError as error:
                 last_error = error
                 feedback = str(error)
+            else:
+                # Novel extraction stays as it is; only non-fiction answers are asked for again.
+                is_foreign = kind is BookKind.NONFICTION and has_mostly_foreign_facts(
+                    result, self._settings.app_output_language
+                )
+                if is_foreign and foreign_answer is None:
+                    foreign_answer = (result, item_yield)
+                    language = language_name(self._settings.app_output_language)
+                    feedback = (
+                        "The facts are not written in the output language. Write every fact "
+                        f"text, relationship label, and block_summary in {language}."
+                    )
+                    continue
+                if is_foreign:
+                    logger.warning(FOREIGN_FACTS_KEPT)
+                return ExtractionResponse(
+                    extraction=result,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    item_yield=item_yield,
+                )
 
+        if foreign_answer is not None:
+            logger.warning(FOREIGN_FACTS_KEPT)
+            result, item_yield = foreign_answer
+            return ExtractionResponse(
+                extraction=result,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                item_yield=item_yield,
+            )
         raise InvalidExtractionOutputError(
             "OpenAI lieferte nach den erlaubten Versuchen keine gültige Kapitel-Extraktion.",
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         ) from last_error
+
+
+def has_mostly_foreign_facts(extraction: ChapterExtraction, output_language: str) -> bool:
+    """Whether more than half of the facts read as another language than the requested one."""
+    foreign = sum(
+        is_in_another_language(fact.text, output_language) is True for fact in extraction.facts
+    )
+    return foreign * 2 > len(extraction.facts)
 
 
 def received_items(extraction: ChapterExtraction) -> ExtractionYield:

@@ -332,6 +332,11 @@ longer matches the book).
   re-extraction need no special case; a resumed job does not retry them. The job
   reports `skipped_blocks` and `dropped_items`, both counted in SQL from the
   checkpoints.
+- Language: a valid non-fiction answer in which more than half of the facts read
+  as another language than `APP_OUTPUT_LANGUAGE` (`is_in_another_language`, a
+  coarse word check for German and English) is requested once more, within
+  `OPENAI_MAX_ATTEMPTS`. If that does not help, the notes are kept and a warning
+  is logged. Answers for novels are not checked.
 - Retry: `POST /books/{id}/extraction-jobs/{job_id}/retry-skipped` queues the
   completed job again with `retry_skipped`; the worker re-extracts only its
   skipped checkpoints in reading order, each with the entities known before the
