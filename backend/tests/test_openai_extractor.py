@@ -575,8 +575,13 @@ def test_nonfiction_facts_in_the_wrong_language_are_requested_again() -> None:
     ids=["no attempt left", "foreign again", "invalid afterwards"],
 )
 def test_foreign_facts_are_kept_when_asking_again_does_not_help(
-    outputs: list[str], max_attempts: int, caplog: pytest.LogCaptureFixture
+    outputs: list[str],
+    max_attempts: int,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Migrations run by other tests disable existing loggers.
+    monkeypatch.setattr("app.openai_extractor.logger.disabled", False)
     responses = FakeResponses(outputs)
 
     result = _extract_module(_extractor(responses, max_attempts=max_attempts))
