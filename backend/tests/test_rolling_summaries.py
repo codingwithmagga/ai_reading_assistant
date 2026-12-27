@@ -8,8 +8,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.extraction_control import retry_skipped_blocks
-from app.extraction_jobs import create_extraction_job, process_extraction_job
+from app.extraction_control import (
+    ExtractionJobStateError,
+    retry_skipped_blocks,
+    rewrite_summaries,
+)
+from app.extraction_jobs import (
+    ExtractionJobAlreadyActiveError,
+    create_extraction_job,
+    process_extraction_job,
+)
 from app.extraction_reset import discard_extraction_range
 from app.extraction_schemas import (
     AliasExtraction,
@@ -18,7 +26,7 @@ from app.extraction_schemas import (
     EntityType,
     FactExtraction,
 )
-from app.models import Entity, EntitySummary, Job, SummaryCheckpoint
+from app.models import Entity, EntitySummary, Fact, Job, SummaryCheckpoint
 from app.openai_extractor import ExtractionResponse, InvalidExtractionOutputError
 from app.summarizer import InvalidSummaryOutputError
 from tests.api_helpers import build_test_epub
@@ -136,6 +144,37 @@ def test_each_chapter_is_summarized_after_its_last_block_in_reading_order(
     assert completed.input_tokens == 3 * 8 + 2 * 7
     assert completed.output_tokens == 3 * 4 + 2 * 3
     assert completed.skipped_summaries == 0
+
+
+def test_nonfiction_entries_are_written_from_all_facts_so_far(session: Session) -> None:
+    book = _create_parsed_book(session)
+    book.kind, book.subject = "nonfiction", "programming"
+    session.commit()
+    summarizer = RecordingSummarizer()
+    answers = [
+        _answer(
+            _fact("Marta", "Marta öffnet die Tür.", kind="description"),
+            _fact("Gast", "Der Gast tritt ein.", kind="description", ref="p1"),
+            entities=("Marta", "Gast"),
+        ),
+        _answer(_fact("Marta", "Marta reicht Tee.", kind="description")),
+        _answer(_fact("Marta", "Marta schließt die Schenke.", kind="description")),
+    ]
+
+    _run(session, create_extraction_job(session, book.id), answers, summarizer)
+
+    first, second = summarizer.calls
+    # Facts of the next chapter never reach the entry of the chapter before it.
+    assert "Marta schließt die Schenke." not in _facts(first)
+    # Only the entity with a new fact is written again, from its facts of both chapters.
+    (marta,) = second["entities"]
+    assert marta.canonical_name == "Marta"
+    assert marta.previous_summary is None
+    assert [(fact.text, fact.chapter_index) for fact in marta.new_facts] == [
+        ("Marta öffnet die Tür.", 0),
+        ("Marta reicht Tee.", 0),
+        ("Marta schließt die Schenke.", 1),
+    ]
 
 
 def test_summary_input_carries_names_and_aliases_but_no_book_text(session: Session) -> None:
@@ -296,6 +335,41 @@ def test_retried_block_rebuilds_summaries_from_its_chapter_on(session: Session) 
     )
 
 
+def test_rewriting_summaries_keeps_the_notes_and_extracts_nothing(session: Session) -> None:
+    book = _create_parsed_book(session)
+    job = create_extraction_job(session, book.id)
+    _run(session, job, _book_answers(), RecordingSummarizer())
+    before = _summaries(session, book.id)
+    old_ids = set(session.scalars(select(EntitySummary.id)))
+    fact_ids = set(session.scalars(select(Fact.id)))
+
+    queued = rewrite_summaries(session, job)
+    assert queued.status == "pending"
+    log: list[str] = []
+    rewritten = _run(session, job, [], RecordingSummarizer(log=log), log=log)
+
+    assert rewritten.status == "completed"
+    assert log == ["summary:Erstes", "summary:Zweites"]
+    assert _summaries(session, book.id) == before
+    assert old_ids.isdisjoint(session.scalars(select(EntitySummary.id)))
+    assert set(session.scalars(select(Fact.id))) == fact_ids
+
+
+def test_summaries_are_rewritten_only_without_an_unfinished_extraction(session: Session) -> None:
+    book = _create_parsed_book(session)
+    first = create_extraction_job(session, book.id, max_chapter_index=0)
+    _run(session, first, _book_answers()[:2], RecordingSummarizer())
+    stored = _summaries(session, book.id)
+    second = create_extraction_job(session, book.id, min_chapter_index=1)
+
+    with pytest.raises(ExtractionJobStateError) as unfinished:
+        rewrite_summaries(session, second)
+    assert unfinished.value.code == "extraction_job_not_finished"
+    with pytest.raises(ExtractionJobAlreadyActiveError):
+        rewrite_summaries(session, first)
+    assert _summaries(session, book.id) == stored
+
+
 def test_re_extraction_rebuilds_summaries_of_later_chapters(session: Session) -> None:
     book = _create_parsed_book(session)
     answers = _book_answers()
@@ -377,6 +451,25 @@ def test_api_reports_skipped_summaries_and_retries_them(
     assert _extraction_job(client, book_id)["skipped_summaries"] == 0
     assert len(summarizer.calls) == 2
     assert [row[:2] for row in _stored_summaries(client)] == [(True, 2), (False, 2)]
+
+
+def test_api_rewrites_the_summaries_of_a_finished_extraction(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    summarizer = RecordingSummarizer()
+    book_id, job_id = _run_api_job(client, monkeypatch, summarizer)
+    calls = len(summarizer.calls)
+    stored = _stored_summaries(client)
+    assert stored
+
+    response = client.post(f"/books/{book_id}/extraction-jobs/{job_id}/rewrite-summaries")
+
+    assert response.status_code == 202
+    assert response.json()["id"] == job_id
+    assert len(summarizer.calls) == 2 * calls
+    assert _stored_summaries(client) == stored
+    missing = client.post(f"/books/{book_id}/extraction-jobs/unknown/rewrite-summaries")
+    assert missing.status_code == 404
 
 
 def test_backup_roundtrip_keeps_summaries_and_rejects_misplaced_ones(

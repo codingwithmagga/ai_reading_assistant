@@ -236,7 +236,8 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    command-line report sums them per book.
    After the last block of each chapter, the job merges each entity's previous
    summary with its new facts into a new summary stored at the chapter's end
-   position. Each extraction answer also narrates its block (`block_summary`,
+   position; a glossary entry of a non-fiction book is written afresh from all
+   facts up to there instead. Each extraction answer also narrates its block (`block_summary`,
    from that block's text only); the summarization call gets these narrations as
    chapter context, merges them into the story recap, and writes one chapter
    summary per chapter. It gets only stored facts, block narrations, and previous
@@ -483,6 +484,10 @@ with up to five key takeaways, stored as a list in
   `job_not_found`
   (404), `extraction_job_not_retryable`, `extraction_job_no_skipped_blocks`,
   `extraction_job_active` (409).
+- `POST /books/{id}/extraction-jobs/{job_id}/rewrite-summaries` (HTTP 202: discard all
+  summaries of the book and queue a completed job to write them again from the stored
+  notes, without extracting any text). Errors: `job_not_found` (404),
+  `extraction_job_not_finished`, `extraction_job_active` (409).
 - `GET /books/{id}/chapters`
 - `GET /books/{id}/content/{chapter_id}` (chapter metadata and ordered
   paragraphs; paragraphs include plain text plus bounded safe rich-text

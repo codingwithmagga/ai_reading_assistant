@@ -190,6 +190,11 @@ range (the whole book by default) and warns about the model cost; it calls
 checkpoints of the range (grown to cover overlapping jobs) and starts a new job. The reading position and book text are kept,
 and the call is refused with HTTP 409 while a job is active.
 
+"Zusammenfassungen neu schreiben" / "Rewrite summaries" in the same menu writes all
+summaries of a finished book again from its stored notes, for example after an update
+that improves them. It keeps the notes, extracts no text, and costs only the summary
+calls (`POST /api/books/{id}/extraction-jobs/{job_id}/rewrite-summaries`).
+
 A queued or running extraction can be paused, resumed, or cancelled from the
 book card menu. A running job stops after its current block, so checkpoints and
 notes stay consistent; a paused job keeps its checkpoints and its place for the
@@ -229,7 +234,8 @@ The earliest entries fill the remaining places. The limits are
 entity or alias introduced after the block's first paragraph.
 
 After each chapter, a further call merges each entity's previous summary with
-its new facts into a running summary (and does the same for the story recap). It
+its new facts into a running summary (and does the same for the story recap); an entry
+of a non-fiction book is written from all its facts so far instead. It
 receives only stored facts and summaries, never book text. The limits are
 `SUMMARY_MAX_WORDS` (default 400, per summary; a non-fiction chapter summary may
 take up to twice that, a glossary entry at most 150 words) and

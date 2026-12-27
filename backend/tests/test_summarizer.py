@@ -283,7 +283,7 @@ def test_nonfiction_entries_stay_compact_instead_of_growing_with_each_chapter() 
 
     assert "two or three points that matter most" in prompt
     assert "never exceed 150" in prompt
-    assert "Do not append the new facts to the previous summary" in prompt
+    assert "write the entry afresh from all of them" in prompt
     assert "keep the reason or condition the facts give for it" in prompt
     # Only the running overview is kept and extended as in a novel.
     assert "Keep its content and wording largely intact" not in prompt
@@ -303,6 +303,7 @@ def test_nonfiction_entries_keep_the_whole_term_and_the_direction_of_statements(
     prompt = " ".join(summary_system_prompt(BookKind.NONFICTION).split())
 
     assert "must not narrow to what the latest chapter says" in prompt
+    assert "Facts of an early chapter" in prompt and "count as much" in prompt
     assert "advises against never joins a list of what the author recommends" in prompt
     assert "not by how recent they are" in prompt
     assert 'Never switch between "der Autor" and "die Autorin"' in prompt

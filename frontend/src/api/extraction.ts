@@ -98,6 +98,13 @@ export function retrySkippedExtractionBlocks(
   });
 }
 
+/** Queues a completed job again to write all summaries of the book anew; notes are kept. */
+export function rewriteSummaries(bookId: string, jobId: string): Promise<ExtractionJob> {
+  return requestJson(jobActionPath(bookId, jobId, "rewrite-summaries"), isExtractionJob, {
+    method: "POST",
+  });
+}
+
 /** Cancels a job; a running one ends after its current block. */
 export async function cancelExtractionJob(
   bookId: string,

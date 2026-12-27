@@ -172,6 +172,10 @@ export const translations = {
     extractionSkippedSummaries: "Zusammenfassung für {count} Kapitel übersprungen",
     retrySkipped: "Übersprungenes wiederholen",
     extractionJobNotRetryable: "Übersprungene Abschnitte lassen sich erst nach Abschluss der Extraktion wiederholen.",
+    rewriteSummaries: "Zusammenfassungen neu schreiben",
+    rewriteSummariesConfirm: "Alle Zusammenfassungen dieses Buches werden verworfen und aus den vorhandenen Notizen neu geschrieben, auch die Glossartexte und Kapitelzusammenfassungen. Bis das fertig ist, fehlen sie teilweise. Die Notizen selbst bleiben erhalten, und der Buchtext wird nicht neu extrahiert. Es entstehen Kosten für KI-Aufrufe.",
+    rewriteSummariesSubmit: "Neu schreiben",
+    extractionJobNotFinished: "Zusammenfassungen lassen sich erst nach Abschluss der Extraktion neu schreiben.",
     extractionJobNoSkippedBlocks: "Die Extraktion hat keine übersprungenen Abschnitte oder Zusammenfassungen.",
     extractionPaused: "Pausiert",
     extractionPausing: "Wird pausiert …",
@@ -509,6 +513,10 @@ export const translations = {
     extractionSkippedSummaries: "Summary skipped for {count} chapters",
     retrySkipped: "Retry skipped work",
     extractionJobNotRetryable: "Skipped blocks can only be retried once the extraction has finished.",
+    rewriteSummaries: "Rewrite summaries",
+    rewriteSummariesConfirm: "All summaries of this book are discarded and written again from the existing notes, including glossary entries and chapter summaries. Until this is done, some of them are missing. The notes themselves are kept, and the book text is not extracted again. This incurs the cost of AI calls.",
+    rewriteSummariesSubmit: "Rewrite",
+    extractionJobNotFinished: "Summaries can only be rewritten once the extraction has finished.",
     extractionJobNoSkippedBlocks: "The extraction has no skipped blocks or summaries.",
     extractionPaused: "Paused",
     extractionPausing: "Pausing …",
@@ -759,6 +767,8 @@ export function getErrorMessage(error: unknown, copy: Copy): string {
         return copy.extractionJobNotPaused;
       case "extraction_job_not_retryable":
         return copy.extractionJobNotRetryable;
+      case "extraction_job_not_finished":
+        return copy.extractionJobNotFinished;
       case "extraction_job_no_skipped_blocks":
         return copy.extractionJobNoSkippedBlocks;
       case "extraction_job_not_cancellable":

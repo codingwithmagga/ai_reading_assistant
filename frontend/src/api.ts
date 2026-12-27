@@ -17,6 +17,7 @@ export {
   pauseExtractionJob,
   resumeExtractionJob,
   retrySkippedExtractionBlocks,
+  rewriteSummaries,
   cancelExtractionJob,
 } from "./api/extraction";
 export { getChapterContent, getReadingProgress, saveReadingProgress } from "./api/reader";

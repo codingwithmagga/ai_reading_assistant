@@ -417,6 +417,12 @@ chapter). Entities are identified by short references (`e0`, `e1`, …) that the
 server maps back, and the answer must contain exactly one summary per supplied
 entity.
 
+An entity of a non-fiction book with a new fact comes without a previous summary and
+with all its facts up to the chapter end instead, so its glossary entry is written
+afresh. Merging one chapter's detail after another into the previous text had
+narrowed broad terms to the latest chapters. The input grows with the number of
+facts, the number of calls does not. The story recap is still merged.
+
 - Chapter context: every extraction answer carries `block_summary`, a short
   narration of its block written from that block's text only, stored in the
   block's checkpoint (`result_json`). The summarization call gets `chapters`:
@@ -460,8 +466,8 @@ entity.
   length limit would otherwise be exceeded, so early chapters are not
   re-compressed with every chapter. The entries of non-fiction are the exception:
   their section (`[[condensing]]`) limits them to about 100, at most 150 words and
-  asks to weigh the points anew instead of appending, so that a term every chapter
-  mentions does not grow into a list. The facts below the entry stay complete.
+  asks to choose the points from all facts supplied, those of early chapters as much
+  as the latest. The facts below the entry stay complete.
 - Failures: an answer that stays invalid after `OPENAI_MAX_ATTEMPTS`
   (`InvalidSummaryOutputError`) marks the chapter's checkpoint as skipped and
   the job continues; because input is "everything newer than the latest
@@ -477,7 +483,9 @@ entity.
   extracted chapters without a checkpoint, including chapters after its own
   range. A retry run (`retry-skipped`) repeats skipped summary steps and, if it
   retries skipped blocks, rebuilds summaries from the first retried block's
-  chapter on.
+  chapter on. `rewrite-summaries` discards all summaries of the book and queues a
+  completed job again; its blocks have checkpoints, so only the summary steps run,
+  from the stored facts and narrations.
 - Reading: `entities`, `lookup`, and `recap` return the latest summary with
   `position <= scope limit` per linked entry and volume (`latest_entity_summaries`,
   `latest_story_summary` in `app/lookup.py`), so the scope rules of series
