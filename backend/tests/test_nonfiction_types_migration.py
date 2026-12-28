@@ -19,7 +19,6 @@ from app.models import (
     EntitySummary,
     Event,
     Fact,
-    Job,
     Paragraph,
     Relationship,
     Series,
@@ -105,7 +104,6 @@ def fill_every_table(engine: Engine) -> None:
             EntitySummary(id="story", book_id="book", entity_id=None,
                           chapter_id="chapter", position=1, text="Story."),
             SummaryCheckpoint(id="summary-checkpoint", book_id="book", chapter_id="chapter"),
-            Job(id="job", book_id="book", type="extraction", status="completed", progress=100),
         ])
         session.flush()
         # Later migrations add columns to these tables that this revision lacks, so the rows
@@ -121,6 +119,14 @@ def fill_every_table(engine: Engine) -> None:
                 "INSERT INTO chapter_summaries (id, book_id, chapter_id, position, text, "
                 "created_at) "
                 "VALUES ('chapter-summary', 'book', 'chapter', 1, 'Chapter.', :created_at)"
+            ),
+            {"created_at": NOW},
+        )
+        session.execute(
+            text(
+                "INSERT INTO jobs (id, book_id, type, status, progress, input_tokens, "
+                "output_tokens, created_at) "
+                "VALUES ('job', 'book', 'extraction', 'completed', 100, 0, 0, :created_at)"
             ),
             {"created_at": NOW},
         )

@@ -423,6 +423,8 @@ class Job(Base):
     paused: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # Set on a pending job that hit the provider's usage limit; the queue skips it until then.
+    resume_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set on a running job; its worker stops before the next block: "pause",
     # "cancel_keep", or "cancel_discard".
     stop_request: Mapped[str | None] = mapped_column(String(16))

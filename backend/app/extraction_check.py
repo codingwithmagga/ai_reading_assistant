@@ -1,7 +1,7 @@
 """Check a book's stored facts and name assignments with a model and print the doubtful ones.
 
 Run from `backend/`: `python -m app.extraction_check <book-id>`; without a book id it lists the
-books with their ids. It sends one paid request per extracted block, changes no data, and prints
+books with their ids. It sends one request per extracted block, changes no data, and prints
 stored notes, so keep its output private like the book itself.
 """
 
@@ -16,6 +16,7 @@ from openai import OpenAIError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.claude_client import ClaudeError
 from app.database import SessionLocal
 from app.extraction_checker import (
     CheckBlock,
@@ -38,7 +39,7 @@ from app.models import (
     Job,
     Paragraph,
 )
-from app.openai_client import ExtractionConfigurationError
+from app.provider_errors import ExtractionConfigurationError, UsageLimitError
 
 # Enough to tell who an entity was before a name was assigned to it.
 _EARLIER_FACTS_PER_NAME = 3
@@ -74,7 +75,7 @@ class CheckReport:
     unknown_numbers: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
-    # Set when OpenAI failed and the remaining blocks were not checked.
+    # Set when the provider failed and the remaining blocks were not checked.
     aborted_by: Exception | None = None
 
 
@@ -177,7 +178,7 @@ def check_blocks(
     *,
     on_progress: Callable[[int, int], None] | None = None,
 ) -> CheckReport:
-    """Judge every block; when OpenAI fails, the report keeps what was already checked."""
+    """Judge every block; when the provider fails, the report keeps what was already checked."""
     report = CheckReport(total_blocks=len(blocks))
     for number, block in enumerate(blocks, start=1):
         if on_progress is not None:
@@ -189,7 +190,12 @@ def check_blocks(
             report.input_tokens += error.input_tokens
             report.output_tokens += error.output_tokens
             continue
-        except (OpenAIError, ExtractionConfigurationError) as error:
+        except (
+            OpenAIError,
+            ClaudeError,
+            UsageLimitError,
+            ExtractionConfigurationError,
+        ) as error:
             report.aborted_by = error
             break
         report.checked_blocks += 1
@@ -277,7 +283,7 @@ def main(
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("book_id", nargs="?", help="omit to list the books")
-    parser.add_argument("--model", help="model for this run; default: OPENAI_MODEL")
+    parser.add_argument("--model", help="model for this run; default: the extraction model")
     arguments = parser.parse_args(argv)
     with session_factory() as session:
         if arguments.book_id is None:
