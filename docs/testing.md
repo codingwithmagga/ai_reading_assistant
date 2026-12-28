@@ -75,8 +75,12 @@ Useful integration-test coverage in this project includes:
   using the fake summarizer in
   `tests/summary_fakes.py`; the whole-book switch of non-fiction books and its
   refusal for novels in `test_whole_book_lookup.py`. Every direct `process_extraction_job` call in tests
-  passes a fake summarizer, and an autouse fixture blanks `OPENAI_API_KEY`, so
-  no test reaches OpenAI even with a real key in `.env`.
+  passes a fake summarizer, and an autouse fixture blanks the credentials and the
+  Claude Code program, so no test reaches a model even with real ones in `.env`.
+- The Claude provider in `test_claude_client.py`, against a stand-in program that
+  prints recorded or derived events; the repeated request after an empty answer in
+  `test_empty_extraction_answer.py`; waiting for a usage limit and continuing in
+  `test_usage_limit_wait.py`.
 - Entity, alias, fact, relationship, lookup, recap, and notes-export endpoints
   with real database data and spoiler-boundary positions
   (`test_lookup_api.py`).
@@ -123,5 +127,5 @@ runtime response validation cannot regress.
 GitHub Actions runs backend and frontend checks for pull requests and pushes
 to `main`. It also builds both container images and starts an isolated Compose
 stack on an ephemeral host port, checks `/api/health`, and removes the stack.
-The smoke test does not set an OpenAI key and does not upload private books or
+The smoke test does not set provider credentials and does not upload private books or
 start extraction. The workflow is defined in `.github/workflows/ci.yml`.

@@ -4,6 +4,14 @@ import { ErrorNotice } from "./ErrorNotice";
 import { StatusNotice } from "./StatusNotice";
 import { useExtraction } from "./useExtraction";
 
+function formatTime(timestamp: string, copy: Copy): string {
+  return new Date(timestamp).toLocaleString(copy.locale, {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /** The part of the extraction state that stays visible on the book card. */
 export function ExtractionStatus({
   copy,
@@ -12,7 +20,7 @@ export function ExtractionStatus({
   copy: Copy;
   extraction: ReturnType<typeof useExtraction>;
 }) {
-  const { job, interrupted, loading, error, dismissError, dialogOpen, paused, cancelled, stopRequest } =
+  const { job, interrupted, loading, error, dismissError, dialogOpen, paused, waitingUntil, cancelled, stopRequest } =
     extraction;
   const statusText = interrupted
     ? copy.extractionInterrupted
@@ -22,11 +30,13 @@ export function ExtractionStatus({
         ? copy.extractionCancelling
         : paused
           ? copy.extractionPaused
-          : cancelled
-            ? copy.extractionCancelled
-            : job
-              ? copy.extractionStatuses[job.status]
-              : "";
+          : waitingUntil !== null
+            ? copy.extractionWaitingForLimit.replace("{time}", formatTime(waitingUntil, copy))
+            : cancelled
+              ? copy.extractionCancelled
+              : job
+                ? copy.extractionStatuses[job.status]
+                : "";
   // While the dialog is open, it shows the error itself.
   const cardError = dialogOpen ? null : error;
   if (!loading && !cardError && !job) {

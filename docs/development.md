@@ -135,7 +135,8 @@ docker compose exec backend python -m app.extraction_evaluation <book-id>
 
 For non-fiction there is a synthetic book about an invented programming language.
 Add `--reference programming` to both commands and upload it as non-fiction with
-the subject programming. Extracting either book sends **paid** requests.
+the subject programming. Extracting either book sends requests that are **paid**
+with OpenAI and count toward the plan's usage limit with Claude.
 
 Failed extraction jobs are broken down by cause: `rate_limit`, `invalid_output`
 (the model's answer stayed invalid), `cancelled`, and `other`. Skipped blocks
@@ -169,12 +170,13 @@ stored notes, run the check on a finished extraction:
 docker compose exec -T backend python -m app.extraction_check <book-id>
 ```
 
-It sends one **paid** request per extracted block, with `OPENAI_MODEL` or the
+It sends one request per extracted block (**paid** with OpenAI, counted toward the
+plan with Claude), with the extraction model of the selected `AI_PROVIDER` or the
 model given with `--model`, and changes no data. The report counts the doubtful
 facts and names by reason, then lists them; `unknown numbers` counts answers
 that named no supplied item. Unlike the other two reports it contains stored
 notes, so write it only to the gitignored `evaluation/private/` folder or outside
-the repository. When OpenAI fails midway, the blocks checked so far are still
+the repository. When the provider fails midway, the blocks checked so far are still
 reported and the command exits with 1. The reports are only hints: in the
 measurement in issue 202, `gpt-5.4` was right about the reported names, but a
 third of its reported facts were false alarms, and `gpt-5.4-mini` was unusable

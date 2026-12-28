@@ -40,6 +40,10 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 FOREIGN_FACTS_KEPT = "Kept extraction facts that are not in the output language."
+EMPTY_ANSWER_KEPT = "Kept an extraction answer without any facts for a long block."
+
+# A block with this much text rarely has nothing worth a note; title pages are shorter.
+_MIN_CHARACTERS_EXPECTING_FACTS = 400
 
 
 class InvalidExtractionOutputError(ValueError):
@@ -75,7 +79,7 @@ class OpenAIChapterExtractor:
     ) -> None:
         self._settings = settings or get_settings()
         self._responses = RetryingResponsesClient(
-            self._settings, model=self._settings.openai_model, client=client, sleep=sleep
+            self._settings, model=self._settings.extraction_model, client=client, sleep=sleep
         )
 
     def extract(
@@ -139,8 +143,9 @@ class OpenAIChapterExtractor:
         last_error: ValidationError | ValueError | None = None
         input_tokens = 0
         output_tokens = 0
-        # A valid answer in the wrong language: better than no notes if the retry fails too.
-        foreign_answer: tuple[ChapterExtraction, ExtractionYield] | None = None
+        # A valid but doubtful answer: better than no notes if the retry fails too.
+        doubtful_answer: tuple[ChapterExtraction, ExtractionYield] | None = None
+        doubts: set[str] = set()
         for _ in range(self._settings.openai_max_attempts):
             response_input = list(base_input)
             if feedback is not None:
@@ -165,17 +170,17 @@ class OpenAIChapterExtractor:
                 last_error = error
                 feedback = str(error)
             else:
-                is_foreign = has_mostly_foreign_facts(result, self._settings.app_output_language)
-                if is_foreign and foreign_answer is None:
-                    foreign_answer = (result, item_yield)
-                    language = language_name(self._settings.app_output_language)
-                    feedback = (
-                        "The facts are not written in the output language. Write every fact "
-                        f"text, relationship label, and block_summary in {language}."
-                    )
+                doubt = self._doubt(
+                    result, item_yield, paragraphs, is_second_pass=second_pass is not None
+                )
+                # Each kind of doubt is worth one more request.
+                if doubt is not None and doubt not in doubts:
+                    doubts.add(doubt)
+                    doubtful_answer = (result, item_yield)
+                    feedback = self._doubt_feedback(doubt)
                     continue
-                if is_foreign:
-                    logger.warning(FOREIGN_FACTS_KEPT)
+                if doubt is not None:
+                    logger.warning(doubt)
                 return ExtractionResponse(
                     extraction=result,
                     input_tokens=input_tokens,
@@ -183,9 +188,10 @@ class OpenAIChapterExtractor:
                     item_yield=item_yield,
                 )
 
-        if foreign_answer is not None:
-            logger.warning(FOREIGN_FACTS_KEPT)
-            result, item_yield = foreign_answer
+        if doubtful_answer is not None:
+            for doubt in sorted(doubts):
+                logger.warning(doubt)
+            result, item_yield = doubtful_answer
             return ExtractionResponse(
                 extraction=result,
                 input_tokens=input_tokens,
@@ -193,10 +199,43 @@ class OpenAIChapterExtractor:
                 item_yield=item_yield,
             )
         raise InvalidExtractionOutputError(
-            "OpenAI lieferte nach den erlaubten Versuchen keine gültige Kapitel-Extraktion.",
+            "Das KI-Modell lieferte nach den erlaubten Versuchen keine gültige Kapitel-Extraktion.",
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         ) from last_error
+
+    def _doubt(
+        self,
+        extraction: ChapterExtraction,
+        item_yield: ExtractionYield,
+        paragraphs: list[ChapterParagraph],
+        *,
+        is_second_pass: bool,
+    ) -> str | None:
+        """Why a valid answer is asked for again, as the log message if it is kept."""
+        # A second pass may well find nothing new.
+        if (
+            not is_second_pass
+            and item_yield.facts.received == 0
+            and sum(len(paragraph.text) for paragraph in paragraphs)
+            >= _MIN_CHARACTERS_EXPECTING_FACTS
+        ):
+            return EMPTY_ANSWER_KEPT
+        if has_mostly_foreign_facts(extraction, self._settings.app_output_language):
+            return FOREIGN_FACTS_KEPT
+        return None
+
+    def _doubt_feedback(self, doubt: str) -> str:
+        if doubt == EMPTY_ANSWER_KEPT:
+            return (
+                "The answer has no facts. Read all paragraphs again and return their "
+                "important facts. Leave facts empty only if the text really has none."
+            )
+        language = language_name(self._settings.app_output_language)
+        return (
+            "The facts are not written in the output language. Write every fact "
+            f"text, relationship label, and block_summary in {language}."
+        )
 
 
 def has_mostly_foreign_facts(extraction: ChapterExtraction, output_language: str) -> bool:

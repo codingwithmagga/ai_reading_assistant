@@ -44,6 +44,7 @@ const extractionJob: api.ExtractionJob = {
   created_at: "2026-11-11T00:00:00Z",
   lease_expires_at: null,
   paused: false,
+  resume_at: null,
   stop_request: null,
   skipped_blocks: 0,
   dropped_items: 0,
@@ -546,6 +547,7 @@ describe("App", () => {
         progress: 35,
         lease_expires_at: "2000-01-01T00:00:00Z",
         paused: false,
+        resume_at: null,
         stop_request: null,
       },
     ]);
@@ -602,7 +604,10 @@ describe("App", () => {
   });
 
   it.each([
-    ["ExtractionConfigurationError", "OpenAI-API-Schlüssel"],
+    ["ExtractionConfigurationError", "Zugangsdaten für den KI-Anbieter"],
+    ["ClaudeAuthenticationError", "Anmeldung beim KI-Anbieter"],
+    ["ClaudeConnectionError", "Verbindung zum KI-Anbieter"],
+    ["ClaudeError", "Der KI-Anbieter hat die Anfrage nicht"],
     ["InvalidExtractionOutputError", "nach mehreren Versuchen keine gültige Antwort"],
     ["UnsupportedBookKindError", "Notizen für Sachbücher dieses Fachgebiets sind noch nicht verfügbar"],
     ["RateLimitError", "Limit"],
@@ -1050,6 +1055,26 @@ describe("App", () => {
         expect(api.resumeExtractionJob).toHaveBeenCalledWith(book.id, "job-1"),
       );
       expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+    });
+
+    it("shows when a limited extraction continues and lets the user try earlier", async () => {
+      vi.mocked(api.getBookJobs).mockResolvedValue([
+        { ...extractionJob, progress: 40, resume_at: "2999-01-01T12:34:00Z" },
+      ]);
+      vi.spyOn(api, "resumeExtractionJob").mockResolvedValue({
+        ...extractionJob,
+        progress: 40,
+      });
+      render(<App />);
+
+      expect(
+        await screen.findByText(/KI-Limit erreicht, geht weiter ab .*:34/),
+      ).toBeInTheDocument();
+      await clickMenuItem("Extraktion fortsetzen");
+
+      await waitFor(() =>
+        expect(api.resumeExtractionJob).toHaveBeenCalledWith(book.id, "job-1"),
+      );
     });
 
     it("shows skipped blocks of a finished extraction and retries only those", async () => {

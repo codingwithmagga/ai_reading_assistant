@@ -114,6 +114,8 @@ export function isExtractionJob(value: unknown): value is ExtractionJob {
     isNonNegativeInteger(value.output_tokens) &&
     (value.lease_expires_at === null || isString(value.lease_expires_at)) &&
     typeof value.paused === "boolean" &&
+    (value.resume_at === null ||
+      (isString(value.resume_at) && !Number.isNaN(Date.parse(value.resume_at)))) &&
     (value.stop_request === null || value.stop_request === "pause" ||
       value.stop_request === "cancel_keep" || value.stop_request === "cancel_discard") &&
     isNonNegativeInteger(value.skipped_blocks) &&

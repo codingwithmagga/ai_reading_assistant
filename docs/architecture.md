@@ -19,10 +19,11 @@ to help contributors navigate the code.
   rebuilt app is visible without a manual update step.
 - **Persistence:** Books, chapters, paragraphs, extracted entities and facts,
   jobs, and reading progress are stored in SQLite.
-- **External AI:** The OpenAI client is used for extraction only. The source
-  EPUB is parsed locally; extraction sends only the approved text block, a
-  few paragraphs before it, and the known-entity context required for that operation. All Responses API requests
-  set `store=False`; provider-side processing and retention remain subject to
+- **External AI:** `AI_PROVIDER` selects Claude (default, through the Claude Code
+  program and the owner's Claude plan) or the OpenAI API; see "AI providers".
+  The source EPUB is parsed locally; extraction sends only the approved text block, a
+  few paragraphs before it, and the known-entity context required for that operation.
+  OpenAI requests set `store=False`, Claude requests keep no session; provider-side processing and retention remain subject to
   the provider's current terms.
 
 ## Backend responsibilities
@@ -68,6 +69,10 @@ to help contributors navigate the code.
 - `app/extraction_jobs.py`, `app/openai_extractor.py`,
   `app/extraction_schemas.py`, and `app/extraction_prompt.py` implement
   extraction orchestration, model interaction, validation, and prompts.
+- `app/openai_client.py` sends the structured requests of extraction, summaries,
+  and the check, with retries, to the selected provider; `app/claude_client.py`
+  is the adapter for Claude, and `app/provider_errors.py` holds the errors that
+  extraction handles for either.
 - The extraction system prompt is composed in `app/extraction_prompt.py` from
   `app/prompts/extraction/core.txt`, a template whose `{{slot}}` markers mark
   the kind-specific paragraphs, and the section of the book's kind
@@ -337,6 +342,10 @@ longer matches the book).
   coarse word check for German and English) is requested once more, within
   `OPENAI_MAX_ATTEMPTS`. If that does not help, the notes are kept and a warning
   is logged.
+- Empty answers: a valid first-pass answer without any fact for a block of at
+  least 400 characters is requested once more, within `OPENAI_MAX_ATTEMPTS`,
+  because models sometimes return entities only. A second empty answer is kept
+  and a warning is logged. A second pass may find nothing.
 - Retry: `POST /books/{id}/extraction-jobs/{job_id}/retry-skipped` queues the
   completed job again with `retry_skipped`; the worker re-extracts only its
   skipped checkpoints in reading order, each with the entities known before the
@@ -562,6 +571,46 @@ available from the running backend at `/api/docs`.
 The PWA and other roadmap items are governed by the project specification;
 do not assume a planned feature is already implemented.
 
+## AI providers
+
+Extraction, summaries, and the check build requests in the shape of the OpenAI
+Responses API (messages plus a JSON schema). The answer of either provider is
+validated by the same schemas, and positions are derived on the server.
+`OPENAI_MAX_ATTEMPTS` and the `OPENAI_CONNECTION_*` settings apply to both.
+
+For Claude, each request is one `claude --print` run:
+
+- The book text goes in through stdin, because arguments are visible in process
+  lists. The run has no tools, no MCP servers, no project files (`--safe-mode`,
+  an empty working directory), and stores no session.
+- The program gets a minimal environment. `ANTHROPIC_API_KEY` is left out on
+  purpose: the program would prefer it and bill the API instead of the plan.
+- `CLAUDE_REASONING_EFFORT` is not called `CLAUDE_EFFORT`, because Claude Code
+  sets a variable of that name for the commands it runs, which would override
+  the setting silently.
+- The image pins the program's version (`CLAUDE_CODE_VERSION` in
+  `backend/Dockerfile`), because the app reads its output format. Run an
+  extraction after raising it.
+
+The program prints one JSON event per line (`--output-format stream-json`). The
+app reads these fields, which are only partly documented by Anthropic. "Observed"
+means seen in output of version 2.1.354:
+
+| Case | Event | Status | App reaction |
+|---|---|---|---|
+| Answer | `result` with `structured_output` | observed | validated like any answer |
+| No sign-in | `result` with `is_error: true`, `api_error: "no_credential"`, `api_error_status: null` | observed | `ExtractionConfigurationError` |
+| Refused token | `result` with `is_error: true`, `api_error_status: 401` | observed | `ClaudeAuthenticationError` |
+| Usage state | `rate_limit_event` with `rate_limit_info.status: "allowed"`, `resetsAt` (Unix seconds), `rateLimitType` (`five_hour`, `seven_day`) | observed | ignored |
+| Usage limit reached | the same event with `status: "rejected"`, followed by a `result` with `is_error: true` | **not observed**, derived from the event above | `UsageLimitError` with the reset time |
+| Usage limit reached, no such event | `result` text `You've hit your … limit · resets …` | text documented by Anthropic, not observed | `UsageLimitError` without a reset time |
+
+`is_error` decides about a failure; `subtype` stays `"success"` for request
+errors. Other failures without a status, with 408, 429, or 5xx count as
+connection errors and are retried. If a reached limit ever looks different, it
+therefore ends the job with `ClaudeConnectionError` after the retries, and the
+job can be resumed by hand; correct the table and `app/claude_client.py` then.
+
 ## Extraction queue and rate limits
 
 Extraction jobs of different books share the provider's token-per-minute limit,
@@ -580,11 +629,19 @@ job without extracted blocks is deleted; otherwise it ends in `error` with the
 code `ExtractionCancelled` (notes kept) or is discarded like a re-extraction of
 the processed chapters. The logic lives in `app/extraction_control.py`.
 
-A rate limit response (HTTP 429) is retried inside the extractor with waits that
+A reached usage limit of the Claude plan (`UsageLimitError`) does not fail the
+job. The unfinished block is rolled back, and the job returns to `pending` with
+`jobs.resume_at` set to the reset time, or to 30 minutes later when the provider
+names none. The queue skips the job until then. The application checks the queue
+every minute, so the job continues by itself, also after a restart. Resuming
+clears `resume_at`, pausing and cancelling work as for any queued job, and a stop
+request that arrived during the request wins over waiting.
+
+With OpenAI, a rate limit response (HTTP 429) is retried inside the extractor with waits that
 double from `OPENAI_RATE_LIMIT_INITIAL_WAIT_SECONDS` up to
 `OPENAI_RATE_LIMIT_MAX_WAIT_SECONDS`, for at most `OPENAI_RATE_LIMIT_ATTEMPTS`
 calls. Connection errors and timeouts (`APIConnectionError`,
-`APITimeoutError`) are retried the same way with their own budget:
+`APITimeoutError`, `ClaudeConnectionError`) are retried the same way with their own budget:
 `OPENAI_CONNECTION_ATTEMPTS` calls, waits doubling from
 `OPENAI_CONNECTION_INITIAL_WAIT_SECONDS`; the error keeps its class once the
 attempts are used up. These waits count toward the lease length. A job that still fails keeps
@@ -614,4 +671,4 @@ each block is persisted together with its checkpoint, and a worker that loses
 its lease cannot complete or persist a later block. The API exposes
 `lease_expires_at` so clients can distinguish a live running job from an
 interrupted job whose lease has expired and offer a resume action. Job response timestamps
-(`lease_expires_at` and `created_at`) include an explicit UTC offset.
+(`lease_expires_at`, `resume_at`, and `created_at`) include an explicit UTC offset.

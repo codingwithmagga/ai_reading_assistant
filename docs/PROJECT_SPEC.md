@@ -57,11 +57,11 @@ appearing on page 10. The reader quickly looks them up and continues reading.
 | Backend | Python 3.12+, FastAPI, Pydantic |
 | Database | SQLite (SQLAlchemy 2.x, Alembic migrations); PostgreSQL may be used later |
 | EPUB processing | `ebooklib`, `beautifulsoup4` (lxml) |
-| AI | OpenAI API through the official Python SDK, structured JSON output |
+| AI | Claude through the Claude Code program and the owner's plan (default), or the OpenAI API through the official Python SDK; structured JSON output |
 | Frontend | React + TypeScript, Vite, PWA (`vite-plugin-pwa`) |
 | Reader | `epub.js` or `react-reader` |
 | Tests | pytest (backend), Vitest (frontend) |
-| Configuration | `.env` (API key, model name); no keys in the repository |
+| Configuration | `.env` (provider, credentials, model name); no keys in the repository |
 
 Monorepo structure:
 
@@ -351,7 +351,7 @@ with up to five key takeaways, stored as a list in
   at the chapter's last paragraph, so inside a chapter the previous chapter's
   summary is returned. The model that writes summaries receives only already
   stored facts, block narrations, and previous summaries; it can be configured separately
-  (`OPENAI_SUMMARY_MODEL`, falling back to `OPENAI_MODEL`).
+  (`CLAUDE_SUMMARY_MODEL` or `OPENAI_SUMMARY_MODEL`, falling back to the extraction model).
 - UI: persons, lookup results, and "What has happened so far" show the
   summaries first, then the notes of the current book after its summary ("New
   since the summary"), and keep all facts or events with source excerpts in a
@@ -372,7 +372,7 @@ with up to five key takeaways, stored as a list in
 - Also provide "What has happened so far" as a chronological list of supported
   `event` facts up to the position, each with chapter and source excerpt, plus
   a spoiler-filtered list of characters seen so far. The MVP uses no
-  additional model and sends no extra book text to OpenAI. Events are ordered
+  additional model and sends no extra book text to the provider. Events are ordered
   by position, entity name, and ID; the character list follows entity-list
   ordering.
 - Provide a chapter overview grouped by chapter. It contains only extracted
@@ -382,7 +382,7 @@ with up to five key takeaways, stored as a list in
   when both endpoints are known and are assigned to the chapter containing
   their relationship position. Source excerpts and positions remain available
   for jumping back to the evidence. The overview reuses the stored chapter
-  summaries and sends no extra book text to OpenAI.
+  summaries and sends no extra book text to the provider.
 - `GET /books/{id}/export?position=1234`: returns book metadata and the
   position-filtered entities, aliases, facts, relationships, and recap events
   for JSON/Markdown downloads. The position is inclusive. Do not include
@@ -729,12 +729,12 @@ more.
 - **Model knowledge of well-known novels:** may introduce spoilers into facts.
   Mitigation: strict prompt, required source excerpts, spot-check well-known
   books, and omit uncertain facts.
-- **External AI service:** approved chapter/text blocks are sent to the OpenAI
-  API for extraction. Every Responses API request explicitly sets
-  `store=False`; this does not guarantee zero data retention or no other
+- **External AI service:** approved chapter/text blocks are sent to the
+  selected provider (Anthropic or OpenAI) for extraction. OpenAI requests set
+  `store=False`, Claude requests keep no session on disk; this does not guarantee zero data retention or no other
   provider-side processing. Review the provider's current retention and
   data-handling terms. Do not put EPUBs or secrets in the repository; keep the
-  API key exclusively in `.env`.
+  credentials exclusively in `.env`.
 - **Character confusion and duplicates:** alias management and resolution;
   across volumes of a series, entries of every type can be merged and split
   manually in the person view and the lookup results (issue #107).

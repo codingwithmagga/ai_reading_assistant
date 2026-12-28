@@ -44,6 +44,7 @@ const job: api.ExtractionJob = {
   created_at: "2026-11-11T00:00:00Z",
   lease_expires_at: null,
   paused: false,
+  resume_at: null,
   stop_request: null,
   skipped_blocks: 0,
   dropped_items: 0,

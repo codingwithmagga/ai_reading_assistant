@@ -43,6 +43,7 @@ export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => v
     job.lease_expires_at !== null &&
     Date.parse(job.lease_expires_at) <= Date.now();
   const paused = job?.status === "pending" && job.paused;
+  const waitingUntil = job?.status === "pending" && !job.paused ? job.resume_at : null;
   const cancelled =
     job?.status === "error" && job.error_code === CANCELLED_ERROR_CODE;
   const stopRequest = job?.status === "running" ? job.stop_request : null;
@@ -336,10 +337,11 @@ export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => v
     openReExtractDialog,
     closeReExtractDialog: () => setReExtractDialogOpen(false),
     paused,
+    waitingUntil,
     cancelled,
     stopRequest,
     canPause: !loading && !starting && isActive && stopRequest === null && !interrupted,
-    canResume: !loading && !starting && (paused || pauseRequested),
+    canResume: !loading && !starting && (paused || waitingUntil !== null || pauseRequested),
     canCancel: !loading && !starting && (isActive || paused) && !cancelRequested,
     pause,
     resume,

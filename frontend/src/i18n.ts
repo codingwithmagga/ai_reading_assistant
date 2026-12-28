@@ -2,6 +2,7 @@ import { ApiError, BookKind, EntityType, ExtractionJobStatus, FactKind } from ".
 
 export const translations = {
   de: {
+    locale: "de-DE",
     heading: "Spoilerfreier Lesebegleiter",
     description:
       "Deine Notizen bleiben auf dem Stand deiner aktuellen Leseposition.",
@@ -151,10 +152,10 @@ export const translations = {
     extractionErrorReference: "Fehlerreferenz",
     extractionFailed:
       "Die KI-Extraktion ist fehlgeschlagen. Bereits abgeschlossene Textblöcke bleiben erhalten.",
-    extractionErrorConfig: "Der OpenAI-API-Schlüssel fehlt in der Serverkonfiguration.",
-    extractionErrorAuthentication: "Die Anmeldung bei OpenAI ist fehlgeschlagen. Prüfe den API-Schlüssel.",
+    extractionErrorConfig: "Die Zugangsdaten für den KI-Anbieter oder sein Programm fehlen auf dem Server.",
+    extractionErrorAuthentication: "Die Anmeldung beim KI-Anbieter ist fehlgeschlagen. Prüfe die Zugangsdaten auf dem Server.",
     extractionErrorLimit: "OpenAI hat ein Limit oder Kontingent erreicht. Prüfe Limits und Guthaben.",
-    extractionErrorConnection: "Die Verbindung zu OpenAI ist fehlgeschlagen oder hat zu lange gedauert.",
+    extractionErrorConnection: "Die Verbindung zum KI-Anbieter ist fehlgeschlagen oder hat zu lange gedauert.",
     extractionErrorResponse: "Die KI hat nach mehreren Versuchen keine gültige Antwort geliefert.",
     extractionErrorProcessing: "Bei der Verarbeitung oder Validierung der Extraktion ist ein Fehler aufgetreten. Details zur Fehlerstelle stehen im Backend-Log.",
     extractionErrorProvider: "Der KI-Anbieter hat die Anfrage nicht erfolgreich verarbeitet. Prüfe das Backend-Log.",
@@ -178,6 +179,7 @@ export const translations = {
     extractionJobNotFinished: "Zusammenfassungen lassen sich erst nach Abschluss der Extraktion neu schreiben.",
     extractionJobNoSkippedBlocks: "Die Extraktion hat keine übersprungenen Abschnitte oder Zusammenfassungen.",
     extractionPaused: "Pausiert",
+    extractionWaitingForLimit: "KI-Limit erreicht, geht weiter ab {time}",
     extractionPausing: "Wird pausiert …",
     extractionCancelling: "Wird abgebrochen …",
     extractionCancelled: "Abgebrochen, bisherige Notizen bleiben erhalten",
@@ -343,6 +345,7 @@ export const translations = {
     nonfictionEntityTypes: { group: "Organisation" },
   },
   en: {
+    locale: "en-GB",
     heading: "Spoiler-Free Reading Assistant",
     description:
       "Your notes stay up to date with your current reading position.",
@@ -492,10 +495,10 @@ export const translations = {
     extractionErrorReference: "Error reference",
     extractionFailed:
       "AI extraction failed. Completed text blocks remain saved.",
-    extractionErrorConfig: "The OpenAI API key is missing from the server configuration.",
-    extractionErrorAuthentication: "OpenAI authentication failed. Check the API key.",
+    extractionErrorConfig: "The credentials for the AI provider or its program are missing on the server.",
+    extractionErrorAuthentication: "Signing in to the AI provider failed. Check the credentials on the server.",
     extractionErrorLimit: "An OpenAI rate limit or quota was reached. Check limits and billing.",
-    extractionErrorConnection: "The connection to OpenAI failed or timed out.",
+    extractionErrorConnection: "The connection to the AI provider failed or timed out.",
     extractionErrorResponse: "The AI did not produce a valid response after multiple attempts.",
     extractionErrorProcessing: "An error occurred while processing or validating extraction. The backend log identifies the failure location.",
     extractionErrorProvider: "The AI provider could not process the request. Check the backend log.",
@@ -519,6 +522,7 @@ export const translations = {
     extractionJobNotFinished: "Summaries can only be rewritten once the extraction has finished.",
     extractionJobNoSkippedBlocks: "The extraction has no skipped blocks or summaries.",
     extractionPaused: "Paused",
+    extractionWaitingForLimit: "AI usage limit reached, continues from {time}",
     extractionPausing: "Pausing …",
     extractionCancelling: "Cancelling …",
     extractionCancelled: "Cancelled, notes so far are kept",
@@ -713,11 +717,13 @@ export function getExtractionErrorMessage(code: string | null, copy: Copy): stri
       return copy.extractionErrorConfig;
     case "AuthenticationError":
     case "PermissionDeniedError":
+    case "ClaudeAuthenticationError":
       return copy.extractionErrorAuthentication;
     case "RateLimitError":
       return copy.extractionErrorLimit;
     case "APIConnectionError":
     case "APITimeoutError":
+    case "ClaudeConnectionError":
       return copy.extractionErrorConnection;
     case "InvalidExtractionOutputError":
       return copy.extractionErrorResponse;
@@ -732,6 +738,7 @@ export function getExtractionErrorMessage(code: string | null, copy: Copy): stri
     case "BadRequestError":
     case "InternalServerError":
     case "OpenAIError":
+    case "ClaudeError":
       return copy.extractionErrorProvider;
     default:
       return copy.extractionErrorProcessing;

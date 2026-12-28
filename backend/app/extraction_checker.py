@@ -146,7 +146,7 @@ class OpenAIExtractionChecker:
         self._settings = settings or get_settings()
         self._responses = RetryingResponsesClient(
             self._settings,
-            model=model or self._settings.openai_model,
+            model=model or self._settings.extraction_model,
             client=client,
             sleep=sleep,
         )
@@ -177,7 +177,7 @@ class OpenAIExtractionChecker:
             return CheckResponse(answer, input_tokens, output_tokens)
 
         raise InvalidCheckOutputError(
-            "OpenAI returned no valid check result within the allowed attempts.",
+            "The model returned no valid check result within the allowed attempts.",
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         ) from last_error

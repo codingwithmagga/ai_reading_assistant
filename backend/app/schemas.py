@@ -161,6 +161,8 @@ class JobResponse(BaseModel):
     output_tokens: int
     lease_expires_at: datetime | None
     paused: bool
+    # When a job that hit the provider's usage limit continues by itself.
+    resume_at: datetime | None
     stop_request: str | None
     skipped_blocks: int
     dropped_items: int
@@ -168,7 +170,7 @@ class JobResponse(BaseModel):
     skipped_summaries: int
     created_at: datetime
 
-    @field_validator("lease_expires_at", "created_at")
+    @field_validator("lease_expires_at", "resume_at", "created_at")
     @classmethod
     def _normalize_job_timestamp(cls, value: datetime | None) -> datetime | None:
         if value is None:

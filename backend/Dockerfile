@@ -1,5 +1,16 @@
 # syntax=docker/dockerfile:1
 
+# The Claude Code program answers the model requests when AI_PROVIDER=claude. The version is
+# pinned, because the app reads its output format.
+FROM python:3.12-slim AS claude
+ARG CLAUDE_CODE_VERSION=2.1.354
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates curl \
+    && curl -fsSL https://claude.ai/install.sh -o /tmp/install.sh \
+    && bash /tmp/install.sh "$CLAUDE_CODE_VERSION" \
+    && cp --dereference /root/.local/bin/claude /usr/local/bin/claude \
+    && claude --version
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -11,6 +22,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+COPY --from=claude /usr/local/bin/claude /usr/local/bin/claude
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
 
 COPY pyproject.toml uv.lock ./

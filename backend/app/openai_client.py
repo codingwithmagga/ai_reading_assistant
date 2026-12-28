@@ -1,4 +1,7 @@
-"""OpenAI Responses access shared by extraction and summarization."""
+"""Structured model requests shared by extraction, summarization, and the check.
+
+Requests have the shape of the OpenAI Responses API; `AI_PROVIDER` selects who answers them.
+"""
 
 import logging
 import time
@@ -9,13 +12,11 @@ from openai import APIConnectionError, OpenAI, RateLimitError
 from openai.types.responses import ResponseFormatTextJSONSchemaConfigParam, ResponseInputParam
 from pydantic import ValidationError
 
+from app.claude_client import ClaudeConnectionError, ClaudeResponsesAdapter
 from app.config import Settings
+from app.provider_errors import ExtractionConfigurationError
 
 logger = logging.getLogger(__name__)
-
-
-class ExtractionConfigurationError(RuntimeError):
-    pass
 
 
 class ResponseUsage(Protocol):
@@ -61,7 +62,7 @@ class _OpenAIResponsesAdapter:
 
 class RetryingResponsesClient:
     """Creates responses and retries rate limits and connection errors, each with its own
-    budget. The OpenAI client is built on first use, so a missing key fails a job, not
+    budget. The provider's client is built on first use, so a missing key fails a job, not
     the application start."""
 
     def __init__(
@@ -95,12 +96,12 @@ class RetryingResponsesClient:
                 if wait_seconds is None:
                     raise
                 logger.warning("OpenAI rate limit reached; retrying in %s seconds.", wait_seconds)
-            except APIConnectionError as error:
+            except (APIConnectionError, ClaudeConnectionError) as error:
                 wait_seconds = next(connection_waits, None)
                 if wait_seconds is None:
                     raise
                 logger.warning(
-                    "OpenAI request failed (%s); retrying in %s seconds.",
+                    "Model request failed (%s); retrying in %s seconds.",
                     type(error).__name__,
                     wait_seconds,
                 )
@@ -109,18 +110,29 @@ class RetryingResponsesClient:
     def _get_client(self) -> ResponsesAPI:
         if self._client is not None:
             return self._client
+        if self._settings.ai_provider == "claude":
+            token = self._settings.claude_code_oauth_token
+            self._client = ClaudeResponsesAdapter(
+                executable=self._settings.claude_executable,
+                oauth_token=token.get_secret_value().strip() if token else None,
+                effort=self._settings.claude_reasoning_effort,
+                timeout_seconds=self._settings.request_timeout_seconds,
+            )
+        else:
+            self._client = self._create_openai_client()
+        return self._client
 
+    def _create_openai_client(self) -> ResponsesAPI:
         api_key = self._settings.openai_api_key
         if api_key is None or not api_key.get_secret_value().strip():
             raise ExtractionConfigurationError(
                 "OPENAI_API_KEY muss für die Kapitel-Extraktion konfiguriert sein."
             )
 
-        self._client = _OpenAIResponsesAdapter(
+        return _OpenAIResponsesAdapter(
             api_key=api_key.get_secret_value(),
-            timeout_seconds=self._settings.openai_timeout_seconds,
+            timeout_seconds=self._settings.request_timeout_seconds,
         )
-        return self._client
 
 
 def json_schema_format(
