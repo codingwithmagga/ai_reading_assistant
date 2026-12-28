@@ -1,0 +1,215 @@
+[
+  {
+    "entities": [
+      {
+        "canonical_name": "Sulmark",
+        "entity_type": "place",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Deichbrief",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Flutzins",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [],
+    "facts": [
+      {
+        "entity_name": "Sulmark",
+        "text": "Auf der Inselgruppe Sulmark gibt es keine Banken; wer dort spart, leiht sein Geld den Gemeinden.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Auf der Inselgruppe Sulmark gibt es keine Banken.",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Deichbrief",
+        "text": "Ein Deichbrief ist ein Darlehen an eine Gemeinde, das genau sieben Jahre läuft und einmal im Jahr einen festen Zins zahlt.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ein Deichbrief ist ein Darlehen an eine Gemeinde. Er läuft genau sieben Jahre",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Flutzins",
+        "text": "Der Flutzins ist der feste Zins, den ein Deichbrief einmal im Jahr zahlt.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "zahlt einmal im Jahr einen festen Zins, den Flutzins",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Flutzins",
+        "text": "Der Flutzins lag zwischen 1998 und 2012 im Mittel bei 3,4 Prozent pro Jahr, vor Abzug der Steuern.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Zwischen 1998 und 2012 lag der Flutzins im Mittel bei 3,4 Prozent pro Jahr, vor Abzug der Steuern.",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Deichbrief",
+        "text": "Ein Deichbrief über 1.000 Taler zu 3 Prozent bringt in sieben Jahren 210 Taler Zinsen; danach werden die 1.000 Taler zurückgezahlt.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Nach sieben Jahren hat sie 210 Taler Zinsen bekommen und erhält ihre 1.000 Taler zurück.",
+        "kind": "example"
+      },
+      {
+        "entity_name": "Deichbrief",
+        "text": "Der Autor rät davon ab, einen Deichbrief vorzeitig zu verkaufen, weil Käufer dann meist ein Zehntel des Nennwerts abziehen.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ich rate davon ab, einen Deichbrief vorzeitig zu verkaufen",
+        "kind": "claim"
+      }
+    ],
+    "relationships": [
+      {
+        "entity_a_name": "Flutzins",
+        "entity_b_name": "Deichbrief",
+        "label": "Teil von",
+        "paragraph_ref": "p0"
+      }
+    ],
+    "block_summary": "Der Abschnitt erklärt den Deichbrief als Darlehen an eine Gemeinde und seinen Flutzins."
+  },
+  {
+    "entities": [
+      {
+        "canonical_name": "Flutquote",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Inselkasse",
+        "entity_type": "group",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [],
+    "facts": [
+      {
+        "entity_name": "Flutquote",
+        "text": "Die Flutquote misst, wie hoch eine Gemeinde verschuldet ist.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Die Flutquote misst, wie hoch eine Gemeinde verschuldet ist.",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Flutquote",
+        "text": "Die Flutquote wird so berechnet: Flutquote = Schulden / Jahreseinnahmen × 100.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Flutquote = Schulden / Jahreseinnahmen × 100",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Flutquote",
+        "text": "Eine Gemeinde mit 600.000 Talern Schulden und 2 Millionen Talern Jahreseinnahmen hat eine Flutquote von 30 Prozent.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Eine Gemeinde mit 600.000 Talern Schulden und 2 Millionen Talern Jahreseinnahmen",
+        "kind": "example"
+      },
+      {
+        "entity_name": "Flutquote",
+        "text": "Die Inselkasse stuft eine Gemeinde ab einer Flutquote von 45 Prozent als gefährdet ein.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "stuft eine Gemeinde ab einer Flutquote von 45 Prozent als gefährdet ein",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Inselkasse",
+        "text": "Die Inselkasse ist die Aufsicht über alle Gemeinden.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Die Inselkasse, die Aufsicht über alle Gemeinden",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Flutquote",
+        "text": "Der Autor hält schon eine Flutquote von 35 Prozent für zu hoch, weil nach einer Sturmflut die Einnahmen oft für zwei Jahre wegbrechen.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ich halte schon 35 Prozent für zu hoch",
+        "kind": "claim"
+      }
+    ],
+    "relationships": [],
+    "block_summary": "Der Abschnitt erklärt die Flutquote, ihre Formel und ab wann eine Gemeinde als gefährdet gilt."
+  },
+  {
+    "entities": [
+      {
+        "canonical_name": "Drei-Ernten-Regel",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Merle Tideke",
+        "entity_type": "person",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Volle Speicher",
+        "entity_type": "work",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [
+      {
+        "entity_name": "Merle Tideke",
+        "alias": "Tideke",
+        "paragraph_ref": "p0"
+      }
+    ],
+    "facts": [
+      {
+        "entity_name": "Drei-Ernten-Regel",
+        "text": "Die Drei-Ernten-Regel ist eine Faustregel, nach der man nur Geld verleiht, das man drei Ernten lang nicht braucht.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Die Drei-Ernten-Regel ist eine Faustregel",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Merle Tideke",
+        "text": "Die Ökonomin Merle Tideke begründete die Drei-Ernten-Regel 2004 in ihrer Studie „Volle Speicher“.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Sie stammt von der Ökonomin Merle Tideke",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Volle Speicher",
+        "text": "„Volle Speicher“ ist die Studie von 2004, in der Merle Tideke die Drei-Ernten-Regel begründete.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "die sie 2004 in ihrer Studie „Volle Speicher“ begründete",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Drei-Ernten-Regel",
+        "text": "In Merle Tidekes Vergleich von 120 Haushalten über zwölf Jahre verloren Haushalte mit der Drei-Ernten-Regel im schlechtesten Jahr 4 Prozent ihres Ersparten, alle anderen 11 Prozent.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Wer die Regel befolgte, verlor im schlechtesten Jahr 4 Prozent seines Ersparten",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Drei-Ernten-Regel",
+        "text": "Dass die Drei-Ernten-Regel auch künftig schützt, ist laut Autor nicht bewiesen, weil es in den zwölf untersuchten Jahren nur eine Sturmflut gab.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ob die Regel auch künftig schützt, ist damit nicht bewiesen",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Deichbrief",
+        "text": "Der Autor empfiehlt, höchstens die Hälfte des Ersparten in Deichbriefe einer einzigen Gemeinde zu stecken.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ich empfehle, höchstens die Hälfte des Ersparten in Deichbriefe einer einzigen Gemeinde zu stecken.",
+        "kind": "claim"
+      }
+    ],
+    "relationships": [
+      {
+        "entity_a_name": "Merle Tideke",
+        "entity_b_name": "Volle Speicher",
+        "label": "Autorin von",
+        "paragraph_ref": "p0"
+      }
+    ],
+    "block_summary": "Der Abschnitt erklärt die Drei-Ernten-Regel, ihre Herkunft und ihre Grenzen."
+  }
+]

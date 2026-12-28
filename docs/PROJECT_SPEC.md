@@ -277,8 +277,12 @@ sign the book gives a name is an entry. Names are written as in running text,
 and a term explained by means of another gets a relationship to it. Its first
 fact is its definition in the book's sense; claims and recommendations are
 reported as the author's; and `block_summary` states what the passage explains.
-Only the subject `programming` has a section so far. Until a subject has one
-(`finance`), extraction work for its books is refused: `POST
+The section of `finance` asks for numbers exactly as the book gives them, with
+the period and basis they refer to, for formulas only as the book states them,
+and for recommendations and forecasts as those of the author or the cited
+source, without any advice of its own.
+Both subjects, `programming` and `finance`, have a section. For a subject added
+without one, extraction work for its books is refused: `POST
 /books/{id}/extraction-jobs`, `/re-extraction` (also with a new `kind` and
 `subject`, before anything is discarded), `.../resume`, and `.../retry-skipped`
 answer HTTP 409 `book_kind_not_supported`, and a worker that meets such a book

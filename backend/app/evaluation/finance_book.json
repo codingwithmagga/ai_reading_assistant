@@ -1,0 +1,39 @@
+{
+  "identifier": "reading-assistant-reference-finance-book",
+  "title": "Sparen hinter dem Deich",
+  "author": "AI Reading Assistant (synthetisches Referenzbuch)",
+  "language": "de",
+  "chapters": [
+    {
+      "title": "Geld verleihen",
+      "paragraphs": [
+        "Auf der Inselgruppe Sulmark gibt es keine Banken. Wer dort spart, leiht sein Geld den Gemeinden, die damit ihre Deiche bauen.",
+        "Ein Deichbrief ist ein Darlehen an eine Gemeinde. Er läuft genau sieben Jahre und zahlt einmal im Jahr einen festen Zins, den Flutzins.",
+        "Zwischen 1998 und 2012 lag der Flutzins im Mittel bei 3,4 Prozent pro Jahr, vor Abzug der Steuern.",
+        "Angenommen, die Bäckerin Jule kauft einen Deichbrief über 1.000 Taler zu 3 Prozent. Nach sieben Jahren hat sie 210 Taler Zinsen bekommen und erhält ihre 1.000 Taler zurück.",
+        "Ich rate davon ab, einen Deichbrief vorzeitig zu verkaufen, weil Käufer dann meist ein Zehntel des Nennwerts abziehen.",
+        "Wer schon einmal eine Aktie oder ein Sparbuch besessen hat, wird vieles wiedererkennen."
+      ]
+    },
+    {
+      "title": "Wie sicher ist eine Gemeinde?",
+      "paragraphs": [
+        "Die Flutquote misst, wie hoch eine Gemeinde verschuldet ist. Sie setzt die Schulden ins Verhältnis zu den Einnahmen eines Jahres:",
+        "Flutquote = Schulden / Jahreseinnahmen × 100",
+        "Eine Gemeinde mit 600.000 Talern Schulden und 2 Millionen Talern Jahreseinnahmen hat also eine Flutquote von 30 Prozent.",
+        "Die Inselkasse, die Aufsicht über alle Gemeinden, stuft eine Gemeinde ab einer Flutquote von 45 Prozent als gefährdet ein.",
+        "Ich halte schon 35 Prozent für zu hoch, denn nach einer Sturmflut brechen die Einnahmen oft für zwei Jahre weg."
+      ]
+    },
+    {
+      "title": "Das Ersparte aufteilen",
+      "paragraphs": [
+        "Die Drei-Ernten-Regel ist eine Faustregel: Verleihe nur Geld, das du drei Ernten lang nicht brauchst.",
+        "Sie stammt von der Ökonomin Merle Tideke, die sie 2004 in ihrer Studie „Volle Speicher“ begründete.",
+        "Tideke verglich 120 Haushalte über zwölf Jahre. Wer die Regel befolgte, verlor im schlechtesten Jahr 4 Prozent seines Ersparten, alle anderen verloren 11 Prozent.",
+        "Ob die Regel auch künftig schützt, ist damit nicht bewiesen, denn in diesen zwölf Jahren gab es nur eine Sturmflut.",
+        "Ich empfehle, höchstens die Hälfte des Ersparten in Deichbriefe einer einzigen Gemeinde zu stecken."
+      ]
+    }
+  ]
+}

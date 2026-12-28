@@ -3,7 +3,7 @@
 Run from `backend/`: `python -m app.extraction_evaluation <book-id>` evaluates against the
 synthetic reference book's targets, `--targets <file>` against others (`-` reads stdin), and
 `--write-reference-epub <file>` writes the reference book for upload (`-` writes stdout).
-`--reference programming` uses the synthetic programming book instead of the novel.
+`--reference programming` or `--reference finance` uses that synthetic book instead of the novel.
 Without arguments it lists the books. The report names target keys and counts, never book
 text, and target files for books that are not synthetic stay out of the repository.
 """

@@ -37,7 +37,6 @@ from tests.test_backup_api import upload
 from tests.test_openai_extractor import FakeResponses
 
 ANSWERS_PATH = Path(__file__).parent / "fixtures" / "reference_answers.json"
-PROGRAMMING_ANSWERS_PATH = ANSWERS_PATH.with_name("programming_answers.json")
 
 
 def _answers() -> list[dict]:
@@ -171,31 +170,49 @@ def test_recorded_answers_reach_the_targets_without_spoilers(client: TestClient)
     assert report.output_tokens > 0
 
 
-def test_answers_for_the_programming_book_reach_its_targets(
-    client: TestClient, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("reference", "entities", "facts"),
+    [(ReferenceName.PROGRAMMING, 7, 11), (ReferenceName.FINANCE, 8, 14)],
+)
+def test_answers_for_a_nonfiction_book_reach_its_targets(
+    client: TestClient,
+    capsys: pytest.CaptureFixture[str],
+    reference: ReferenceName,
+    entities: int,
+    facts: int,
 ) -> None:
-    epub = build_reference_epub(ReferenceName.PROGRAMMING)
-    response = client.post(
-        "/books",
-        files={"file": ("morvel.epub", epub, "application/epub+zip")},
-        data={"kind": "nonfiction", "subject": "programming"},
-    )
-    assert response.status_code == 201, response.text
-    answers = json.loads(PROGRAMMING_ANSWERS_PATH.read_text("utf-8"))
-
-    book_id = _extract_book(client, response.json()["id"], answers)
+    book_id = _extract_nonfiction(client, reference)
 
     session_factory = sessionmaker(bind=client.app.state.test_engine)
-    assert main([book_id, "--reference", "programming"], session_factory=session_factory) == 0
+    assert main([book_id, "--reference", reference], session_factory=session_factory) == 0
     report = capsys.readouterr().out
     assert "spoiler violations: 0" in report
-    assert "entities: 7 of 7 found (100 %), 0 split, 0 conflated, 0 not in targets" in report
-    assert "facts: 11 of 11 found (100 %)" in report
+    assert (
+        f"entities: {entities} of {entities} found (100 %), 0 split, 0 conflated, 0 not in targets"
+    ) in report
+    assert f"facts: {facts} of {facts} found (100 %)" in report
     assert "blocks: 3, 0 skipped" in report
+
+
+def test_example_quoting_two_lines_of_a_listing_is_stored_there(client: TestClient) -> None:
+    _extract_nonfiction(client, ReferenceName.PROGRAMMING)
+
     with _session(client) as session:
         example = session.scalars(select(Fact).where(Fact.kind == "example")).one()
         # The excerpt spans two lines of the listing, which is one paragraph.
         assert example.position == 3
+
+
+def _extract_nonfiction(client: TestClient, reference: ReferenceName) -> str:
+    """The reference book of a subject, uploaded with it and extracted from written answers."""
+    response = client.post(
+        "/books",
+        files={"file": ("book.epub", build_reference_epub(reference), "application/epub+zip")},
+        data={"kind": "nonfiction", "subject": reference.value},
+    )
+    assert response.status_code == 201, response.text
+    answers = json.loads(ANSWERS_PATH.with_name(f"{reference}_answers.json").read_text("utf-8"))
+    return _extract_book(client, response.json()["id"], answers)
 
 
 def test_command_writes_the_chosen_reference_epub(tmp_path: Path) -> None:

@@ -133,9 +133,10 @@ docker compose exec -T backend python -m app.extraction_evaluation --write-refer
 docker compose exec backend python -m app.extraction_evaluation <book-id>
 ```
 
-For non-fiction there is a synthetic book about an invented programming language.
-Add `--reference programming` to both commands and upload it as non-fiction with
-the subject programming. Extracting either book sends requests that are **paid**
+For non-fiction there are synthetic books about an invented programming language
+and about saving on invented islands. Add `--reference programming` or
+`--reference finance` to both commands and upload the book as non-fiction with
+that subject. Extracting any of these books sends requests that are **paid**
 with OpenAI and count toward the plan's usage limit with Claude.
 
 Failed extraction jobs are broken down by cause: `rate_limit`, `invalid_output`
