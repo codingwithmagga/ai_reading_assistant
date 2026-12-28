@@ -30,6 +30,7 @@ from app.models import (
     EntityAlias,
     ExtractionCheckpoint,
     Fact,
+    Job,
     Relationship,
 )
 from app.openai_extractor import (
@@ -301,6 +302,50 @@ def test_retry_skipped_blocks_requires_a_finished_job_with_skipped_blocks(
     with pytest.raises(ExtractionJobStateError) as none_skipped:
         retry_skipped_blocks(session, completed)
     assert none_skipped.value.code == "extraction_job_no_skipped_blocks"
+
+
+LONG_TEXT = "Marta öffnet die Tür. " + "Draußen regnet es ohne Ende. " * 14
+
+
+def _book_with_a_long_block_without_facts(session: Session) -> tuple[Book, Job]:
+    """Blocks: chapter 0 = [p0, p1], [p2]; chapter 1 = [p3]. Only the first block is long."""
+    book = _create_parsed_book(session)
+    book.paragraphs[0].text = LONG_TEXT
+    session.commit()
+    job = create_extraction_job(session, book.id)
+    tea = _extraction(facts=[_fact("Marta", "Marta reicht Tee.")])
+    return book, _run(
+        session, job, ScriptedExtractor([_extraction(entities=[_person("Marta")]), tea, EMPTY])
+    )
+
+
+def test_long_block_without_facts_is_reported_and_can_be_retried(session: Session) -> None:
+    book, completed = _book_with_a_long_block_without_facts(session)
+    # The last block has no facts either, but it is too short to expect any.
+    assert (completed.skipped_blocks, completed.blocks_without_facts) == (0, 1)
+
+    recovered = _extraction(facts=[_fact("Marta", "Marta öffnet die Tür.")])
+    recovered.entities.append(_person("Marta"))
+    extractor = ScriptedExtractor([recovered])
+    finished = _run(session, retry_skipped_blocks(session, completed), extractor)
+
+    assert finished.status == "completed"
+    assert len(extractor.calls) == 1
+    assert finished.blocks_without_facts == 0
+    facts = session.scalars(select(Fact).where(Fact.book_id == book.id).order_by(Fact.position))
+    assert [fact.position for fact in facts] == [0, 2]
+    assert len(session.scalars(select(Entity).where(Entity.book_id == book.id)).all()) == 1
+
+
+def test_block_that_stays_without_facts_is_reported_again(session: Session) -> None:
+    _, completed = _book_with_a_long_block_without_facts(session)
+
+    finished = _run(
+        session, retry_skipped_blocks(session, completed), ScriptedExtractor([EMPTY])
+    )
+
+    assert finished.status == "completed"
+    assert finished.blocks_without_facts == 1
 
 
 def test_retry_skipped_blocks_is_refused_while_another_job_is_active(session: Session) -> None:

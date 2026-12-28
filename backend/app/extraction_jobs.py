@@ -27,7 +27,16 @@ from app.extraction_schemas import (
 )
 from app.extraction_yield import ExtractionYield
 from app.lookup import list_entities_at_position, shown_name
-from app.models import Book, Chapter, Entity, ExtractionCheckpoint, Fact, Job, Paragraph
+from app.models import (
+    BLOCK_WITHOUT_FACTS,
+    Book,
+    Chapter,
+    Entity,
+    ExtractionCheckpoint,
+    Fact,
+    Job,
+    Paragraph,
+)
 from app.openai_extractor import (
     ExtractionConfigurationError,
     ExtractionResponse,
@@ -647,8 +656,10 @@ def _process_chapters(
     if not set(checkpoint_map) <= expected_checkpoint_keys:
         raise ValueError("Der Job enthält Checkpoints außerhalb der Kapitelblöcke.")
 
+    retried_checkpoints: list[ExtractionCheckpoint] = []
     if job.retry_skipped:
-        _prepare_summary_retry(session, job, book, chapters, existing_checkpoints)
+        retried_checkpoints = _checkpoints_to_retry(session, job, existing_checkpoints)
+        _prepare_summary_retry(session, book, chapters, retried_checkpoints)
         _renew_lease(session, job, worker_id, settings)
         session.commit()
 
@@ -663,7 +674,7 @@ def _process_chapters(
                 or checkpoint.paragraph_count != len(block)
             ):
                 raise ValueError("Ein Checkpoint passt nicht mehr zu den Buchabsätzen.")
-            retrying = checkpoint is not None and checkpoint.skipped and job.retry_skipped
+            retrying = checkpoint in retried_checkpoints
             if checkpoint is not None and not retrying:
                 completed_blocks += 1
                 ChapterExtraction.model_validate_json(checkpoint.result_json)
@@ -919,19 +930,31 @@ def _extract_second_pass(
     )
 
 
+def _checkpoints_to_retry(
+    session: Session, job: Job, checkpoints: Sequence[ExtractionCheckpoint]
+) -> list[ExtractionCheckpoint]:
+    """Skipped blocks and long blocks without facts, in reading order."""
+    without_facts = set(
+        session.scalars(
+            select(ExtractionCheckpoint.id)
+            .join(Job, Job.id == ExtractionCheckpoint.job_id)
+            .where(Job.id == job.id, BLOCK_WITHOUT_FACTS)
+        )
+    )
+    return [c for c in checkpoints if c.skipped or c.id in without_facts]
+
+
 def _prepare_summary_retry(
     session: Session,
-    job: Job,
     book: Book,
     chapters: Sequence[Chapter],
-    checkpoints: Sequence[ExtractionCheckpoint],
+    retried_checkpoints: Sequence[ExtractionCheckpoint],
 ) -> None:
     """A retry run tries skipped summaries again, and a re-extracted block adds facts that
     every summary from its chapter on must include."""
     discard_skipped_summaries(session, book.id)
-    skipped_indexes = [c.chapter_index for c in checkpoints if c.skipped]
-    if skipped_indexes:
-        first = next(c for c in chapters if c.index == min(skipped_indexes))
+    if retried_checkpoints:
+        first = next(c for c in chapters if c.index == retried_checkpoints[0].chapter_index)
         discard_summaries_from(session, book.id, first.start_position)
 
 

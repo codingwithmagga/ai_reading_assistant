@@ -309,6 +309,19 @@ def test_nonfiction_entries_keep_the_whole_term_and_the_direction_of_statements(
     assert 'Never switch between "der Autor" and "die Autorin"' in prompt
 
 
+def test_escaped_paragraph_breaks_become_real_ones() -> None:
+    chapter_summary = r"Erster Absatz.\n\nZweiter Absatz mit `\n` im Code."
+    responses = FakeResponses([_nonfiction_answer(chapter_summary=chapter_summary, key_points=[])])
+
+    result = _summarize(
+        _summarizer(responses), kind=BookKind.NONFICTION, write_chapter_summary=True
+    )
+
+    assert result.summaries.chapter_summary == (
+        "Erster Absatz.\n\nZweiter Absatz mit `\\n` im Code."
+    )
+
+
 def _nonfiction_answer(**changes: object) -> str:
     return json.dumps(
         json.loads(VALID) | {"chapter_summary": "Das Kapitel erklärt Tee."} | changes

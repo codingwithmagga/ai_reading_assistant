@@ -47,6 +47,7 @@ const extractionJob: api.ExtractionJob = {
   resume_at: null,
   stop_request: null,
   skipped_blocks: 0,
+  blocks_without_facts: 0,
   dropped_items: 0,
   skipped_summaries: 0,
 };
@@ -1093,13 +1094,36 @@ describe("App", () => {
 
       expect(await screen.findByText("2 Abschnitte übersprungen")).toBeInTheDocument();
       fireEvent.click(
-        screen.getByRole("button", { name: "Übersprungenes wiederholen" }),
+        screen.getByRole("button", { name: "Fehlendes wiederholen" }),
       );
 
       await waitFor(() =>
         expect(api.retrySkippedExtractionBlocks).toHaveBeenCalledWith(book.id, "job-1"),
       );
       expect(await screen.findByText(/Wartet/)).toBeInTheDocument();
+    });
+
+    it("shows blocks without facts and retries them", async () => {
+      const completed = {
+        ...extractionJob,
+        status: "completed" as const,
+        progress: 100,
+        blocks_without_facts: 1,
+      };
+      vi.mocked(api.getBookJobs).mockResolvedValue([completed]);
+      vi.spyOn(api, "retrySkippedExtractionBlocks").mockResolvedValue({
+        ...completed,
+        status: "pending",
+      });
+      render(<App />);
+
+      expect(await screen.findByText("Abschnitte ohne Fakten: 1")).toBeInTheDocument();
+      expect(screen.queryByText(/übersprungen/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Fehlendes wiederholen" }));
+
+      await waitFor(() =>
+        expect(api.retrySkippedExtractionBlocks).toHaveBeenCalledWith(book.id, "job-1"),
+      );
     });
 
     it("shows skipped summaries and retries them with the skipped blocks", async () => {
@@ -1119,7 +1143,7 @@ describe("App", () => {
       expect(await screen.findByText("Zusammenfassung für 1 Kapitel übersprungen")).toBeInTheDocument();
       expect(screen.queryByText(/Abschnitte übersprungen/)).not.toBeInTheDocument();
       fireEvent.click(
-        screen.getByRole("button", { name: "Übersprungenes wiederholen" }),
+        screen.getByRole("button", { name: "Fehlendes wiederholen" }),
       );
 
       await waitFor(() =>

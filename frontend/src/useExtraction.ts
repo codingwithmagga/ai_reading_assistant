@@ -346,10 +346,11 @@ export function useExtraction(book: Book, copy: Copy, onJobPhaseChanged: () => v
     pause,
     resume,
     skippedBlocks: job?.skipped_blocks ?? 0,
+    blocksWithoutFacts: job?.blocks_without_facts ?? 0,
     skippedSummaries: job?.skipped_summaries ?? 0,
     canRetrySkipped:
       !loading && !starting && job?.status === "completed" &&
-      job.skipped_blocks + job.skipped_summaries > 0,
+      job.skipped_blocks + job.blocks_without_facts + job.skipped_summaries > 0,
     retrySkipped,
     canRewriteSummaries: !loading && !starting && job?.status === "completed",
     rewriteSummaries,

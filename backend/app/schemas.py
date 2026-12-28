@@ -165,6 +165,8 @@ class JobResponse(BaseModel):
     resume_at: datetime | None
     stop_request: str | None
     skipped_blocks: int
+    # Long blocks whose valid answers left no fact in the notes.
+    blocks_without_facts: int
     dropped_items: int
     # Counted for the whole book, because summaries chain across jobs.
     skipped_summaries: int

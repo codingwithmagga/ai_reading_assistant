@@ -64,6 +64,8 @@ export interface ExtractionJob {
   stop_request: ExtractionStopRequest | null;
   /** Text blocks whose model answer stayed invalid; they produced no notes. */
   skipped_blocks: number;
+  /** Long text blocks whose valid answers left no fact in the notes. */
+  blocks_without_facts: number;
   /** Items of model answers that could not be stored. */
   dropped_items: number;
   /** Chapters of the book whose summary answer stayed invalid; counted for the whole book. */

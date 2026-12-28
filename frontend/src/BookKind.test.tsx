@@ -47,6 +47,7 @@ const job: api.ExtractionJob = {
   resume_at: null,
   stop_request: null,
   skipped_blocks: 0,
+  blocks_without_facts: 0,
   dropped_items: 0,
   skipped_summaries: 0,
 };
