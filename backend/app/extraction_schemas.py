@@ -674,6 +674,18 @@ def _find_unique_evidence(
     return matches[0] if len(matches) == 1 else None
 
 
+def _first_index_of(evidence: str, paragraphs: list[ChapterParagraph]) -> int | None:
+    needle = _normalized_text(evidence)
+    return next(
+        (
+            index
+            for index, paragraph in enumerate(paragraphs)
+            if needle in _normalized_text(paragraph.text)
+        ),
+        None,
+    )
+
+
 def _first_paragraph_naming(
     name: str, paragraphs: list[ChapterParagraph]
 ) -> ChapterParagraph | None:
@@ -692,16 +704,15 @@ def _resolve_fact_reference(
         return fact
     segments = excerpt_parts(fact.source_excerpt)
     if len(segments) > 1:
-        matches = [
-            match
-            for segment in segments
-            if (match := _find_unique_evidence(segment, paragraphs)) is not None
-        ]
-        if matches:
-            # A fact quoting several paragraphs may state what the last of them reveals,
-            # so it must not be shown before that paragraph.
-            order = {paragraph.reference: index for index, paragraph in enumerate(paragraphs)}
-            fact.paragraph_ref = max(matches, key=lambda match: order[match.reference]).reference
+        if any(_find_unique_evidence(segment, paragraphs) is not None for segment in segments):
+            # A fact quoting several paragraphs may state what the last of them reveals, so it
+            # must not be shown before every quote has appeared, also one that appears again.
+            first_uses = [
+                index
+                for segment in segments
+                if (index := _first_index_of(segment, paragraphs)) is not None
+            ]
+            fact.paragraph_ref = paragraphs[max(first_uses)].reference
             return fact
     text_match = _find_unique_evidence(fact.text, paragraphs)
     if text_match is not None:

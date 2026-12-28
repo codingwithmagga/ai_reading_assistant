@@ -3,6 +3,7 @@
 import json
 from typing import cast
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -46,6 +47,28 @@ def _paragraphs() -> list[ChapterParagraph]:
 
 def test_fact_quoting_several_paragraphs_refers_to_the_last_one() -> None:
     repaired = validate_chapter_references(_extraction(SPANNING_FACT), _paragraphs())
+
+    assert [fact.paragraph_ref for fact in repaired.facts] == ["p2"]
+
+
+@pytest.mark.parametrize("ellipsis", ["…", " … ", "...", " ...", " […] "])
+def test_an_ellipsis_right_after_a_full_stop_does_not_hide_the_last_quote(ellipsis: str) -> None:
+    """ "stumm.…Sie" was split so that the last part began with a stray full stop; it matched no
+    paragraph, and the fact was shown at an earlier one."""
+    excerpt = f"Paul nickte stumm.{ellipsis}Sie sei früher Köchin im Goldenen Hirsch gewesen"
+
+    repaired = validate_chapter_references(
+        _extraction({**SPANNING_FACT, "source_excerpt": excerpt}), _paragraphs()
+    )
+
+    assert [fact.paragraph_ref for fact in repaired.facts] == ["p2"]
+
+
+def test_a_last_quote_that_appears_again_still_places_the_fact() -> None:
+    paragraphs = [*_paragraphs(), ChapterParagraph(reference="p4", text="Sie sei früher Köchin.")]
+    fact = {**SPANNING_FACT, "source_excerpt": "Paul nickte stumm … Sie sei früher Köchin"}
+
+    repaired = validate_chapter_references(_extraction(fact), paragraphs)
 
     assert [fact.paragraph_ref for fact in repaired.facts] == ["p2"]
 
