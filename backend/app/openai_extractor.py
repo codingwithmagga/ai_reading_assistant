@@ -168,7 +168,7 @@ class OpenAIChapterExtractor:
                 feedback = str(error)
             else:
                 doubt = self._doubt(
-                    result, item_yield, kind, paragraphs, is_second_pass=second_pass is not None
+                    result, item_yield, paragraphs, is_second_pass=second_pass is not None
                 )
                 # Each kind of doubt is worth one more request.
                 if doubt is not None and doubt not in doubts:
@@ -205,7 +205,6 @@ class OpenAIChapterExtractor:
         self,
         extraction: ChapterExtraction,
         item_yield: ExtractionYield,
-        kind: BookKind,
         paragraphs: list[ChapterParagraph],
         *,
         is_second_pass: bool,
@@ -219,10 +218,7 @@ class OpenAIChapterExtractor:
             >= MIN_CHARACTERS_EXPECTING_FACTS
         ):
             return EMPTY_ANSWER_KEPT
-        # Novel facts are not checked for their language; only non-fiction ones are.
-        if kind is BookKind.NONFICTION and has_mostly_foreign_facts(
-            extraction, self._settings.app_output_language
-        ):
+        if has_mostly_foreign_facts(extraction, self._settings.app_output_language):
             return FOREIGN_FACTS_KEPT
         return None
 
