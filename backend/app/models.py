@@ -12,6 +12,8 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    and_,
+    exists,
     false,
     func,
     select,
@@ -20,6 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
 from app.extraction_schemas import EntityType, FactKind
+from app.extraction_yield import MIN_CHARACTERS_EXPECTING_FACTS
 
 
 def _one_of(column: str, values: type[EntityType] | type[FactKind]) -> str:
@@ -428,7 +431,8 @@ class Job(Base):
     # Set on a running job; its worker stops before the next block: "pause",
     # "cancel_keep", or "cancel_discard".
     stop_request: Mapped[str | None] = mapped_column(String(16))
-    # Set while a "retry skipped blocks" run re-extracts the skipped checkpoints of a job.
+    # Set while a "retry skipped blocks" run re-extracts the skipped checkpoints of a job
+    # and those of long blocks without facts.
     retry_skipped: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
@@ -810,5 +814,36 @@ Job.skipped_summaries = column_property(
     select(func.count(SummaryCheckpoint.id))
     .where(SummaryCheckpoint.book_id == Job.book_id, SummaryCheckpoint.skipped.is_(True))
     .correlate_except(SummaryCheckpoint)
+    .scalar_subquery()
+)
+
+# Long blocks whose valid answers left no fact in the notes. They are found by their text
+# and facts instead of a flag, so blocks extracted before this check count as well.
+BLOCK_WITHOUT_FACTS = and_(
+    ExtractionCheckpoint.job_id == Job.id,
+    ExtractionCheckpoint.skipped.is_(False),
+    select(func.coalesce(func.sum(func.length(Paragraph.text)), 0))
+    .where(
+        Paragraph.book_id == Job.book_id,
+        Paragraph.position >= ExtractionCheckpoint.first_paragraph_position,
+        Paragraph.position
+        < ExtractionCheckpoint.first_paragraph_position + ExtractionCheckpoint.paragraph_count,
+    )
+    .correlate(Job, ExtractionCheckpoint)
+    .scalar_subquery()
+    >= MIN_CHARACTERS_EXPECTING_FACTS,
+    ~exists()
+    .where(
+        Fact.book_id == Job.book_id,
+        Fact.position >= ExtractionCheckpoint.first_paragraph_position,
+        Fact.position
+        < ExtractionCheckpoint.first_paragraph_position + ExtractionCheckpoint.paragraph_count,
+    )
+    .correlate(Job, ExtractionCheckpoint),
+)
+Job.blocks_without_facts = column_property(
+    select(func.count(ExtractionCheckpoint.id))
+    .where(BLOCK_WITHOUT_FACTS)
+    .correlate_except(ExtractionCheckpoint)
     .scalar_subquery()
 )

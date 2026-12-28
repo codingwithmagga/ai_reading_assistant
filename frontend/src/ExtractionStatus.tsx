@@ -69,13 +69,24 @@ export function ExtractionStatus({
               </Typography>
             </div>
           )}
-          {extraction.skippedBlocks + extraction.skippedSummaries > 0 && (
+          {extraction.skippedBlocks +
+            extraction.blocksWithoutFacts +
+            extraction.skippedSummaries >
+            0 && (
             <div className="extraction-skipped">
               {extraction.skippedBlocks > 0 && (
                 <Typography variant="body2" color="text.secondary">
                   {copy.extractionSkippedBlocks.replace(
                     "{count}",
                     String(extraction.skippedBlocks),
+                  )}
+                </Typography>
+              )}
+              {extraction.blocksWithoutFacts > 0 && (
+                <Typography variant="body2" color="text.secondary">
+                  {copy.extractionBlocksWithoutFacts.replace(
+                    "{count}",
+                    String(extraction.blocksWithoutFacts),
                   )}
                 </Typography>
               )}

@@ -119,6 +119,7 @@ export function isExtractionJob(value: unknown): value is ExtractionJob {
     (value.stop_request === null || value.stop_request === "pause" ||
       value.stop_request === "cancel_keep" || value.stop_request === "cancel_discard") &&
     isNonNegativeInteger(value.skipped_blocks) &&
+    isNonNegativeInteger(value.blocks_without_facts) &&
     isNonNegativeInteger(value.dropped_items) &&
     isNonNegativeInteger(value.skipped_summaries) &&
     isString(value.created_at);

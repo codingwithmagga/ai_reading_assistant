@@ -11,6 +11,9 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+# A block with this much text rarely has nothing worth a note; title pages are shorter.
+MIN_CHARACTERS_EXPECTING_FACTS = 400
+
 
 class DropReason(StrEnum):
     # The evidence (name or excerpt) is not in any paragraph of the block.

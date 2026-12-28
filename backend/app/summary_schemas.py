@@ -5,9 +5,10 @@ identified by a short reference that the server maps back to an entity, and the 
 narrations the extraction call wrote from the text of chapters up to the current one.
 """
 
+import re
 from typing import Annotated
 
-from pydantic import Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints
 
 from app.extraction_schemas import EntityType, FactKind, StrictModel
 
@@ -15,7 +16,21 @@ EntityReference = Annotated[
     str,
     StringConstraints(pattern=r"^e[0-9]{1,6}$", min_length=2, max_length=7),
 ]
-SummaryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+def _repair_paragraph_breaks(text: str) -> str:
+    """Turn a paragraph break the model wrote as the characters `\\n\\n` into a real one.
+
+    A single `\\n` stays: a programming book may be talking about it.
+    """
+    return re.sub(r" *(?:\\n){2,} *", "\n\n", text)
+
+
+SummaryText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1),
+    AfterValidator(_repair_paragraph_breaks),
+]
 MAX_KEY_POINTS = 5
 KeyPoints = Annotated[list[SummaryText], Field(max_length=MAX_KEY_POINTS)]
 

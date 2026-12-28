@@ -138,7 +138,7 @@ def resume_job(session: Session, job: Job) -> Job:
 
 def retry_skipped_blocks(session: Session, job: Job) -> Job:
     """Queue a finished job again so that it re-extracts only its skipped blocks and
-    repeats the book's skipped summary steps.
+    long blocks without facts, and repeats the book's skipped summary steps.
 
     The blocks are processed in reading order with the entities known before each block,
     and the job keeps its other checkpoints and notes. Summaries from the first retried
@@ -150,7 +150,7 @@ def retry_skipped_blocks(session: Session, job: Job) -> Job:
             "extraction_job_not_retryable",
             "Übersprungene Abschnitte lassen sich erst nach Abschluss der Extraktion wiederholen.",
         )
-    if job.skipped_blocks == 0 and job.skipped_summaries == 0:
+    if job.skipped_blocks + job.blocks_without_facts + job.skipped_summaries == 0:
         raise ExtractionJobStateError(
             "extraction_job_no_skipped_blocks",
             "Die Extraktion hat keine übersprungenen Abschnitte oder Zusammenfassungen.",

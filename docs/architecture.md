@@ -345,10 +345,13 @@ longer matches the book).
 - Empty answers: a valid first-pass answer without any fact for a block of at
   least 400 characters is requested once more, within `OPENAI_MAX_ATTEMPTS`,
   because models sometimes return entities only. A second empty answer is kept
-  and a warning is logged. A second pass may find nothing.
+  and a warning is logged. A second pass may find nothing. A block of that length
+  that leaves no fact in the notes after both passes is counted in
+  `blocks_without_facts`, from its text and the stored facts rather than a flag, so
+  older extractions are covered too.
 - Retry: `POST /books/{id}/extraction-jobs/{job_id}/retry-skipped` queues the
   completed job again with `retry_skipped`; the worker re-extracts only its
-  skipped checkpoints in reading order, each with the entities known before the
+  skipped checkpoints and those of blocks without facts in reading order, each with the entities known before the
   block, and updates them in place. Blocks that stay invalid remain skipped.
 - Spoilers: a skipped block produces no data, so later blocks only miss
   context. A retried block is extracted with the context of its own position;
@@ -477,6 +480,8 @@ facts, the number of calls does not. The story recap is still merged.
   their section (`[[condensing]]`) limits them to about 100, at most 150 words and
   asks to choose the points from all facts supplied, those of early chapters as much
   as the latest. The facts below the entry stay complete.
+- Paragraph breaks: a break the model wrote as the characters `\n\n` is turned into a
+  real one when the answer is read (`SummaryText`); migration 0027 repaired stored texts.
 - Failures: an answer that stays invalid after `OPENAI_MAX_ATTEMPTS`
   (`InvalidSummaryOutputError`) marks the chapter's checkpoint as skipped and
   the job continues; because input is "everything newer than the latest

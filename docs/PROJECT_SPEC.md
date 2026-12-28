@@ -478,9 +478,9 @@ with up to five key takeaways, stored as a list in
   `extraction_job_not_paused`, `extraction_job_not_cancellable`,
   `extraction_job_cancelling` (409).
 - `POST /books/{id}/extraction-jobs/{job_id}/retry-skipped` (HTTP 202: queue a
-  completed job to re-extract only its skipped blocks and repeat skipped
-  summary steps; the job response includes `skipped_blocks`, `dropped_items`,
-  and `skipped_summaries`, the last counted for the whole book). Errors:
+  completed job to re-extract only its skipped blocks and long blocks without
+  facts, and repeat skipped summary steps; the job response includes
+  `skipped_blocks`, `blocks_without_facts`, `dropped_items`, and `skipped_summaries`, the last counted for the whole book). Errors:
   `job_not_found`
   (404), `extraction_job_not_retryable`, `extraction_job_no_skipped_blocks`,
   `extraction_job_active` (409).

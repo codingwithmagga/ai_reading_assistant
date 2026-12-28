@@ -17,7 +17,7 @@ from app.extraction_schemas import (
     normalize_extraction,
     validate_chapter_references,
 )
-from app.extraction_yield import ExtractionYield, ItemKind
+from app.extraction_yield import MIN_CHARACTERS_EXPECTING_FACTS, ExtractionYield, ItemKind
 from app.openai_client import (
     ExtractionConfigurationError,
     ResponsesAPI,
@@ -41,9 +41,6 @@ logger = logging.getLogger(__name__)
 
 FOREIGN_FACTS_KEPT = "Kept extraction facts that are not in the output language."
 EMPTY_ANSWER_KEPT = "Kept an extraction answer without any facts for a long block."
-
-# A block with this much text rarely has nothing worth a note; title pages are shorter.
-_MIN_CHARACTERS_EXPECTING_FACTS = 400
 
 
 class InvalidExtractionOutputError(ValueError):
@@ -219,7 +216,7 @@ class OpenAIChapterExtractor:
             not is_second_pass
             and item_yield.facts.received == 0
             and sum(len(paragraph.text) for paragraph in paragraphs)
-            >= _MIN_CHARACTERS_EXPECTING_FACTS
+            >= MIN_CHARACTERS_EXPECTING_FACTS
         ):
             return EMPTY_ANSWER_KEPT
         # Novel facts are not checked for their language; only non-fiction ones are.
