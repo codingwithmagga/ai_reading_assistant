@@ -277,8 +277,11 @@ owner's name, so a later name the model already knows (for example of a
 well-known book) is not stored where the owner is first named. A fact is located by the one paragraph that holds its excerpt; an excerpt
 the model shortened with an ellipsis (`…` or `...`) is located by its parts.
 A fact that combines several paragraphs quotes each of them, joined by an
-ellipsis, and is placed at the last paragraph a part locates: what that
-paragraph reveals must not show earlier (issue 192). The prompt forbids details
+ellipsis, and is placed at the first paragraph by which every located part has
+appeared: what the last one reveals must not show earlier (issue 192). Full stops
+and brackets next to the ellipsis belong to it ("Ende.…Anfang", "[…]"); migration
+0028 moved stored facts whose last part was missed for that reason. A backup
+applies the same rule within the fact's chapter. The prompt forbids details
 from paragraphs a fact does not quote. Persistence independently enforces the
 position boundary.
 

@@ -28,7 +28,7 @@ from app.config import get_settings
 from app.database import get_session
 from app.extraction_jobs import ExtractionBookNotReadyError, _make_blocks
 from app.extraction_schemas import ChapterExtraction
-from app.extraction_yield import ExtractionYield
+from app.extraction_yield import ExtractionYield, excerpt_parts
 from app.models import (
     Book,
     Chapter,
@@ -498,27 +498,28 @@ def _excerpt_supported(
 ) -> bool:
     """Whether the fact's paragraph carries the excerpt, as extraction accepts it.
 
-    Extraction also stores "a ... b" or "a ..." when the parts that match the text
-    all lie in the fact's paragraph; a part the model altered can match nothing.
-    It must never be found only after the fact, which would show the fact before
-    its evidence.
+    Extraction also stores "a … b" or "a ..." when a part lies in the fact's
+    paragraph and the others there or earlier; a part the model altered can match
+    nothing. A part must never be found only later in the chapter, which would show
+    the fact before its evidence. Later chapters do not count: the model never saw them.
     """
-    text = _normalize(paragraphs[position].text)
+    paragraph = paragraphs[position]
+    text = _normalize(paragraph.text)
     if _normalize(excerpt) in text:
         return True
-    if "..." not in excerpt:
-        return False
-    parts = [_normalize(part) for part in excerpt.split("...") if part.strip()]
+    parts = [_normalize(part) for part in excerpt_parts(excerpt)]
     if not any(part in text for part in parts):
         return False
-    later = [
-        _normalize(paragraph.text)
-        for later_position, paragraph in paragraphs.items()
-        if later_position > position
-    ]
-    return not any(
-        part not in text and any(part in other for other in later) for part in parts
+    chapter_texts = {
+        other.position: _normalize(other.text)
+        for other in paragraphs.values()
+        if other.chapter_id == paragraph.chapter_id
+    }
+    first_uses = (
+        min((other for other, content in chapter_texts.items() if part in content), default=None)
+        for part in parts
     )
+    return all(first_use is None or first_use <= position for first_use in first_uses)
 
 
 def _validate_job(

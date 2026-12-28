@@ -15,6 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 MIN_CHARACTERS_EXPECTING_FACTS = 400
 
 
+# `…` or `...` with the full stops next to it and brackets around it ("[…]"). A quote joined right
+# after a sentence reads "Ende.…Anfang": a full stop left on "Anfang" would match no paragraph.
+_ELLIPSIS = re.compile(r"[\[(]?(?:[.…]*…[.…]*|\.{3,})[\])]?")
+
+
 class DropReason(StrEnum):
     # The evidence (name or excerpt) is not in any paragraph of the block.
     EVIDENCE_MISSING = "evidence_missing"
@@ -166,10 +171,9 @@ def evidence_drop_reason(evidence: Iterable[str], paragraph_texts: Sequence[str]
 
 def excerpt_parts(excerpt: str) -> list[str]:
     """The whole excerpt, or the parts of one that the model shortened with `…` or `...`."""
-    shortened = excerpt.replace("…", "...")
-    if "..." not in shortened:
+    if _ELLIPSIS.search(excerpt) is None:
         return [excerpt]
-    return [segment.strip() for segment in shortened.split("...") if segment.strip()]
+    return [segment.strip() for segment in _ELLIPSIS.split(excerpt) if segment.strip()]
 
 
 def evidence_miss_reason(evidence: Iterable[str], paragraph_texts: Sequence[str]) -> EvidenceMiss:
@@ -189,10 +193,8 @@ def _miss_reason(evidence: str, texts: Sequence[str]) -> EvidenceMiss:
         return EvidenceMiss.NOT_IN_TEXT
     if any(needle in text for text in texts):
         return EvidenceMiss.TYPOGRAPHY
-    parts = [part.strip() for part in needle.split("...")]
-    if len(parts) > 1 and all(
-        any(part in text for text in texts) for part in parts if part
-    ):
+    parts = excerpt_parts(needle)
+    if len(parts) > 1 and all(any(part in text for text in texts) for part in parts):
         return EvidenceMiss.ABRIDGED
     if any(_is_near_match(needle, text) for text in texts):
         return EvidenceMiss.NEAR_MATCH

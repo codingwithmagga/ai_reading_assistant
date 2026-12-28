@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.backup import _excerpt_supported
 from app.config import get_settings
 from app.extraction_jobs import create_extraction_job, process_extraction_job
 from app.extraction_schemas import ChapterExtraction
@@ -759,6 +760,7 @@ def add_fact(client: TestClient, book_id: str, *, position: int, excerpt: str) -
         "Marta, die Wirtin ... spricht den Gast an",
         "Marta, die Wirtin ...",
         "... spricht den Gast an",
+        "Marta, die Wirtin … spricht den Gast an",
     ],
 )
 def test_backup_accepts_an_excerpt_assembled_from_parts_of_its_paragraph(
@@ -783,6 +785,29 @@ def test_backup_rejects_an_excerpt_part_from_a_later_paragraph(client: TestClien
 
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "backup_notes_mismatch"
+
+
+@pytest.mark.parametrize(
+    ("excerpt", "supported"),
+    [
+        # Quoted from paragraph 0; that its words appear again after the fact reveals nothing.
+        ("Der Zins … Er steigt", True),
+        ("Er steigt.…Danach fällt er", False),
+        # The model never saw the next chapter, so the match there is chance.
+        ("Er steigt … Ende", True),
+    ],
+)
+def test_only_a_quote_first_found_later_in_the_chapter_is_refused(
+    excerpt: str, supported: bool
+) -> None:
+    texts = [("a", "Der Zins."), ("a", "Er steigt."), ("a", "Danach fällt er: der Zins."),
+             ("b", "Ende.")]
+    paragraphs = {
+        position: Paragraph(chapter_id=chapter_id, position=position, text=text)
+        for position, (chapter_id, text) in enumerate(texts)
+    }
+
+    assert _excerpt_supported(excerpt, 1, paragraphs) is supported
 
 
 def test_backup_accepts_an_excerpt_part_from_an_earlier_paragraph(client: TestClient) -> None:
