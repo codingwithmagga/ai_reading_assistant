@@ -1,5 +1,5 @@
 from io import BytesIO
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -45,10 +45,12 @@ def build_test_epub(identifier: str = "api-test") -> bytes:
     }
     output = BytesIO()
     with ZipFile(output, "w") as archive:
-        archive.writestr("mimetype", files.pop("mimetype"), compress_type=0)
+        # A fixed date (ZipInfo's default): with the current time, the same book uploaded twice
+        # got another hash whenever the clock moved on in between.
+        archive.writestr(ZipInfo("mimetype"), files.pop("mimetype"), compress_type=0)
         for name, content in files.items():
             content = content.replace(b"api-test", identifier.encode())
-            archive.writestr(name, content, compress_type=ZIP_DEFLATED)
+            archive.writestr(ZipInfo(name), content, compress_type=ZIP_DEFLATED)
     return output.getvalue()
 
 
