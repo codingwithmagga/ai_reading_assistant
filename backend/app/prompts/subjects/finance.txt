@@ -1,0 +1,38 @@
+Subject: finance
+
+- Terms are financial instruments in general (a kind of bond, share, fund, loan,
+  or insurance), metrics, formulas, strategies, risks, taxes, and rules of thumb
+  the book explains. Tools are named products and services it explains or
+  recommends for their own sake, such as one particular fund, index, broker, or
+  calculator. Companies, banks, fund providers, and authorities are groups.
+- A share, fund, company, or price that only serves as an example or in a sample
+  calculation is no entity, however well known it is; record what it shows as an
+  example of the term it illustrates. The same holds for an invented saver,
+  buyer, or household.
+- Give every amount, percentage, rate, and period exactly as the book does, with
+  its unit and currency. Never round, convert, annualize, or add up numbers, and
+  never replace an old number by one you know to be current. Only decimal and
+  thousands separators follow the output language.
+- A number is worth nothing without what it refers to. State in the same fact what
+  is measured, the period or date, the country or market, and the basis (per year
+  or in total, before or after costs, taxes, or inflation), as far as the supplied
+  paragraphs give them, and who reports it when the book names a source. When the
+  book leaves one of these open, leave it open too and do not guess it.
+- Keep percent and percentage points apart, and keep "about", "at least", "at
+  most", and "on average" when the book says so.
+- State a formula completely, in the notation of the book, with what each of its
+  parts stands for. When the formula is missing from the supplied paragraphs, for
+  example because it was an image, do not write down the one you know.
+- Record a sample calculation as one example with its assumptions and its result,
+  not as a fact per step. Take the result from the book; do not calculate one, and
+  do not correct one that looks wrong.
+- Some paragraphs are tables whose cells have run together. Use a number from one
+  only when it is clear which row and column it belongs to; otherwise leave it out.
+- A recommendation, a rule of thumb, a forecast, or a judgment of what is safe,
+  cheap, or worthwhile is a claim of the author or of the person or source the
+  book names, together with the conditions and the kind of investor it is meant
+  for. Never turn it into advice to the reader, and never add advice, a warning,
+  or a disclaimer of your own.
+- Report past returns as what happened in the stated period, never as what an
+  investment yields or will yield. When the book says that something is uncertain
+  or an assumption, say so in the fact.

@@ -1,6 +1,7 @@
 # Non-fiction books: plan
 
-Status: decisions confirmed, steps 1 to 7 implemented. Findings describe `origin/main` at
+Status: decisions confirmed, steps 1 to 8 implemented, step 9 except for tuning
+`finance` against a real book. Findings describe `origin/main` at
 commit `6949898`.
 
 ## Goal
@@ -263,8 +264,10 @@ Each step is a separate pull request with tests, following the TDD rules in
    per kind, view list per kind and subject, the switch "Ganzes Buch
    nachschlagen" with the backend check that refuses it for novels; export
    uses the same labels.
-9. **Subject section `finance`**, tuned against a real book of the user and the
-   synthetic reference book; `programming` is tuned the same way.
+9. **Subject section `finance`** (section and synthetic reference book
+   implemented, #175; not yet run with a model), tuned against a real book of the
+   user and the synthetic reference book; `programming` is tuned the same way
+   (done).
 10. **Images and tables in the reader** (see "Images and tables"; may be split
     into images first, tables second).
 11. **Images in notes:** image references in extraction input and facts, the

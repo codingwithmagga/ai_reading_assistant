@@ -12,11 +12,13 @@ from pydantic import BaseModel, ConfigDict, Field
 class ReferenceName(StrEnum):
     NOVEL = "novel"
     PROGRAMMING = "programming"
+    FINANCE = "finance"
 
 
 _FILES = {
     ReferenceName.NOVEL: ("reference_book.json", "reference_targets.json"),
     ReferenceName.PROGRAMMING: ("programming_book.json", "programming_targets.json"),
+    ReferenceName.FINANCE: ("finance_book.json", "finance_targets.json"),
 }
 
 

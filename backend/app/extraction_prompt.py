@@ -109,8 +109,7 @@ _FICTION_PROFILE = ExtractionProfile(
 
 _NONFICTION_PROFILE = ExtractionProfile(
     section_name="nonfiction",
-    # Finance follows with its own subject section (#175).
-    subjects=frozenset({BookSubject.PROGRAMMING}),
+    subjects=frozenset({BookSubject.PROGRAMMING, BookSubject.FINANCE}),
     output_shape={
         "entities": [
             {

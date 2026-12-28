@@ -85,7 +85,7 @@ to help contributors navigate the code.
   plus its entry in the profile. The prompt ends with
   `output_language.txt`, which names the language of `APP_OUTPUT_LANGUAGE` in
   words: given only its code, the mini model wrote some blocks in English (issue
-  193). A subject that is not in the profile (`finance` until issue 175) has no
+  193). A subject that is not in the profile (none at present) has no
   prompt and raises `UnsupportedBookKindError`, which the routes map to HTTP 409 `book_kind_not_supported` and the worker records as the job error
   `UnsupportedBookKindError`. The job passes the book's kind and subject to the
   extractor explicitly. The composed fiction prompts are compared with

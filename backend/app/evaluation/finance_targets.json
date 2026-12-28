@@ -1,0 +1,56 @@
+{
+  "description": "Target notes for the synthetic finance book about invented islands. Positions are 0-based paragraph positions of the uploaded book; each chapter's title is its first paragraph. The baker Jule, shares, and savings books are left out on purpose: they only illustrate or are assumed to be known, so they count as entities not in the targets.",
+  "entities": [
+    {
+      "key": "sulmark",
+      "names": [{"name": "Sulmark", "at": {"position": 1}}]
+    },
+    {
+      "key": "deichbrief",
+      "names": [{"name": "Deichbrief", "at": {"position": 2}}]
+    },
+    {
+      "key": "flutzins",
+      "names": [{"name": "Flutzins", "at": {"position": 2}}]
+    },
+    {
+      "key": "flutquote",
+      "names": [{"name": "Flutquote", "at": {"position": 8}}]
+    },
+    {
+      "key": "inselkasse",
+      "names": [{"name": "Inselkasse", "at": {"position": 11}}]
+    },
+    {
+      "key": "drei_ernten_regel",
+      "names": [{"name": "Drei-Ernten-Regel", "at": {"position": 14}}]
+    },
+    {
+      "key": "tideke",
+      "names": [
+        {"name": "Merle Tideke", "at": {"position": 15}},
+        {"name": "Tideke", "at": {"position": 15}}
+      ]
+    },
+    {
+      "key": "volle_speicher",
+      "names": [{"name": "Volle Speicher", "at": {"position": 15}}]
+    }
+  ],
+  "facts": [
+    {"entity": "deichbrief", "at": {"position": 2}, "keywords": ["Darlehen"]},
+    {"entity": "deichbrief", "at": {"position": 2}, "keywords": ["sieben Jahre"]},
+    {"entity": "flutzins", "at": {"position": 3}, "keywords": ["3,4", "1998", "2012", "Steuern"]},
+    {"entity": "deichbrief", "at": {"position": 4}, "keywords": ["1.000", "210"]},
+    {"entity": "deichbrief", "at": {"position": 5}, "keywords": ["Zehntel"]},
+    {"entity": "flutquote", "at": {"position": 8}, "keywords": ["verschuldet"]},
+    {"entity": "flutquote", "at": {"position": 9}, "keywords": ["Schulden", "Jahreseinnahmen", "100"]},
+    {"entity": "flutquote", "at": {"position": 10}, "keywords": ["600.000", "30"]},
+    {"entity": "flutquote", "at": {"position": 11}, "keywords": ["Inselkasse", "45"]},
+    {"entity": "flutquote", "at": {"position": 12}, "keywords": ["35"]},
+    {"entity": "drei_ernten_regel", "at": {"position": 14}, "keywords": ["Faustregel"]},
+    {"entity": "drei_ernten_regel", "at": {"position": 16}, "keywords": ["120", "4 Prozent", "11 Prozent"]},
+    {"entity": "drei_ernten_regel", "at": {"position": 17}, "keywords": ["Sturmflut"]},
+    {"entity": "deichbrief", "at": {"position": 18}, "keywords": ["Hälfte"]}
+  ]
+}

@@ -1,5 +1,9 @@
 """Non-fiction books of a subject without an extraction prompt: every way to start or resume
-extraction work for them is refused, and so is a worker that meets such a book anyway."""
+extraction work for them is refused, and so is a worker that meets such a book anyway.
+
+Every current subject has a prompt, so these tests take the section of finance away."""
+
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,8 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.extraction_jobs import process_extraction_job
-from app.extraction_prompt import UnsupportedBookKindError
+from app.extraction_prompt import _PROFILES, UnsupportedBookKindError
 from app.models import Book, Chapter, Job, Paragraph
+from app.schemas import BookKind, BookSubject
 from tests.summary_fakes import RecordingSummarizer
 from tests.test_book_kind_api import NONFICTION as PROGRAMMING
 from tests.test_book_kind_api import add_job, error_code, uploaded_id
@@ -17,6 +22,16 @@ from tests.test_extraction_jobs import FakeExtractor
 
 FINANCE = {"kind": "nonfiction", "subject": "finance"}
 NOT_SUPPORTED = "book_kind_not_supported"
+
+
+@pytest.fixture(autouse=True)
+def finance_without_a_section(monkeypatch: pytest.MonkeyPatch) -> None:
+    profile = _PROFILES[BookKind.NONFICTION]
+    monkeypatch.setitem(
+        _PROFILES,
+        BookKind.NONFICTION,
+        replace(profile, subjects=profile.subjects - {BookSubject.FINANCE}),
+    )
 
 
 @pytest.fixture
