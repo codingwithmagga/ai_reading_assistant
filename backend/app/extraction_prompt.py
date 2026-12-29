@@ -226,7 +226,10 @@ def build_chapter_input(
     output_language: str = DEFAULT_OUTPUT_LANGUAGE,
     second_pass: SecondPassContext | None = None,
     preceding_paragraphs: Sequence[str] = (),
+    author: str | None = None,
 ) -> str:
+    """The user message of a block. `author` lets notes on non-fiction name one or several
+    authors alike in every block; novels do not mention their author."""
     payload: dict[str, Any] = {
         "task": (
             "Extract entities, aliases, facts, and supported relationships."
@@ -234,6 +237,7 @@ def build_chapter_input(
             else "Add the important facts of the paragraphs marked without_fact."
         ),
         "output_language": language_name(output_language),
+        **({"book_author": author} if author and kind == BookKind.NONFICTION else {}),
         "chapter_title": chapter_title,
         **({"preceding_paragraphs": list(preceding_paragraphs)} if preceding_paragraphs else {}),
         "paragraphs": [

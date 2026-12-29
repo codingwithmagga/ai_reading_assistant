@@ -197,3 +197,25 @@ def test_prompt_allows_the_preceding_text_for_understanding_only(
 
     assert "preceding_paragraphs" in prompt
     assert "Never quote them" in prompt
+
+
+def test_both_passes_of_nonfiction_and_its_summaries_get_the_authors(session: Session) -> None:
+    book = _create_book(session, [CHAPTERS[0][:2]])
+    book.kind, book.subject, book.author = "nonfiction", "finance", "Olaf Eins, Gerd Zwei"
+    session.commit()
+    settings = Settings(_env_file=None, extraction_second_pass=True, openai_max_attempts=1)
+    responses = FakeResponses([json.dumps(EMPTY_ANSWER)] * 2)
+    summarizer = RecordingSummarizer()
+    job = create_extraction_job(session, book.id)
+
+    process_extraction_job(
+        session,
+        job.id,
+        extractor=OpenAIChapterExtractor(settings, client=cast(ResponsesAPI, responses)),
+        settings=settings,
+        summarizer=summarizer,
+    )
+
+    payloads = [json.loads(request["input"][1]["content"]) for request in responses.requests]
+    assert [payload["book_author"] for payload in payloads] == ["Olaf Eins, Gerd Zwei"] * 2
+    assert all(call["author"] == book.author for call in summarizer.calls)

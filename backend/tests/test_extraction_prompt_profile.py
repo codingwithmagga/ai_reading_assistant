@@ -49,6 +49,7 @@ def test_chapter_input_of_a_novel_equals_the_frozen_input() -> None:
             )
         ],
         output_language="de",
+        author="Eine Autorin",
     )
 
     assert request == frozen
@@ -107,7 +108,7 @@ def test_nonfiction_prompt_keeps_the_glossary_focused() -> None:
         "shows only to discuss a design or a principle",
         "warning sign with a name of its own is such a term",
         "look for the same concept among the known entities",
-        'in German "der Autor" unless',
+        'in German "die Autoren" when book_author names several people',
         "Record from it only what no known entity already covers",
         "Skip what the book says about itself",
         "Never refer to a table, column, figure, or page",
