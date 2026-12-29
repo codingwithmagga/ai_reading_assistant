@@ -31,6 +31,7 @@ from app.models import (
     Paragraph,
     Relationship,
 )
+from app.schemas import BookKind
 from app.series_scope import (
     ScopedEntity,
     link_entities,
@@ -558,6 +559,14 @@ def persist_block_extraction(
         if fact_positions is not None and fact_position not in fact_positions:
             counts.drop(ItemKind.FACT, DropReason.ALREADY_COVERED)
             continue
+        if book.kind == BookKind.NONFICTION and not resolver.knows(
+            item.entity_name, fact_position
+        ):
+            # Non-fiction may explain a term before it names it, as in a table with the name
+            # below. Such a fact is shown from the name on. A novel does so to hide who someone
+            # is, so there the fact is dropped.
+            name_position = first_evidence_position(item.entity_name)
+            fact_position = max(fact_position, name_position or fact_position)
         entity, reason = resolve_or_drop(item.entity_name, fact_position)
         if entity is None:
             counts.drop(ItemKind.FACT, reason)
@@ -707,6 +716,15 @@ class _EntityResolver:
             and (entity_type is None or entity.type == entity_type.value)
         }
         return next(iter(matches.values())) if len(matches) == 1 else None
+
+    def knows(self, name: str, position: int) -> bool:
+        """Whether `name` stands for an entry up to `position`, or for several."""
+        if normalize_entity_name(name) in self._known:
+            return True
+        try:
+            return (self.find(name, position) or self.find_inflected(name, position)) is not None
+        except AmbiguousReferenceError:
+            return True
 
     def find_or_inherit(self, name: str, position: int) -> Entity | None:
         """Find an entity, or create one the model was told about from an earlier volume.

@@ -273,7 +273,9 @@ stays unchanged. For non-fiction, a term is recorded where the book introduces
 or explains it, not where it only uses it; advice without a named concept is a
 claim about the term it serves, and something shown only to illustrate a term is
 an example of that term, not an entry of its own; a principle, rule, or warning
-sign the book gives a name is an entry. Names are written as in running text,
+sign the book gives a name is an entry. The authors, their companies and other
+books, what the book says about itself, and people named only as a source get no
+entry, and introductions and conclusions add only what is not yet noted. Names are written as in running text,
 and a term explained by means of another gets a relationship to it. Its first
 fact is its definition in the book's sense; claims and recommendations are
 reported as the author's; and `block_summary` states what the passage explains.

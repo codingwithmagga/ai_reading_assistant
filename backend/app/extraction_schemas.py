@@ -35,6 +35,22 @@ _PERIOD_NAME_SUFFIXES = frozenset({"jr", "sr"})
 _INFLECTION_ENDINGS = ("en", "em", "er", "es", "e", "n", "s")
 # Shorter words are only matched as written; too many other words share their stem.
 _MIN_INFLECTED_STEM = 4
+# Nouns whose plural changes the stem, as the end of a word without its inflection ending: the
+# notes use the singular ("steuerliches Risiko") where the book may only have the plural
+# ("steuerliche Risiken"). A list, not a rule: "Otto" is no singular of "Otten".
+_PLURAL_STEMS = {
+    "risiko": "risik",
+    "konto": "kont",
+    "saldo": "sald",
+    "portfolio": "portfoli",
+    "kriterium": "kriteri",
+    "zentrum": "zentr",
+    "prinzip": "prinzipi",
+    "satz": "sätz",
+    "markt": "märkt",
+    "trag": "träg",
+    "spruch": "sprüch",
+}
 _ARTICLES = (
     "der", "die", "das", "den", "dem", "des",
     "ein", "eine", "einen", "einem", "einer", "eines",
@@ -610,13 +626,19 @@ def _inflected_name_pattern(needle: str) -> re.Pattern[str] | None:
 def _inflected_word(word: str) -> tuple[str, bool]:
     if len(word) < _MIN_INFLECTED_STEM or not word.isalpha():
         return re.escape(word), False
-    return re.escape(_word_stem(word)) + "(?:" + "|".join(_INFLECTION_ENDINGS) + ")?", True
+    stem = _word_stem(word)
+    forms = re.escape(stem)
+    for singular, plural in _PLURAL_STEMS.items():
+        if stem.casefold().endswith(singular):
+            forms = re.escape(stem[: -len(singular)]) + f"(?:{singular}|{plural})"
+            break
+    return forms + "(?:" + "|".join(_INFLECTION_ENDINGS) + ")?", True
 
 
 def _word_stem(word: str) -> str:
     if len(word) < _MIN_INFLECTED_STEM or not word.isalpha():
         return word
-    return next(
+    stem = next(
         (
             word[: -len(ending)]
             for ending in _INFLECTION_ENDINGS
@@ -624,6 +646,10 @@ def _word_stem(word: str) -> str:
         ),
         word,
     )
+    for singular, plural in _PLURAL_STEMS.items():
+        if stem != word and stem.endswith(plural):
+            return stem[: -len(plural)] + singular
+    return stem
 
 
 def inflection_key(name: str) -> str:

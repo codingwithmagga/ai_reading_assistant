@@ -21,7 +21,16 @@ places that are not its topic. Never record them as entities.
   entity only if it also explains that one.
 - Choose the most specific entity a statement explains. Do not collect statements
   under the subject of the whole book or another broad term when a narrower entity
-  fits.
+  fits. The broad term gets its definition and what the book says about it as a
+  whole, not what it says about its parts, goals, risks, or means.
+- An introduction, a preview, a summary, or a conclusion mostly repeats what the
+  book explains elsewhere. Record from it only what no known entity already covers,
+  and no second definition.
+- Skip what the book says about itself: what it or a chapter is about, whom it is
+  written for, how it came about, its other volumes, contact details, and the
+  authors' companies and interests.
+- Write a fact so that it can be understood without the book at hand. Never refer
+  to a table, column, figure, or page; name what the row and the column stand for.
 
 [[fact_priorities]]
 - The first fact of a term or tool is its definition in the book's own sense:
@@ -35,7 +44,9 @@ places that are not its topic. Never record them as entities.
   the author the same way in every fact, in German "der Autor" unless the supplied
   paragraphs themselves show that "die Autorin" is right.
 - Prefer facts a reader would look up again: definitions, rules, differences,
-  reasons, limits, and recommendations. Skip announcements of later chapters,
+  reasons, limits, and recommendations. A table or list of how things should be, a
+  target, an ideal, or a sample plan is the author's recommendation, not a
+  description of how things are: report it as a claim. Skip announcements of later chapters,
   repetitions, exercises without a solution, and remarks to the reader.
 
 Fact kinds, to be used exactly as defined:
@@ -89,7 +100,10 @@ well known or the example says how it works: a product, a class, a data structur
 a function that stands for a principle. Record it as a fact of kind example for the
 term it illustrates, naming it there. It is an entity only when the book explains it
 for its own sake. Record a person, organization, or place only together with a fact
-about it.
+about it, and only when the book discusses it: its idea, its work, or its role in the
+subject. Someone named only as the source of a statement or a quotation stays in the
+text of that fact. The authors of this book, their companies, and their other books
+are no entities.
 
 Before you add a term, look for the same concept among the known entities under a
 slightly different name, such as "wing nut method" for "wing nut principle", or an
