@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { strFromU8, unzipSync } from "fflate";
 
-import { Book, NotesExportEntity, NotesExportResponse } from "./api";
+import * as api from "./api";
+import { Book, NoteImage, NotesExportEntity, NotesExportResponse } from "./api";
 import { translations } from "./i18n";
 import { downloadNotesExport } from "./notesExport";
 
@@ -102,7 +104,7 @@ async function exportedText(
   URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
-  downloadNotesExport(notes, book, format, translations.de);
+  await downloadNotesExport(notes, book, format, translations.de);
 
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -237,5 +239,131 @@ describe("notes export", () => {
 
     expect(json.entities[0].facts[0].series_volume).toBe(1);
     expect(json.entities[0].facts[1].series_volume).toBeUndefined();
+  });
+});
+
+describe("notes export with images", () => {
+  const chart: NoteImage = {
+    position: 5,
+    segments: [
+      { text: "Kurve [steil]", image_id: "img-1" },
+      { text: "Abbildung 1: ", caption: true },
+      { text: "Zinsen", caption: true, bold: true },
+    ],
+  };
+  const map: NoteImage = { position: 5, segments: [{ text: "", image_id: "img-2" }] };
+  const [liora] = data.entities;
+  const [earlierFact, fact] = liora.facts;
+  const illustrated: NotesExportResponse = {
+    ...data,
+    title: "Geld & Zins",
+    entities: [
+      {
+        ...liora,
+        summaries: [
+          {
+            text: "Erst Text. [[Bild:5]]\n\nDann mehr.",
+            position: 6,
+            chapter_id: "c1",
+            chapter_index: 0,
+            chapter_title: null,
+            images: [chart],
+          },
+        ],
+        // The same position in an earlier volume is another image.
+        facts: [
+          { ...earlierFact, image: map },
+          { ...fact, image: chart },
+        ],
+      },
+      {
+        ...liora,
+        id: "e2",
+        canonical_name: "Zins",
+        summaries: [],
+        facts: [
+          { ...fact, id: "f3", text: "Steigt", image: chart },
+          { ...fact, id: "f4", text: "Sinkt", image: chart },
+        ],
+      },
+    ],
+  };
+
+  async function download(): Promise<{ name: string; blob: Blob | undefined }> {
+    let blob: Blob | undefined;
+    let name = "";
+    URL.createObjectURL = vi.fn((value: Blob | MediaSource) => {
+      blob = value as Blob;
+      return "blob:test";
+    });
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      name = this.download;
+    });
+    await downloadNotesExport(
+      illustrated,
+      { kind: "nonfiction", subject: "finance" },
+      "markdown",
+      translations.de,
+    );
+    return { name, blob };
+  }
+
+  function bytes(blob: Blob): Promise<Uint8Array> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob);
+    });
+  }
+
+  it("packs the Markdown file with the images it shows into a ZIP file", async () => {
+    const getImage = vi
+      .spyOn(api, "getBookImage")
+      .mockImplementation(async (_, imageId) =>
+        imageId === "img-1"
+          ? { extension: "png", content: new Uint8Array([1, 2, 3]) }
+          : { extension: "jpg", content: new Uint8Array([4]) },
+      );
+
+    const { name, blob } = await download();
+    const files = unzipSync(await bytes(blob!));
+
+    expect(name).toBe("geld-zins-notes.zip");
+    expect(blob!.type).toBe("application/zip");
+    expect(Object.keys(files).sort()).toEqual([
+      "geld-zins-images/001.png",
+      "geld-zins-images/002.jpg",
+      "geld-zins-notes.md",
+    ]);
+    expect([...files["geld-zins-images/001.png"]]).toEqual([1, 2, 3]);
+    // Each image is requested once, from the book it belongs to.
+    expect(getImage.mock.calls).toEqual([
+      ["b1", "img-1"],
+      ["b0", "img-2"],
+    ]);
+
+    const markdown = strFromU8(files["geld-zins-notes.md"]);
+    const figure = "![Kurve \\[steil\\]](geld-zins-images/001.png)";
+    const [first, second] = markdown.split("### Zins");
+    expect(first).toContain(
+      `Erst Text\\.\n\n${figure}\n\n*Abbildung 1: Zinsen*\n\nDann mehr\\.`,
+    );
+    expect(first).toContain("Im Norden\\.\n\n  ![](geld-zins-images/002.jpg)\n");
+    // An entry shows an image once, but every entry shows its own.
+    expect(first.split(figure)).toHaveLength(2);
+    expect(second.split(figure)).toHaveLength(2);
+    expect(second).toContain(`Sie ging\\.\n\n  ${figure}\n\n  *Abbildung 1: Zinsen*\n`);
+    expect(markdown).not.toContain("Bild:5");
+  });
+
+  it("downloads nothing when an image cannot be loaded", async () => {
+    vi.spyOn(api, "getBookImage").mockRejectedValue(new Error("offline"));
+
+    await expect(download()).rejects.toThrow("offline");
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 });

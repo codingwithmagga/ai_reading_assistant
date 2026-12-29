@@ -46,7 +46,7 @@ export function useNotesExport({
         return;
       }
       const data = await getBookNotesExport(book.id, position);
-      downloadNotesExport(data, book, format, copy);
+      await downloadNotesExport(data, book, format, copy);
       setExportedPosition(position);
     } catch (error) {
       setExportError(getErrorMessage(error, copy));

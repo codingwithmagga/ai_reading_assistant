@@ -770,7 +770,10 @@ more.
   first paragraph if there is none), or up to the last position while
   whole-book lookup is on, and names that extent afterwards. The backend filters
   exported data, and exporting must not change
-  saved reader progress or include chapter/paragraph text.
+  saved reader progress or include chapter/paragraph text. Images the exported
+  notes point to, with their captions, are the exception: the Markdown export then
+  is a ZIP file with the Markdown file and exactly these images. If one of them
+  cannot be loaded, the export fails with an error instead of leaving it out.
 - Acceptance: the production build emits the installable app shell and
   referenced icons; automated tests cover offline messaging, theme
   persistence, recoverable error states, and export spoiler boundaries.

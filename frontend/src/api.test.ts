@@ -4,6 +4,7 @@ import {
   deleteBook,
   getBookEntities,
   getBookJobs,
+  getBookImage,
   getBookNotesExport,
   getBookRecap,
   getChapterOverview,
@@ -869,6 +870,29 @@ describe("notes API client", () => {
       "/api/books/book%2Fone/export?position=3",
       undefined,
     );
+  });
+
+  it("loads an image of a book as a file", async () => {
+    const respond = (body: BodyInit, init: ResponseInit) => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(body, init));
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    };
+
+    const fetchMock = respond(new Uint8Array([1, 2]), {
+      headers: { "Content-Type": "image/svg+xml" },
+    });
+    const image = await getBookImage("book/one", "img");
+    expect(image.extension).toBe("svg");
+    expect([...image.content]).toEqual([1, 2]);
+    expect(fetchMock).toHaveBeenCalledWith("/api/books/book%2Fone/images/img");
+
+    respond("<html>", { headers: { "Content-Type": "text/html" } });
+    await expect(getBookImage("b", "img")).rejects.toThrow("invalid response");
+    respond(JSON.stringify({ detail: { code: "image_not_found", message: "Weg." } }), {
+      status: 404,
+    });
+    await expect(getBookImage("b", "img")).rejects.toMatchObject({ code: "image_not_found" });
   });
 
   it("rejects malformed nested export data", async () => {

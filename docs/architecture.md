@@ -145,7 +145,7 @@ also those its previous summary shows. The model places `[[Bild:B3]]`; the serve
 also from story and chapter summaries, which never show images. When read, a marker stays
 only if its image exists and lies within the summary's position; the summary then carries
 it in `images`. The reader shows the image after the paragraph of its marker, and not again
-under "Abbildungen"; previews and the Markdown export leave markers out. The prompt section
+under "Abbildungen"; previews leave markers out. The prompt section
 is `prompts/summary/images.txt`, again only sent when an entry has images.
 `GET /books/{id}/images/{image_id}` serves an image only for its own book, with headers
 that keep an SVG from running scripts. An automatic backup contains the images,
@@ -280,7 +280,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
   requests. `src/api.ts` remains the compatibility barrel.
 - `src/api.ts` defines typed backend requests and responses.
 - `src/notesExport.ts` formats validated export data as JSON or Markdown and
-  triggers local downloads.
+  triggers local downloads. If the notes point to images, it loads their files and packs
+  them with the Markdown file into a ZIP file in the browser (`fflate`).
 - The library provides backup download and confirmed restore, distinct from
   the spoiler-filtered notes export.
 - `src/i18n.ts` contains UI translations and localized error helpers.

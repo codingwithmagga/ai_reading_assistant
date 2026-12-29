@@ -258,7 +258,10 @@ saved reader progress. The book card menu in the library offers the Markdown
 download as well ("Notizen als Markdown exportieren" / "Export notes as
 Markdown"): up to the saved reading position, or for the whole book while its
 whole-book lookup is on. The Markdown file starts with the overview and the
-chapter summaries; the entries with their facts follow. Markdown output escapes book/model-provided text and
+chapter summaries; the entries with their facts follow. If the notes point to images of the book,
+the download is a ZIP file with the Markdown file and an image folder; each image
+stands with its caption at its place in the summary or below its fact. The JSON
+export names images only by id. Markdown output escapes book/model-provided text and
 download filenames are sanitized.
 
 ### Book series
