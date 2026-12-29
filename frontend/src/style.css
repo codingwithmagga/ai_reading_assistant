@@ -343,6 +343,29 @@ body {
   white-space: pre;
 }
 
+.reader-text article .book-table {
+  margin: 0 0 1em;
+  overflow-x: auto;
+  font-family: var(--reader-font-family);
+  font-size: calc(var(--reader-font-size) * 0.9);
+  line-height: 1.4;
+}
+
+.reader-text article .book-table table {
+  border-collapse: collapse;
+}
+
+.reader-text article .book-table :is(th, td) {
+  padding: 0.35em 0.6em;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  text-align: left;
+  vertical-align: top;
+}
+
+.reader-text article .book-table th {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
 .reader-text article pre code {
   padding: 0;
   background: none;

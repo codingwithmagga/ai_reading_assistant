@@ -99,6 +99,12 @@ export interface RichTextSegment {
   code?: boolean;
   sub?: boolean;
   sup?: boolean;
+  /** Set on every segment of a table: its cell, counted within its row. */
+  row?: number | null;
+  column?: number | null;
+  header?: boolean;
+  colspan?: number;
+  rowspan?: number;
 }
 
 export interface ChapterContent extends Chapter {

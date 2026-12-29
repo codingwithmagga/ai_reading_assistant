@@ -59,6 +59,50 @@ function isCodeListing({ text, rich_text }: Paragraph): boolean {
   );
 }
 
+type TableSegment = RichTextSegment & { row: number; column: number };
+
+/** The segments of a table, or null for any other paragraph. */
+function tableSegments({ rich_text }: Paragraph): TableSegment[] | null {
+  const isInTable = (segment: RichTextSegment): segment is TableSegment =>
+    typeof segment.row === "number" && typeof segment.column === "number";
+  return rich_text?.length && rich_text.every(isInTable) ? rich_text : null;
+}
+
+function groupBy(
+  segments: TableSegment[],
+  key: "row" | "column",
+): TableSegment[][] {
+  const groups = new Map<number, TableSegment[]>();
+  for (const segment of segments) {
+    groups.set(segment[key], [...(groups.get(segment[key]) ?? []), segment]);
+  }
+  return [...groups.values()];
+}
+
+function BookTable({ segments }: { segments: TableSegment[] }) {
+  return (
+    <table>
+      <tbody>
+        {groupBy(segments, "row").map((row) => (
+          <tr key={row[0].row}>
+            {groupBy(row, "column").map((cell) => {
+              const [{ column, header, colspan, rowspan }] = cell;
+              const CellTag = header ? "th" : "td";
+              return (
+                <CellTag key={column} colSpan={colspan} rowSpan={rowspan}>
+                  {cell.map((segment, index) => (
+                    <RichTextSegmentView key={index} segment={segment} />
+                  ))}
+                </CellTag>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function ReaderContent({
   chapterContent,
   chapterLoading,
@@ -84,16 +128,25 @@ export function ReaderContent({
         {chapterContent.title || `${copy.chapter} ${chapterContent.index + 1}`}
       </Typography>
       {chapterContent.paragraphs.map((paragraph) => {
+        const paragraphProps = {
+          id: `paragraph-${paragraph.position}`,
+          "data-reading-position": paragraph.position,
+          "aria-current":
+            currentPosition === paragraph.position
+              ? ("location" as const)
+              : undefined,
+        };
+        const table = tableSegments(paragraph);
+        if (table) {
+          return (
+            <div key={paragraph.id} className="book-table" {...paragraphProps}>
+              <BookTable segments={table} />
+            </div>
+          );
+        }
         const ParagraphTag = isCodeListing(paragraph) ? "pre" : "p";
         return (
-          <ParagraphTag
-            key={paragraph.id}
-            id={`paragraph-${paragraph.position}`}
-            data-reading-position={paragraph.position}
-            aria-current={
-              currentPosition === paragraph.position ? "location" : undefined
-            }
-          >
+          <ParagraphTag key={paragraph.id} {...paragraphProps}>
             {paragraph.rich_text?.length
               ? paragraph.rich_text.map((segment, index) => (
                   <RichTextSegmentView

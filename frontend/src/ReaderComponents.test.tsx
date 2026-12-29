@@ -115,6 +115,22 @@ describe("ReaderContent", () => {
     expect(screen.getByText(text).tagName).toBe("CODE");
   });
 
+  it("shows a table with its rows, header cells, and spans", () => {
+    const block = renderParagraph("Alter | Betrag\n50 Jahre", [
+      { text: "Alter", row: 0, column: 0, header: true },
+      { text: "Betrag", row: 0, column: 1, header: true },
+      { text: "50 ", row: 1, column: 0, colspan: 2 },
+      { text: "Jahre", bold: true, row: 1, column: 0, colspan: 2 },
+    ]);
+
+    expect(block).toHaveAttribute("aria-current", "location");
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+    const cell = screen.getByRole("cell", { name: "50 Jahre" });
+    expect(cell).toHaveAttribute("colspan", "2");
+    expect(screen.getByText("Jahre").tagName).toBe("STRONG");
+  });
+
   it("keeps a paragraph with inline code as running text", () => {
     const paragraph = renderParagraph("Nutze print hier.", [
       { text: "Nutze " },
