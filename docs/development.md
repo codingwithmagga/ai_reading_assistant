@@ -53,6 +53,14 @@ The backend uses `uv` and a committed `uv.lock` lockfile. From `backend/`:
 uv sync --locked --extra dev
 uv run pytest
 uv run ruff check .
+uv run ruff format --check .
+```
+
+CI rejects unformatted backend code; `uv run ruff format .` fixes it. To make
+`git blame` skip formatting-only commits, run this once per clone:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
 After changing runtime or development dependencies in `pyproject.toml`, update
