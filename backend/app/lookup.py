@@ -1,4 +1,4 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
@@ -14,6 +14,7 @@ from app.models import (
     Paragraph,
     Relationship,
 )
+from app.note_images import image_segments, with_caption_below
 
 
 class LookupPositionError(ValueError):
@@ -237,6 +238,33 @@ def get_paragraphs_at(
             )
         )
     )
+
+
+def get_image_segments(
+    session: Session, *, book_id: str, paragraphs: Iterable[Paragraph], position: int
+) -> dict[int, list[dict[str, object]]]:
+    """The images of these paragraphs with their caption, keyed by paragraph position.
+
+    A caption in a paragraph of its own is filtered by its own position.
+    """
+    shown = {
+        paragraph.position: (paragraph.chapter_id, segments)
+        for paragraph in paragraphs
+        if (segments := image_segments(paragraph.rich_text))
+    }
+    below = {
+        (paragraph.chapter_id, paragraph.position): paragraph
+        for paragraph in get_paragraphs_at(
+            session,
+            book_id=book_id,
+            positions={image_position + 1 for image_position in shown},
+            position=position,
+        )
+    }
+    return {
+        image_position: with_caption_below(segments, below.get((chapter_id, image_position + 1)))
+        for image_position, (chapter_id, segments) in shown.items()
+    }
 
 
 def get_entity_relationships(

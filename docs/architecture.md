@@ -132,7 +132,9 @@ also if it has no text: a paragraph beside it may say what it shows. An image un
 pixels in width or height within other text is an icon or a symbol and gets none. A fact may
 name one reference. The server resolves it against the block, drops an unknown one but
 keeps the fact, and stores the position of the image's paragraph (`facts.image_position`),
-never an id, so it survives a new import of the same file. The image can come after its
+never an id, so it survives a new import of the same file. A numbered caption ("Abbildung 5: …")
+that the book prints as the next paragraph of the chapter is added when images are read,
+so it needs no new import and no migration; it is filtered by its own position. The image can come after its
 fact, so `get_fact_images` filters it by its own position. The prompt section
 (`prompts/extraction/images.txt`), the output field, and its shape hint are part of the
 request only for blocks with images; every other request stays as it was.

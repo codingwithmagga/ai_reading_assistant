@@ -21,7 +21,13 @@ from sqlalchemy.sql import Subquery
 
 from app.config import Settings
 from app.extraction_schemas import ChapterExtraction, EntityType, FactKind
-from app.lookup import get_fact_images, list_entities_at_position, other_names, shown_name
+from app.lookup import (
+    get_fact_images,
+    get_image_segments,
+    list_entities_at_position,
+    other_names,
+    shown_name,
+)
 from app.models import (
     Book,
     Chapter,
@@ -34,7 +40,6 @@ from app.models import (
     SummaryCheckpoint,
 )
 from app.note_images import (
-    image_segments,
     marked_image_positions,
     number_images,
     replace_image_markers,
@@ -331,11 +336,15 @@ class _ChapterImages:
     def __init__(self, session: Session, book_id: str, chapter: Chapter) -> None:
         paragraphs = get_fact_images(session, book_id=book_id, position=chapter.end_position)
         descriptions = {
-            paragraph.position: "\n".join(
+            position: "\n".join(
                 filter(None, ("".join(_texts(segments, False)), "".join(_texts(segments, True))))
             )
-            for paragraph in paragraphs.values()
-            if (segments := image_segments(paragraph.rich_text))
+            for position, segments in get_image_segments(
+                session,
+                book_id=book_id,
+                paragraphs=paragraphs.values(),
+                position=chapter.end_position,
+            ).items()
         }
         self._position_by_ref = number_images(sorted(descriptions))
         self._descriptions = descriptions
