@@ -1,0 +1,203 @@
+[
+  {
+    "entities": [
+      {
+        "canonical_name": "Nebelphase",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Winkelstein",
+        "entity_type": "tool",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [],
+    "facts": [
+      {
+        "entity_name": "Nebelphase",
+        "text": "Die Nebelphase ist die Zeit, in der ein Kind jeden Abschied für endgültig hält.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Die Nebelphase ist die Zeit, in der ein Kind jeden Abschied für endgültig hält.",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Nebelphase",
+        "text": "Die Nebelphase beginnt meist zwischen dem 14. und dem 18. Monat und dauert etwa ein halbes Jahr.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Sie beginnt meist zwischen dem 14. und dem 18. Monat und dauert etwa ein halbes Jahr.",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Winkelstein",
+        "text": "Der Winkelstein ist ein glatter Stein, den das Kind beim Abschied in die Hand bekommt und beim Wiedersehen zurückgibt.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Der Winkelstein ist ein glatter Stein, den das Kind beim Abschied in die Hand bekommt",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Winkelstein",
+        "text": "Ein Dreijähriger, der jeden Morgen an der Tür weinte, beruhigte sich mit einem Winkelstein in der Tasche nach wenigen Minuten.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Seit er einen Winkelstein in der Tasche trug, beruhigte er sich nach wenigen Minuten.",
+        "kind": "example"
+      },
+      {
+        "entity_name": "Winkelstein",
+        "text": "Der Autor rät, Kindern einen Winkelstein erst ab drei Jahren zu geben, weil jüngere ihn in den Mund stecken.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Einen Winkelstein sollten Kinder erst ab drei Jahren bekommen, denn jüngere stecken ihn in den Mund.",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Nebelphase",
+        "text": "Der Autor rät davon ab, sich während der Nebelphase heimlich davonzuschleichen, weil das Kind danach noch genauer aufpasst, ob jemand geht.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ich rate davon ab, sich während der Nebelphase heimlich davonzuschleichen",
+        "kind": "claim"
+      }
+    ],
+    "relationships": [],
+    "block_summary": "Der Abschnitt erklärt die Nebelphase und den Winkelstein als Hilfe beim Abschied."
+  },
+  {
+    "entities": [
+      {
+        "canonical_name": "Zwei-Laternen-Gespräch",
+        "entity_type": "term",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [],
+    "facts": [
+      {
+        "entity_name": "Zwei-Laternen-Gespräch",
+        "text": "Im Zwei-Laternen-Gespräch nach einem Wutanfall benennt der Erwachsene zuerst das Gefühl des Kindes, danach die Grenze, und erst zum Schluss suchen beide eine Lösung.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Zuerst benennt der Erwachsene das Gefühl des Kindes, danach die Grenze",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Zwei-Laternen-Gespräch",
+        "text": "Ein Beispiel für das Zwei-Laternen-Gespräch nach dem Umfallen eines Turms: „Du bist wütend. Hauen lasse ich nicht zu. Was brauchst du jetzt?“",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Hauen lasse ich nicht zu. Was brauchst du jetzt?",
+        "kind": "example"
+      },
+      {
+        "entity_name": "Zwei-Laternen-Gespräch",
+        "text": "Das Zwei-Laternen-Gespräch wirkt laut Autor nur, wenn das Kind schon wieder ruhig atmet, weil es mitten im Wutanfall nicht zuhört.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Das Gespräch wirkt nur, wenn das Kind schon wieder ruhig atmet.",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Zwei-Laternen-Gespräch",
+        "text": "Für Kinder unter drei Jahren ist das Zwei-Laternen-Gespräch nicht gedacht; ihnen genügt der erste Schritt.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Für Kinder unter drei Jahren ist es nicht gedacht",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Zwei-Laternen-Gespräch",
+        "text": "Das Zwei-Laternen-Gespräch ist keine Belohnung, denn das Kind bekommt am Ende nicht, worum es gestritten hat.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Das Zwei-Laternen-Gespräch ist keine Belohnung",
+        "kind": "description"
+      }
+    ],
+    "relationships": [],
+    "block_summary": "Der Abschnitt erklärt die drei Schritte des Zwei-Laternen-Gesprächs und wann es wirkt."
+  },
+  {
+    "entities": [
+      {
+        "canonical_name": "Runa Esbeck",
+        "entity_type": "person",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Der lange Flur",
+        "entity_type": "work",
+        "first_mention_ref": "p0"
+      },
+      {
+        "canonical_name": "Ole Brandvik",
+        "entity_type": "person",
+        "first_mention_ref": "p0"
+      }
+    ],
+    "aliases": [
+      {
+        "entity_name": "Runa Esbeck",
+        "alias": "Esbeck",
+        "paragraph_ref": "p0"
+      },
+      {
+        "entity_name": "Ole Brandvik",
+        "alias": "Brandvik",
+        "paragraph_ref": "p0"
+      }
+    ],
+    "facts": [
+      {
+        "entity_name": "Runa Esbeck",
+        "text": "Die Psychologin Runa Esbeck beschrieb 1987 die Nebelphase.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Die Psychologin Runa Esbeck beschrieb die Nebelphase 1987",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Der lange Flur",
+        "text": "„Der lange Flur“ ist das Buch von 1987, in dem Runa Esbeck die Nebelphase beschrieb.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "beschrieb die Nebelphase 1987 in ihrem Buch „Der lange Flur“",
+        "kind": "definition"
+      },
+      {
+        "entity_name": "Nebelphase",
+        "text": "Runa Esbeck beobachtete 64 Kinder über zwei Jahre; bei 41 von ihnen endete die Nebelphase früher, wenn der Abschied jeden Tag gleich ablief.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Bei 41 von ihnen endete die Nebelphase früher, wenn der Abschied jeden Tag gleich ablief.",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Nebelphase",
+        "text": "Runa Esbeck ließ offen, ob der gleiche Ablauf die Nebelphase verkürzt, weil diese Familien auch regelmäßigere Arbeitszeiten hatten.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ob der gleiche Ablauf die Ursache war, ließ Esbeck offen",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Nebelphase",
+        "text": "Der Kinderarzt Ole Brandvik hält die Nebelphase, anders als Runa Esbeck, für eine Frage des Temperaments und nicht des Alters.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Er hält die Nebelphase für eine Frage des Temperaments und nicht des Alters.",
+        "kind": "claim"
+      },
+      {
+        "entity_name": "Ole Brandvik",
+        "text": "Ole Brandvik ist ein Kinderarzt, der Runa Esbecks Sicht der Nebelphase widerspricht.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Der Kinderarzt Ole Brandvik widerspricht ihr",
+        "kind": "description"
+      },
+      {
+        "entity_name": "Nebelphase",
+        "text": "Der Autor empfiehlt, ein Kind in der Nebelphase immer mit demselben Satz zu verabschieden.",
+        "paragraph_ref": "p0",
+        "source_excerpt": "Ich empfehle, ein Kind in der Nebelphase immer mit demselben Satz zu verabschieden.",
+        "kind": "claim"
+      }
+    ],
+    "relationships": [
+      {
+        "entity_a_name": "Runa Esbeck",
+        "entity_b_name": "Der lange Flur",
+        "label": "Autorin von",
+        "paragraph_ref": "p0"
+      }
+    ],
+    "block_summary": "Der Abschnitt stellt Runa Esbecks Beobachtungen zur Nebelphase und Ole Brandviks Widerspruch vor."
+  }
+]

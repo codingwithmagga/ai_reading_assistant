@@ -136,7 +136,7 @@ describe("book kind in the upload dialog", () => {
     expect(subject).toHaveValue("");
     expect(
       within(subject).getAllByRole("option").map((option) => option.textContent),
-    ).toEqual(["Fachgebiet wählen…", "Programmierung", "Finanzen"]);
+    ).toEqual(["Fachgebiet wählen…", "Programmierung", "Finanzen", "Kindererziehung"]);
     expect(upload).toBeDisabled();
 
     fireEvent.change(subject, { target: { value: "finance" } });

@@ -172,7 +172,11 @@ def test_recorded_answers_reach_the_targets_without_spoilers(client: TestClient)
 
 @pytest.mark.parametrize(
     ("reference", "entities", "facts"),
-    [(ReferenceName.PROGRAMMING, 7, 11), (ReferenceName.FINANCE, 8, 14)],
+    [
+        (ReferenceName.PROGRAMMING, 7, 11),
+        (ReferenceName.FINANCE, 8, 14),
+        (ReferenceName.PARENTING, 6, 15),
+    ],
 )
 def test_answers_for_a_nonfiction_book_reach_its_targets(
     client: TestClient,

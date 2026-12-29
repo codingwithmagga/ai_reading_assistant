@@ -25,6 +25,7 @@ class BookSubject(StrEnum):
 
     PROGRAMMING = "programming"
     FINANCE = "finance"
+    PARENTING = "parenting"
 
 
 class BookResponse(BaseModel):

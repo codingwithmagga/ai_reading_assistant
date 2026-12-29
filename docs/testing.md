@@ -62,8 +62,8 @@ Useful integration-test coverage in this project includes:
   checkpoint, the breakdown of missing evidence, their report, and their
   backup in `test_extraction_yield.py`; the evaluation against target notes
   (the reference books and their targets, recorded or hand-written model answers
-  in `tests/fixtures/reference_answers.json`, `programming_answers.json`, and
-  `finance_answers.json`, spoiler, coverage, and error counts, report and
+  in `tests/fixtures/reference_answers.json`, `programming_answers.json`,
+  `finance_answers.json`, and `parenting_answers.json`, spoiler, coverage, and error counts, report and
   command) in `test_extraction_evaluation.py`, which never calls OpenAI; the report-only check of facts and names (no later text in a
   request, unknown numbers, invalid answers, unchanged data) in
   `test_extraction_check.py`, with fake answers;

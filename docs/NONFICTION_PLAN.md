@@ -1,14 +1,14 @@
 # Non-fiction books: plan
 
 Status: decisions confirmed, steps 1 to 8 implemented, step 9 except for tuning
-`finance` against a real book. Findings describe `origin/main` at
+`finance` and `parenting` against real books. Findings describe `origin/main` at
 commit `6949898`.
 
 ## Goal
 
 Besides novels, users can upload non-fiction books. At upload they choose
 **novel** or **non-fiction** and, for non-fiction, a **subject** such as
-programming or finance. Extraction and summaries then produce notes that suit
+programming, finance, or parenting. Extraction and summaries then produce notes that suit
 the book:
 
 - **Glossary:** the terms, methods, and tools the book introduces, each with a
@@ -134,13 +134,14 @@ as before.
 
 ## Subjects
 
-Start set: `programming` and `finance`. Further subjects are added when a book
-needs them; the table lists ideas, not commitments.
+Start set: `programming` and `finance`; `parenting` was added on request. Further
+subjects are added when a book needs them; the table lists ideas, not commitments.
 
 | Subject | Emphasis of the subject section |
 |---|---|
 | `programming` | Language features, APIs, patterns, tools and libraries as terms; identifiers and code names verbatim (no translation, code formatting kept); the language or version a statement applies to; never invent signatures or behavior that the listing does not show; a code listing is evidence only for what it shows. |
 | `finance` | Instruments, metrics, formulas, rules of thumb as terms; numbers, percentages, and periods exactly as the book gives them, with their time frame and source; the author's recommendations clearly as the author's; no investment advice of our own. |
+| `parenting` | Stages of development, needs, methods, and principles as terms; the age a statement applies to; the steps of a method in the book's order; study, author's conclusion, and own experience kept apart; example children are no entries; no advice, warning, or diagnosis of our own. |
 | later: `science` | Definitions, models, laws, experiments; distinguish established result, hypothesis, and the author's interpretation; units and orders of magnitude exactly. |
 | later: `history` | Dates, persons, places, and events matter; `events` view enabled; keep dates and sequence exact; distinguish quoted sources from the author's assessment. |
 | later: `business` | Frameworks, models, and case studies (companies as groups); the lesson the author draws from a case as the author's. |
@@ -267,7 +268,8 @@ Each step is a separate pull request with tests, following the TDD rules in
 9. **Subject section `finance`** (section and synthetic reference book
    implemented, #175; not yet run with a model), tuned against a real book of the
    user and the synthetic reference book; `programming` is tuned the same way
-   (done).
+   (done). `parenting` has a section and a synthetic reference book too; it has
+   not yet been run with a model or tuned against a real book.
 10. **Images and tables in the reader** (see "Images and tables"; may be split
     into images first, tables second).
 11. **Images in notes:** image references in extraction input and facts, the
