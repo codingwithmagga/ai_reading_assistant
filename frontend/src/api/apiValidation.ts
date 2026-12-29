@@ -184,7 +184,8 @@ function isSummary(value: unknown): value is Summary {
   return isRecord(value) && isString(value.text) &&
     isNonNegativeInteger(value.position) && isString(value.chapter_id) &&
     isNonNegativeInteger(value.chapter_index) &&
-    isNullableString(value.chapter_title) && hasValidVolumeLabel(value);
+    isNullableString(value.chapter_title) && hasValidVolumeLabel(value) &&
+    (value.images === undefined || isArrayOf(value.images, isNoteImage));
 }
 export function isEntityListItem(value: unknown): value is EntityListItem {
   return isRecord(value) && isString(value.id) && isEntityType(value.type) &&

@@ -214,14 +214,25 @@ class EntityAliasResponse(VolumeLabel):
     first_position: int
 
 
+class NoteImageResponse(BaseModel):
+    """The images of one paragraph a note points to, followed by their caption."""
+
+    position: int
+    segments: list[RichTextSegment]
+
+
 class SummaryResponse(VolumeLabel):
-    """A running summary as known at the end of its chapter."""
+    """A running summary as known at the end of its chapter.
+
+    `[[Bild:<position>]]` in the text marks the place of one of the `images`.
+    """
 
     text: str
     position: int
     chapter_id: str
     chapter_index: int
     chapter_title: str | None
+    images: list[NoteImageResponse] = Field(default_factory=list)
 
 
 class LookupEntitySummaryResponse(VolumeLabel):
@@ -243,13 +254,6 @@ class EntityListItemResponse(VolumeLabel):
     summaries: list[SummaryResponse]
     # Every linked entity, earlier volumes first; a single entity is its own member.
     members: list[LookupEntitySummaryResponse]
-
-
-class NoteImageResponse(BaseModel):
-    """The images of one paragraph a note points to, followed by their caption."""
-
-    position: int
-    segments: list[RichTextSegment]
 
 
 class LookupFactResponse(VolumeLabel):

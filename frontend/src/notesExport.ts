@@ -2,6 +2,7 @@ import { Book, NotesExportResponse, Summary, VolumeLabel } from "./api";
 import { Copy, copyForBookKind, getEntityTypeLabel } from "./i18n";
 import { showsEvents } from "./readerViews";
 import { volumeText } from "./volumeLabels";
+import { withoutImageMarkers } from "./summaries";
 import { visibleAliases } from "./aliasDisplay";
 
 function escapeMarkdown(value: string): string {
@@ -48,7 +49,7 @@ function summaryLines(summaries: Summary[], copy: Copy): string[] {
     // A function as replacement keeps "$" in a chapter title literal.
     const until = copy.summaryUntil.replace("{chapter}", () => chapter);
     return [
-      ...paragraphLines(summary.text),
+      ...paragraphLines(withoutImageMarkers(summary.text)),
       "",
       `*${escapeMarkdown(until)}*${volumeSuffix(summary, copy)}`,
     ];

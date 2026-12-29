@@ -48,7 +48,7 @@ const data: NotesExportResponse = {
       aliases: [{ alias: "Lia", first_position: 1, ...earlier }],
       summaries: [
         {
-          text: "Liora kommt aus dem Norden.",
+          text: "Liora kommt [[Bild:0]] aus dem Norden.",
           position: 0,
           chapter_id: "c0",
           chapter_index: 0,

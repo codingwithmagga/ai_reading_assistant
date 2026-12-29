@@ -1,5 +1,5 @@
 import { Typography } from "@mui/material";
-import { NoteImage, VolumeLabel } from "./api";
+import { NoteImage, Summary, VolumeLabel } from "./api";
 import { Copy } from "./i18n";
 import { RichText } from "./RichText";
 import { volumeText } from "./volumeLabels";
@@ -37,15 +37,20 @@ export function NoteFigure({
   );
 }
 
-/** The images the visible facts of an entry point to, each once and in reading order. */
+/**
+ * The images the visible facts of an entry point to, each once and in reading order. Those
+ * its summaries already show at their place are left out.
+ */
 export function NoteImages({
   bookId,
   facts,
+  summaries,
   copy,
   headingLevel,
 }: {
   bookId: string;
   facts: IllustratedNote[];
+  summaries: Summary[];
   copy: Copy;
   headingLevel: 3 | 4;
 }) {
@@ -59,6 +64,11 @@ export function NoteImages({
         image: note.image,
         note,
       });
+    }
+  }
+  for (const summary of summaries) {
+    for (const { position } of summary.images ?? []) {
+      illustrations.delete(`${summary.book_id ?? bookId}-${position}`);
     }
   }
   if (illustrations.size === 0) {

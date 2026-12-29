@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+from types import MappingProxyType
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -11,6 +14,7 @@ from app.lookup import (
     get_entity_relationships,
     get_fact_images,
     get_facts_for_entities,
+    get_paragraphs_at,
     get_relationships_for_entities,
     latest_entity_summaries,
     latest_story_summary,
@@ -28,7 +32,7 @@ from app.models import (
     Fact,
     Relationship,
 )
-from app.note_images import image_segments
+from app.note_images import image_segments, keep_image_markers, marked_image_positions
 from app.schemas import (
     ChapterOverviewChapterResponse,
     ChapterOverviewFactResponse,
@@ -347,10 +351,21 @@ def _entity_summary(entity: Entity, names: dict[str, str]) -> LookupEntitySummar
 
 
 def _summary_response(
-    summary: EntitySummary | ChapterSummary, chapter: Chapter, scope: VolumeScope
+    summary: EntitySummary | ChapterSummary,
+    chapter: Chapter,
+    scope: VolumeScope,
+    images: Mapping[int, NoteImageResponse] = MappingProxyType({}),
 ) -> SummaryResponse:
+    """A summary with those of `images` it marks; its other markers are removed."""
+    # A summary holds nothing the reader learns after its own position.
+    shown = [
+        images[position]
+        for position in sorted(marked_image_positions(summary.text))
+        if position in images and position <= summary.position
+    ]
     return SummaryResponse(
-        text=summary.text,
+        text=keep_image_markers(summary.text, [image.position for image in shown]),
+        images=shown,
         position=summary.position,
         chapter_id=chapter.id,
         chapter_index=chapter.index,
@@ -363,13 +378,26 @@ def _entity_summaries(
     session: Session, scopes: list[VolumeScope]
 ) -> dict[str, SummaryResponse]:
     """The latest summary at each scope's position limit, keyed by entity id."""
-    return {
-        entity_id: _summary_response(summary, chapter, scope)
-        for scope in scopes
-        for entity_id, (summary, chapter) in latest_entity_summaries(
+    responses = {}
+    for scope in scopes:
+        latest = latest_entity_summaries(
             session, book_id=scope.book_id, position=scope.max_position
-        ).items()
-    }
+        )
+        marked = {
+            position
+            for summary, _ in latest.values()
+            for position in marked_image_positions(summary.text)
+        }
+        images = {
+            paragraph.position: NoteImageResponse(position=paragraph.position, segments=segments)
+            for paragraph in get_paragraphs_at(
+                session, book_id=scope.book_id, positions=marked, position=scope.max_position
+            )
+            if (segments := image_segments(paragraph.rich_text))
+        }
+        for entity_id, (summary, chapter) in latest.items():
+            responses[entity_id] = _summary_response(summary, chapter, scope, images)
+    return responses
 
 
 def _story_summaries(session: Session, scopes: list[VolumeScope]) -> list[SummaryResponse]:

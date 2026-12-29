@@ -87,6 +87,7 @@ def test_entity_list_shows_the_latest_summary_up_to_the_position(client: TestCli
         "chapter_id": latest["chapter_id"],
         "chapter_index": 1,
         "chapter_title": "Später",
+        "images": [],
         "book_id": None,
         "book_title": None,
         "series_volume": None,

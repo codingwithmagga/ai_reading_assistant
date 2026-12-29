@@ -12,7 +12,7 @@ the reader learns later.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import delete, func, select
@@ -21,7 +21,7 @@ from sqlalchemy.sql import Subquery
 
 from app.config import Settings
 from app.extraction_schemas import ChapterExtraction, EntityType, FactKind
-from app.lookup import list_entities_at_position, other_names, shown_name
+from app.lookup import get_fact_images, list_entities_at_position, other_names, shown_name
 from app.models import (
     Book,
     Chapter,
@@ -33,6 +33,12 @@ from app.models import (
     Job,
     SummaryCheckpoint,
 )
+from app.note_images import (
+    image_segments,
+    marked_image_positions,
+    number_images,
+    replace_image_markers,
+)
 from app.schemas import BookKind
 from app.summarizer import ChapterSummarizer, InvalidSummaryOutputError
 from app.summary_schemas import (
@@ -41,6 +47,7 @@ from app.summary_schemas import (
     StoryEvent,
     StorySummaryInput,
     SummaryFact,
+    SummaryImage,
 )
 
 logger = logging.getLogger(__name__)
@@ -89,7 +96,12 @@ def summarize_chapter(
     kind = BookKind(book.kind)
     session.execute(delete(EntitySummary).where(EntitySummary.chapter_id == chapter.id))
     session.execute(delete(ChapterSummary).where(ChapterSummary.chapter_id == chapter.id))
-    entities, entity_ids = _entity_inputs(session, book_id, chapter, kind)
+    images = _ChapterImages(session, book_id, chapter)
+    entities, entity_ids = _entity_inputs(session, book_id, chapter, kind, images)
+    own_images = {
+        entity.reference: images.positions(item.image_ref for item in entity.images)
+        for entity in entities
+    }
     previous_story, chapters = _story_context(session, book_id, chapter)
     story = StorySummaryInput(previous_summary=previous_story) if chapters else None
     current = chapters[-1] if chapters and chapters[-1].chapter_index == chapter.index else None
@@ -128,7 +140,7 @@ def summarize_chapter(
                     entity_id=entity_ids[item.entity_ref],
                     chapter_id=chapter.id,
                     position=chapter.end_position,
-                    text=item.summary,
+                    text=replace_image_markers(item.summary, own_images[item.entity_ref]),
                 )
             )
         if response.summaries.story_summary is not None:
@@ -138,7 +150,7 @@ def summarize_chapter(
                     entity_id=None,
                     chapter_id=chapter.id,
                     position=chapter.end_position,
-                    text=response.summaries.story_summary,
+                    text=replace_image_markers(response.summaries.story_summary, {}),
                 )
             )
         if response.summaries.chapter_summary is not None:
@@ -147,8 +159,12 @@ def summarize_chapter(
                     book_id=book_id,
                     chapter_id=chapter.id,
                     position=chapter.end_position,
-                    text=response.summaries.chapter_summary,
-                    key_points=response.key_points,
+                    text=replace_image_markers(response.summaries.chapter_summary, {}),
+                    key_points=(
+                        None
+                        if response.key_points is None
+                        else [replace_image_markers(point, {}) for point in response.key_points]
+                    ),
                 )
             )
 
@@ -232,7 +248,7 @@ def fully_extracted_chapter_indexes(
 
 
 def _entity_inputs(
-    session: Session, book_id: str, chapter: Chapter, kind: BookKind
+    session: Session, book_id: str, chapter: Chapter, kind: BookKind, images: "_ChapterImages"
 ) -> tuple[list[EntitySummaryInput], dict[str, str]]:
     """Entities with facts newer than their latest summary before this chapter.
 
@@ -269,10 +285,10 @@ def _entity_inputs(
     for fact, entity, chapter_index in rows:
         entities.setdefault(entity.id, entity)
         facts.setdefault(entity.id, []).append(
-            SummaryFact(text=fact.text, kind=FactKind(fact.kind), chapter_index=chapter_index)
+            _summary_fact(fact, chapter_index, images)
         )
     if kind is BookKind.NONFICTION:
-        facts = _facts_up_to(session, chapter, list(entities))
+        facts = _facts_up_to(session, chapter, list(entities), images)
         previous: dict[str, str] = {}
     else:
         previous = _previous_summaries(session, latest, list(entities))
@@ -288,21 +304,81 @@ def _entity_inputs(
     for number, entity in enumerate(entities.values()):
         reference = f"e{number}"
         entity_ids[reference] = entity.id
+        previous_summary = previous.get(entity.id)
         inputs.append(
             EntitySummaryInput(
                 reference=reference,
                 canonical_name=shown_name(entity, visible_aliases[entity.id]),
                 entity_type=EntityType(entity.type),
                 aliases=other_names(entity, visible_aliases[entity.id]),
-                previous_summary=previous.get(entity.id),
+                previous_summary=(
+                    None
+                    if previous_summary is None
+                    else replace_image_markers(previous_summary, images.refs_by_position)
+                ),
                 new_facts=facts[entity.id],
+                images=images.inputs(
+                    [fact.image_ref for fact in facts[entity.id]], previous_summary
+                ),
             )
         )
     return inputs, entity_ids
 
 
+class _ChapterImages:
+    """The images facts point to up to a chapter's end, under short references for one call."""
+
+    def __init__(self, session: Session, book_id: str, chapter: Chapter) -> None:
+        paragraphs = get_fact_images(session, book_id=book_id, position=chapter.end_position)
+        descriptions = {
+            paragraph.position: "\n".join(
+                filter(None, ("".join(_texts(segments, False)), "".join(_texts(segments, True))))
+            )
+            for paragraph in paragraphs.values()
+            if (segments := image_segments(paragraph.rich_text))
+        }
+        self._position_by_ref = number_images(sorted(descriptions))
+        self._descriptions = descriptions
+        self.refs_by_position = {
+            str(position): ref for ref, position in self._position_by_ref.items()
+        }
+
+    def ref_of(self, fact: Fact) -> str | None:
+        return self.refs_by_position.get(str(fact.image_position))
+
+    def inputs(
+        self, fact_refs: Iterable[str | None], previous_summary: str | None
+    ) -> list[SummaryImage]:
+        refs = set(fact_refs) | {
+            self.refs_by_position.get(str(position))
+            for position in marked_image_positions(previous_summary or "")
+        }
+        return [
+            SummaryImage(image_ref=ref, description=self._descriptions[position])
+            for ref, position in self._position_by_ref.items()
+            if ref in refs
+        ]
+
+    def positions(self, refs: Iterable[str]) -> dict[str, str]:
+        """What the markers with these references are stored as."""
+        return {ref: str(self._position_by_ref[ref]) for ref in refs}
+
+
+def _texts(segments: Sequence[Mapping[str, object]], caption: bool) -> list[str]:
+    return [str(item["text"]) for item in segments if bool(item.get("caption")) is caption]
+
+
+def _summary_fact(fact: Fact, chapter_index: int, images: _ChapterImages) -> SummaryFact:
+    return SummaryFact(
+        text=fact.text,
+        kind=FactKind(fact.kind),
+        chapter_index=chapter_index,
+        image_ref=images.ref_of(fact),
+    )
+
+
 def _facts_up_to(
-    session: Session, chapter: Chapter, entity_ids: Sequence[str]
+    session: Session, chapter: Chapter, entity_ids: Sequence[str], images: "_ChapterImages"
 ) -> dict[str, list[SummaryFact]]:
     """All facts of the entities up to the chapter's end, in reading order."""
     rows = session.execute(
@@ -314,7 +390,7 @@ def _facts_up_to(
     facts: dict[str, list[SummaryFact]] = {}
     for fact, chapter_index in rows:
         facts.setdefault(fact.entity_id, []).append(
-            SummaryFact(text=fact.text, kind=FactKind(fact.kind), chapter_index=chapter_index)
+            _summary_fact(fact, chapter_index, images)
         )
     return facts
 

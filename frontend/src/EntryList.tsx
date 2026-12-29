@@ -9,7 +9,7 @@ import {
   SinceSummary,
   SummaryList,
 } from "./noteBlocks";
-import { currentSummary, firstSentence, notesSinceSummary } from "./summaries";
+import { currentSummary, firstSentence, notesSinceSummary, withoutImageMarkers } from "./summaries";
 import { EntryLinks } from "./EntryLinks";
 import { NoteImages } from "./NoteImages";
 import { mergeCandidates } from "./mergeCandidates";
@@ -129,7 +129,7 @@ export function EntryList({
                 ? `${getEntityTypeLabel(entry.type, copy)} · ${firstSeen}`
                 : firstSeen
             }
-            preview={definition && firstSentence(definition)}
+            preview={definition && firstSentence(withoutImageMarkers(definition))}
             initiallyExpanded={false}
             sections={sections}
           >
@@ -150,7 +150,7 @@ export function EntryList({
             )}
             {entry.summaries.length > 0 ? (
               <>
-                <SummaryList copy={copy} summaries={entry.summaries} />
+                <SummaryList bookId={bookId} copy={copy} summaries={entry.summaries} />
                 <SinceSummary copy={copy} empty={sinceSummary.length === 0}>
                   {renderFacts(sinceSummary)}
                 </SinceSummary>
@@ -176,6 +176,7 @@ export function EntryList({
               bookId={bookId}
               copy={copy}
               facts={facts.map(({ fact }) => fact)}
+              summaries={entry.summaries}
               headingLevel={3}
             />
             {showRelationships && relationships.length > 0 && (

@@ -719,7 +719,11 @@ describe("notes API client", () => {
       query: "Hebel",
       position: 2,
       matches: [{
-        entity, aliases: [], summaries: [], relationships: [],
+        entity, aliases: [], relationships: [],
+        summaries: [{
+          text: "Ein Hebel. [[Bild:1]]", position: 2, chapter_id: "c1", chapter_index: 0,
+          chapter_title: null, images: image === null ? [] : [image],
+        }],
         facts: [{ ...fact, chapter_id: "c1", chapter_index: 0, chapter_title: null }],
       }],
     };

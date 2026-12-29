@@ -136,6 +136,15 @@ never an id, so it survives a new import of the same file. The image can come af
 fact, so `get_fact_images` filters it by its own position. The prompt section
 (`prompts/extraction/images.txt`), the output field, and its shape hint are part of the
 request only for blocks with images; every other request stays as it was.
+An entry's summary may show images of its own facts. `summaries.py` gives the call the
+references, alt texts, and captions of the images its supplied facts point to, for a novel
+also those its previous summary shows. The model places `[[Bild:B3]]`; the server stores
+`[[Bild:<position>]]` for an image supplied with that entry and removes every other marker,
+also from story and chapter summaries, which never show images. When read, a marker stays
+only if its image exists and lies within the summary's position; the summary then carries
+it in `images`. The reader shows the image after the paragraph of its marker, and not again
+under "Abbildungen"; previews and the Markdown export leave markers out. The prompt section
+is `prompts/summary/images.txt`, again only sent when an entry has images.
 `GET /books/{id}/images/{image_id}` serves an image only for its own book, with headers
 that keep an SVG from running scripts. An automatic backup contains the images,
 because they are in the database. The downloaded backup holds neither book text nor
