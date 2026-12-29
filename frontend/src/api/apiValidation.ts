@@ -193,7 +193,10 @@ export function isEntityListItem(value: unknown): value is EntityListItem {
     isNonNegativeInteger(value.first_position) && hasValidVolumeLabel(value) &&
     isArrayOf(value.aliases, isEntityAlias) &&
     isArrayOf(value.summaries, isSummary) &&
-    hasValidMembers(value);
+    hasValidMembers(value) && hasValidMinorFlag(value);
+}
+function hasValidMinorFlag(value: Record<string, unknown>): boolean {
+  return value.minor === undefined || typeof value.minor === "boolean";
 }
 function hasValidMembers(value: Record<string, unknown>): boolean {
   return value.members === undefined || isArrayOf(value.members, isLookupEntitySummary);
@@ -278,7 +281,8 @@ export function isNotesExportResponse(value: unknown): value is NotesExportRespo
       isLookupEntitySummary(entity) &&
       isArrayOf(entity.aliases, isEntityAlias) &&
       isArrayOf(entity.summaries, isSummary) &&
-      isArrayOf(entity.facts, isLookupFact);
+      isArrayOf(entity.facts, isLookupFact) &&
+      hasValidMinorFlag(entity);
   }
   function isNotesExportChapter(chapter: unknown): chapter is NotesExportChapter {
     return isRecord(chapter) && isString(chapter.id) &&

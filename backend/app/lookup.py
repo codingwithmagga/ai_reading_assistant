@@ -267,6 +267,15 @@ def get_image_segments(
     }
 
 
+def count_facts_by_entity(session: Session, *, book_id: str, position: int) -> dict[str, int]:
+    rows = session.execute(
+        select(Fact.entity_id, func.count())
+        .where(Fact.book_id == book_id, Fact.position <= position)
+        .group_by(Fact.entity_id)
+    )
+    return {entity_id: count for entity_id, count in rows}
+
+
 def get_entity_relationships(
     session: Session,
     *,

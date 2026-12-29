@@ -199,6 +199,8 @@ export interface EntityListItem extends VolumeLabel {
   summaries: Summary[];
   /** Every linked entity, earlier volumes first; a single entity is its own member. */
   members?: LookupEntitySummary[];
+  /** The visible notes say little about this place or object; lists set it aside. */
+  minor?: boolean;
 }
 
 export interface LookupEntitySummary extends VolumeLabel {
@@ -300,6 +302,8 @@ export interface NotesExportEntity extends LookupEntitySummary {
   /** Latest visible summary of each linked entry, earlier volumes first. */
   summaries: Summary[];
   facts: LookupFact[];
+  /** As in `EntityListItem`. */
+  minor?: boolean;
 }
 
 /** A completely read chapter that has a summary. */

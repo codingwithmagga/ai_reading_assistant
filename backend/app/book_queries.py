@@ -6,9 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.database import get_session
 from app.entity_resolution import normalize_entity_name
+from app.entry_importance import is_minor_entry
 from app.extraction_schemas import EntityType
 from app.lookup import (
     LookupPositionError,
+    count_facts_by_entity,
     find_entities_by_name,
     get_entity_facts,
     get_entity_relationships,
@@ -85,7 +87,23 @@ def list_book_entities(
     )
     summaries = _entity_summaries(session, scopes)
     groups = link_entities(items, scope_links(session, scopes))
-    return [_linked_list_item(group, summaries) for group in groups]
+    fact_counts: dict[str, int] = {}
+    related_ids: set[str] = set()
+    for scope in scopes:
+        fact_counts |= count_facts_by_entity(
+            session, book_id=scope.book_id, position=scope.max_position
+        )
+        for _, entity_a, entity_b in get_relationships_for_entities(
+            session,
+            book_id=scope.book_id,
+            entity_ids=[item.entity.id for item in items if item.scope == scope],
+            position=scope.max_position,
+        ):
+            related_ids |= {entity_a.id, entity_b.id}
+    return [
+        _linked_list_item(group, summaries, minor=_is_minor(group, fact_counts, related_ids))
+        for group in groups
+    ]
 
 
 @router.get(
@@ -248,7 +266,11 @@ def get_book_recap(
             )
         ],
         events=_recap_events(session, scopes, primaries),
-        characters=[_linked_list_item(group, summaries) for group in link_entities(persons, links)],
+        characters=[
+            # Persons are never set aside.
+            _linked_list_item(group, summaries, minor=False)
+            for group in link_entities(persons, links)
+        ],
     )
 
 
@@ -273,6 +295,7 @@ def export_book_notes(
 
     facts_by_entity: dict[str, list[LookupFactResponse]] = {}
     relationships: list[LookupRelationshipResponse] = []
+    related_ids: set[str] = set()
     for scope in scopes:
         label = _label(scope)
         scope_entity_ids = [item.entity.id for item in entities if item.scope == scope]
@@ -285,15 +308,17 @@ def export_book_notes(
             facts_by_entity[entity_id] = [
                 _fact_response(fact, chapter, label, images) for fact, chapter in facts
             ]
-        relationships.extend(
-            _relationship_response(relationship, entity_a, entity_b, primaries, label)
-            for relationship, entity_a, entity_b in get_relationships_for_entities(
-                session,
-                book_id=scope.book_id,
-                entity_ids=scope_entity_ids,
-                position=scope.max_position,
+        for relationship, entity_a, entity_b in get_relationships_for_entities(
+            session,
+            book_id=scope.book_id,
+            entity_ids=scope_entity_ids,
+            position=scope.max_position,
+        ):
+            related_ids |= {entity_a.id, entity_b.id}
+            relationships.append(
+                _relationship_response(relationship, entity_a, entity_b, primaries, label)
             )
-        )
+    fact_counts = {entity_id: len(facts) for entity_id, facts in facts_by_entity.items()}
 
     return NotesExportResponse(
         book_id=book.id,
@@ -309,6 +334,7 @@ def export_book_notes(
                 aliases=_linked_aliases(group),
                 summaries=_group_summaries(group, summaries),
                 facts=[fact for member in group for fact in facts_by_entity[member.entity.id]],
+                minor=_is_minor(group, fact_counts, related_ids),
             )
             for group in groups
         ],
@@ -478,8 +504,20 @@ def linked_summary(member: ScopedEntity) -> LookupEntitySummaryResponse:
     )
 
 
+def _is_minor(
+    group: list[ScopedEntity], fact_counts: Mapping[str, int], related_ids: set[str]
+) -> bool:
+    """Judges a linked entry by the visible notes of all its members."""
+    ids = [member.entity.id for member in group]
+    return is_minor_entry(
+        group[0].entity.type,
+        fact_count=sum(fact_counts.get(entity_id, 0) for entity_id in ids),
+        has_relationship=not related_ids.isdisjoint(ids),
+    )
+
+
 def _linked_list_item(
-    group: list[ScopedEntity], summaries: dict[str, SummaryResponse]
+    group: list[ScopedEntity], summaries: dict[str, SummaryResponse], *, minor: bool
 ) -> EntityListItemResponse:
     summary = linked_summary(group[0])
     return EntityListItemResponse(
@@ -487,6 +525,7 @@ def _linked_list_item(
         aliases=_linked_aliases(group),
         summaries=_group_summaries(group, summaries),
         members=[linked_summary(member) for member in group],
+        minor=minor,
     )
 
 
