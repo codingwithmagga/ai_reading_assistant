@@ -280,7 +280,13 @@ form is not stored as an alias. An entity starts
 at the first paragraph of the block that names it, whatever paragraph the model
 gave, and so does an alias: only the alias itself is evidence for it, never its
 owner's name, so a later name the model already knows (for example of a
-well-known book) is not stored where the owner is first named. A fact is located by the one paragraph that holds its excerpt; an excerpt
+well-known book) is not stored where the owner is first named. A relationship needs
+both entities named in the block, each by any name the reader knows it by at that
+paragraph: its canonical name, an alias, the name of an entry merged into it, or a
+name from an earlier volume. Aliases count only as whole words ("Ron" is not in
+"Elektronik"), and a name that several entities share is evidence for none. A
+relationship starts at the last paragraph of the block that names either entity,
+because an earlier one might not have stated the bond yet. A fact is located by the one paragraph that holds its excerpt; an excerpt
 the model shortened with an ellipsis (`…` or `...`) is located by its parts.
 A fact that combines several paragraphs quotes each of them, joined by an
 ellipsis, and is placed at the first paragraph by which every located part has
