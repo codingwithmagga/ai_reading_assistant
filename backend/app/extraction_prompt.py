@@ -252,6 +252,7 @@ def build_chapter_input(
                 "canonical_name": entity.canonical_name,
                 "entity_type": entity.entity_type.value,
                 "aliases": entity.aliases,
+                **({"definitions": entity.definitions} if entity.definitions else {}),
             }
             for entity in known_entities
         ],
