@@ -36,5 +36,6 @@ applyTo: "backend/**/*.py"
   Handle expected failures explicitly and preserve useful error context.
 - Do not add a dependency for trivial functionality. Check the standard
   library and existing dependencies first.
-- After backend changes, run `python -m pytest` and `python -m ruff check .`
-  from `backend/`. No mypy check is currently configured.
+- After backend changes, run `python -m pytest`, `python -m ruff check .`, and
+  `python -m ruff format --check .` from `backend/`; `python -m ruff format .`
+  fixes the formatting. No mypy check is currently configured.

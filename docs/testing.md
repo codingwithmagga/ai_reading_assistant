@@ -31,6 +31,7 @@ The backend uses pytest and Ruff. From `backend/`:
 uv sync --locked --extra dev
 uv run pytest
 uv run ruff check .
+uv run ruff format --check .
 ```
 
 Verify lockfile consistency with `uv lock --check` after dependency changes.

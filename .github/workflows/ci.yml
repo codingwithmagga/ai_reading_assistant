@@ -22,6 +22,8 @@ jobs:
         working-directory: backend
       - run: uv run ruff check .
         working-directory: backend
+      - run: uv run ruff format --check .
+        working-directory: backend
       - run: uv run pytest
         working-directory: backend
 
