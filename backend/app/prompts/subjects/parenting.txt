@@ -23,6 +23,9 @@ Subject: parenting
   age of the children, and the year, as far as the supplied paragraphs give them.
   Never turn a connection the book reports into a cause, and never make "often" or
   "many children" into a rule for every child.
+- What the author saw only in their own child or in a single case stays that case:
+  say so in the fact ("with the author's own daughter", "in one family"), and never
+  word it as the general effect of a method or behavior.
 - A recommendation, a warning, or a judgment of what is normal, harmful, too early, or
   good for a child is a claim of the author or of the person or source the book names,
   together with its reason and conditions. When the book rejects a method or a common

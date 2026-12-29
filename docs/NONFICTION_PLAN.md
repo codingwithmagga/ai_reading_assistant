@@ -1,7 +1,7 @@
 # Non-fiction books: plan
 
-Status: decisions confirmed, steps 1 to 8 implemented, step 9 except for tuning
-`finance` and `parenting` against real books. Findings describe `origin/main` at
+Status: decisions confirmed, steps 1 to 8 implemented, step 9 except for further tuning of
+`finance` against a real book. Findings describe `origin/main` at
 commit `6949898`.
 
 ## Goal
@@ -93,7 +93,7 @@ as before.
      sense; later facts add properties, examples, limits, and how it relates to
      other terms.
    - Report the author's claims, recommendations, and opinions as the author's
-     ("Der Autor empfiehlt …"), not as established truth. No own judgment.
+     ("Adler empfiehlt …", by last name), not as established truth. No own judgment.
    - Still only from the supplied text: no prior knowledge of the subject, even
      where the model "knows better". A wrong statement of the book stays the
      book's statement.
@@ -270,8 +270,8 @@ Each step is a separate pull request with tests, following the TDD rules in
 9. **Subject section `finance`** (section and synthetic reference book
    implemented, #175; not yet run with a model), tuned against a real book of the
    user and the synthetic reference book; `programming` is tuned the same way
-   (done). `parenting` has a section and a synthetic reference book too; it has
-   not yet been run with a model or tuned against a real book.
+   (done). `parenting` has a section and a synthetic reference book too; it was
+   tuned against three short chapters of a real book of the user.
 10. **Images and tables in the reader** (see "Images and tables"; may be split
     into images first, tables second). Implemented, #176.
 11. **Images in notes:** image references in extraction input and facts, the

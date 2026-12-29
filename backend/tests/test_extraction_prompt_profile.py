@@ -109,6 +109,9 @@ def test_nonfiction_prompt_keeps_the_glossary_focused() -> None:
         "warning sign with a name of its own is such a term",
         "look for the same concept among the known entities",
         'in German "die Autoren" when book_author names several people',
+        "that person's last name when it names one",
+        "no pronoun or article that presumes whether the author is a man or a woman",
+        "never credit it to a person cited next to it",
         "Record from it only what no known entity already covers",
         "Skip what the book says about itself",
         "Never refer to a table, column, figure, or page",
@@ -140,6 +143,7 @@ def test_parenting_prompt_keeps_ages_and_leaves_advice_to_the_book() -> None:
         "in the order the book gives them",
         "A child, parent, or family that only serves as an example is no entity",
         "Never turn a connection the book reports into a cause",
+        "What the author saw only in their own child or in a single case stays that case",
         "never add advice, a warning, a diagnosis, or a reassurance of your own",
     ):
         assert rule in prompt

@@ -309,6 +309,7 @@ def test_nonfiction_entries_keep_the_whole_term_and_the_direction_of_statements(
     assert "advises against never joins a list of what the author recommends" in prompt
     assert "not by how recent they are" in prompt
     assert '"die Autoren" when book_author names several people' in prompt
+    assert "that person's last name when it names one" in prompt
 
 
 def test_escaped_paragraph_breaks_become_real_ones() -> None:
