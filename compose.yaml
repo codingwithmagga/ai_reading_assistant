@@ -4,6 +4,8 @@ services:
       context: ./backend
     volumes:
       - reading-data:/app/data
+      # Automatic backups; the unused named volume only stands in while none are configured.
+      - ${BACKUP_HOST_DIR:-backup-placeholder}:/app/backups
     command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     environment:
       AI_PROVIDER: ${AI_PROVIDER:-claude}
@@ -37,6 +39,9 @@ services:
       LOG_DIR: ${CONTAINER_LOG_DIR:-/app/data/logs}
       LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-14}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      BACKUP_DIR: ${BACKUP_HOST_DIR:+/app/backups}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
       EPUB_MAX_UPLOAD_MB: ${EPUB_MAX_UPLOAD_MB:-50}
       EPUB_MAX_UNCOMPRESSED_MB: ${EPUB_MAX_UNCOMPRESSED_MB:-250}
       EPUB_MAX_ARCHIVE_ENTRIES: ${EPUB_MAX_ARCHIVE_ENTRIES:-5000}
@@ -59,3 +64,4 @@ services:
 
 volumes:
   reading-data:
+  backup-placeholder:

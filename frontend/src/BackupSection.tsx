@@ -1,4 +1,5 @@
 import { Alert, Button, Card, CardContent, Typography } from "@mui/material";
+import { AutomaticBackupStatus } from "./AutomaticBackupStatus";
 import { Copy } from "./i18n";
 import { ErrorNotice } from "./ErrorNotice";
 import { StatusNotice } from "./StatusNotice";
@@ -31,6 +32,7 @@ export function BackupSection({
           <Typography component="h3" variant="h6" id="backup-heading">
             {copy.backupTitle}
           </Typography>
+          <AutomaticBackupStatus copy={copy} />
           <Typography color="text.secondary" sx={{ mb: 2 }}>
             {copy.backupHelp}
           </Typography>

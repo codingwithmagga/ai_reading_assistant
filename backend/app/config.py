@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     log_dir: Path | None = None
     log_retention_days: int = Field(default=14, ge=1, le=365)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # Unset turns automatic backups off; the directory should lie on another disk.
+    backup_dir: Path | None = None
+    backup_interval_hours: int = Field(default=24, ge=1, le=8_760)
+    backup_keep: int = Field(default=14, ge=1, le=1_000)
 
     @property
     def extraction_model(self) -> str:
@@ -106,10 +110,10 @@ class Settings(BaseSettings):
     def empty_summary_model_means_unset(cls, model: str | None) -> str | None:
         return model or None
 
-    @field_validator("log_dir", mode="before")
+    @field_validator("log_dir", "backup_dir", mode="before")
     @classmethod
-    def empty_log_dir_means_unset(cls, log_dir: object) -> object:
-        return log_dir or None
+    def empty_directory_means_unset(cls, directory: object) -> object:
+        return directory or None
 
     @field_validator("database_url")
     @classmethod

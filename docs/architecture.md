@@ -59,6 +59,14 @@ to help contributors navigate the code.
   a backup skips books that cannot be restored and names them in a response
   header;
   its schemas are in `app/backup_schemas.py`.
+- `app/automatic_backup.py` writes compressed snapshots of the whole SQLite
+  database, including book text, to `BACKUP_DIR` with SQLite's online backup, so
+  active extractions do not block it. A task in the app's lifespan checks every
+  minute whether the newest snapshot is older than the interval; the files are
+  the only schedule state. Each copy is checked, written under a `.partial`
+  name, and renamed when complete. The last result is kept in memory and served
+  by `GET /backup/automatic`. `app/restore_snapshot.py` is the command that puts
+  a snapshot back while the backend is stopped.
 - `app/epub_parser.py` parses EPUB input into ordered chapters and paragraphs.
   It uses EPUB 3 navigation or EPUB 2 NCX targets for chapter titles and
   boundaries only when they resolve unambiguously to the spine and document
@@ -148,7 +156,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
   `src/useBookKindChoice.ts` hold the kind and subject fields both dialogs
   share; the subject list is `BOOK_SUBJECTS` in `src/api/bookKinds.ts`.
 - `src/SettingsView.tsx` renders the language and theme pickers and
-  `src/BackupSection.tsx` for backup download and restore. It is reachable only
+  `src/BackupSection.tsx` for backup download and restore, with
+  `src/AutomaticBackupStatus.tsx` for the last automatic backup. It is reachable only
   from the library, so the reader is never open while the language changes.
 - `src/useLibraryBooks.ts`, `src/useUpload.ts`, and `src/useBackup.ts` own the
   library state and requests. `App.tsx` calls them so selections, notices, and

@@ -29,6 +29,12 @@ def no_model_access(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, No
 
 
 @pytest.fixture(autouse=True)
+def no_automatic_backups(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep test databases out of a developer's real backup folder."""
+    monkeypatch.setenv("BACKUP_DIR", "")
+
+
+@pytest.fixture(autouse=True)
 def single_extraction_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     """Fake extractors queue one answer per block; second-pass tests turn the pass on."""
     monkeypatch.setenv("EXTRACTION_SECOND_PASS", "false")
