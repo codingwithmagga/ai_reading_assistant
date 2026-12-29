@@ -532,6 +532,8 @@ with up to five key takeaways, stored as a list in
 - The facts of lookup, chapter overview, and export carry an `image` (its `position` and
   the rich-text `segments` of the images and their caption) only if the image's own
   position is within the limit, otherwise null; the fact itself may be visible earlier.
+  A numbered caption in the paragraph below the image is included once that paragraph is
+  within the limit.
   An entry's summary lists its `images` and marks their places with `[[Bild:<position>]]`;
   markers of other images never leave the server.
 - `GET /backup` downloads a version-1 JSON library backup; `POST /backup`

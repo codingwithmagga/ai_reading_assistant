@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Book, BookImage, Fact, Paragraph
-from app.note_images import image_references
+from app.models import Book, BookImage, Chapter, Fact, Paragraph
+from app.note_images import image_references, is_image_caption
 from app.openai_extractor import OpenAIChapterExtractor, ResponsesAPI
 from tests.api_helpers import TEST_PNG
 from tests.test_openai_extractor import FakeResponses
@@ -217,6 +217,126 @@ def test_a_visible_image_comes_with_its_caption(
         ]
         assert image["segments"][0]["image_id"] == "funnel"
         assert [segment["caption"] for segment in image["segments"]] == [False, True, True]
+
+
+def _set_paragraph(client: TestClient, position: int, **values: object) -> None:
+    with Session(client.app.state.test_engine) as session:
+        paragraph = session.scalar(select(Paragraph).where(Paragraph.position == position))
+        for name, value in values.items():
+            setattr(paragraph, name, value)
+        session.commit()
+
+
+CAPTION = "Abbildung 5 : Der Risikotrichter"
+
+
+@pytest.fixture
+def separate_caption_id(client: TestClient, book_id: str) -> str:
+    """Many books print the caption as a paragraph of its own below the image."""
+    _set_paragraph(client, 2, text="", rich_text=[{"text": "", "image_id": "funnel"}])
+    _set_paragraph(client, 3, text=CAPTION, rich_text=None)
+    return book_id
+
+
+def test_the_caption_can_be_the_paragraph_below(
+    client: TestClient, separate_caption_id: str
+) -> None:
+    for image in _images(client, separate_caption_id, 3):
+        assert image["position"] == 2
+        assert [(item["text"], item["caption"]) for item in image["segments"]] == [
+            ("", False),
+            (CAPTION, True),
+        ]
+
+
+def test_a_caption_after_the_position_never_reaches_the_client(
+    client: TestClient, separate_caption_id: str
+) -> None:
+    for image in _images(client, separate_caption_id, 2):
+        assert [item["image_id"] for item in image["segments"]] == ["funnel"]
+    for path, params in (
+        ("lookup", {"q": "Risikotrichter"}), ("chapter-overview", {}), ("export", {}),
+    ):  # fmt: skip
+        response = client.get(
+            f"/books/{separate_caption_id}/{path}", params={"position": 2, **params}
+        )
+        assert CAPTION not in response.text
+
+
+def test_a_separate_caption_keeps_its_formatting(
+    client: TestClient, separate_caption_id: str
+) -> None:
+    formatted = [{"text": "Abbildung 5 : ", "bold": True}, {"text": "Der Risikotrichter"}]
+    _set_paragraph(client, 3, rich_text=formatted)
+
+    [image, *_] = _images(client, separate_caption_id, 3)
+
+    assert [(item["text"], item["bold"]) for item in image["segments"][1:]] == [
+        ("Abbildung 5 : ", True),
+        ("Der Risikotrichter", False),
+    ]
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"text": "Danach folgt ein neues Thema."},
+        # The caption of the image it stands with, and the first cell of a table.
+        {"rich_text": [{"text": CAPTION}, {"text": "", "image_id": "plain"}]},
+        {"rich_text": [{"text": CAPTION, "row": 0, "column": 0}]},
+    ],
+)
+def test_another_paragraph_below_is_no_caption(
+    client: TestClient, separate_caption_id: str, values: dict
+) -> None:
+    _set_paragraph(client, 3, **values)
+
+    for image in _images(client, separate_caption_id, 3):
+        assert len(image["segments"]) == 1
+
+
+def test_a_caption_of_the_next_chapter_is_not_used(
+    client: TestClient, separate_caption_id: str
+) -> None:
+    with Session(client.app.state.test_engine) as session:
+        book = session.scalars(select(Book)).one()
+        book.chapters[0].end_position = 2
+        moved = book.paragraphs[3:]
+        chapter = Chapter(book=book, index=1, title="Zwei", start_position=3, end_position=4)
+        for paragraph in moved:
+            paragraph.chapter = chapter
+        session.commit()
+
+    for image in _images(client, separate_caption_id, 3):
+        assert len(image["segments"]) == 1
+
+
+def test_an_image_with_its_own_caption_takes_no_other(client: TestClient, book_id: str) -> None:
+    _set_paragraph(client, 3, text="Abb. 2: Ein anderer Trichter", rich_text=None)
+
+    for image in _images(client, book_id, 3):
+        assert "Abb. 2: Ein anderer Trichter" not in [item["text"] for item in image["segments"]]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Abbildung 5 : Wertentwicklung", True),
+        ("Abb. 2.3: Ein Trichter", True),
+        ("Abb. 4a – Ein Trichter", True),
+        ("Figure 1-2. A funnel", True),
+        ("FIG. 7: A funnel", True),
+        ("Abbildung 5 zeigt den Trichter.", False),
+        ("Abbildung 5.3 zeigt den Trichter.", False),
+        ("Abbildung 5 – 7 zeigen den Trichter.", False),
+        ("Abbildung: Trichter", False),
+        ("Wie Abbildung 5: sagt", False),
+        ("Tabelle 5: Werte", False),
+        ("Abbildung 5: " + "x" * 1_000, False),
+    ],
+)
+def test_only_a_numbered_label_makes_a_caption(text: str, expected: bool) -> None:
+    assert is_image_caption(Paragraph(position=3, text=text)) is expected
 
 
 def test_only_the_image_of_a_table_or_text_is_returned(client: TestClient, book_id: str) -> None:

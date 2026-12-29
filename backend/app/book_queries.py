@@ -14,6 +14,7 @@ from app.lookup import (
     get_entity_relationships,
     get_fact_images,
     get_facts_for_entities,
+    get_image_segments,
     get_paragraphs_at,
     get_relationships_for_entities,
     latest_entity_summaries,
@@ -32,7 +33,7 @@ from app.models import (
     Fact,
     Relationship,
 )
-from app.note_images import image_segments, keep_image_markers, marked_image_positions
+from app.note_images import keep_image_markers, marked_image_positions
 from app.schemas import (
     ChapterOverviewChapterResponse,
     ChapterOverviewFactResponse,
@@ -389,11 +390,15 @@ def _entity_summaries(
             for position in marked_image_positions(summary.text)
         }
         images = {
-            paragraph.position: NoteImageResponse(position=paragraph.position, segments=segments)
-            for paragraph in get_paragraphs_at(
-                session, book_id=scope.book_id, positions=marked, position=scope.max_position
-            )
-            if (segments := image_segments(paragraph.rich_text))
+            position: NoteImageResponse(position=position, segments=segments)
+            for position, segments in get_image_segments(
+                session,
+                book_id=scope.book_id,
+                paragraphs=get_paragraphs_at(
+                    session, book_id=scope.book_id, positions=marked, position=scope.max_position
+                ),
+                position=scope.max_position,
+            ).items()
         }
         for entity_id, (summary, chapter) in latest.items():
             responses[entity_id] = _summary_response(summary, chapter, scope, images)
@@ -548,14 +553,23 @@ def _fact_images(
     session: Session, scopes: list[VolumeScope]
 ) -> dict[str, NoteImageResponse]:
     """The image of each fact that has one within its scope's position limit."""
-    return {
-        fact_id: NoteImageResponse(position=paragraph.position, segments=segments)
-        for scope in scopes
-        for fact_id, paragraph in get_fact_images(
+    images = {}
+    for scope in scopes:
+        paragraphs = get_fact_images(
             session, book_id=scope.book_id, position=scope.max_position
-        ).items()
-        if (segments := image_segments(paragraph.rich_text))
-    }
+        )
+        segments = get_image_segments(
+            session,
+            book_id=scope.book_id,
+            paragraphs=paragraphs.values(),
+            position=scope.max_position,
+        )
+        for fact_id, paragraph in paragraphs.items():
+            if paragraph.position in segments:
+                images[fact_id] = NoteImageResponse(
+                    position=paragraph.position, segments=segments[paragraph.position]
+                )
+    return images
 
 
 def _fact_response(

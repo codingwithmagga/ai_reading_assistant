@@ -1,11 +1,17 @@
 Images
 
 A paragraph with image_ref shows an image of the book. You do not see the image: the
-text of that paragraph is only its description and caption, and it can be empty.
-- Set image_ref of a fact to that reference when the image illustrates what the fact
-  states, such as a diagram of the explained method or a map of the described place. The
-  description, the caption, or a paragraph that refers to the image ("the following
-  figure shows ...") must say so; standing next to each other is not enough.
+text of that paragraph is only its description and caption, and it can be empty. The
+caption can also be the next paragraph ("Figure 3: ...").
+- Set image_ref of a fact to that reference only when the image shows the very statement
+  of the fact, such as a diagram of the explained method or a map of the described place.
+  The description, the caption, or a paragraph that refers to the image ("the following
+  figure shows ...") must say that the image shows it.
+- The same topic is not enough, and neither is standing next to the image. Use null for a
+  background, a cause, a consequence, or another case that the text does not say is in the
+  image, for a number or value that it does not say is in the image, and for anything it
+  says the image does not show.
+- Usually only one or two facts belong to an image: those a reader would look at it for.
 - Otherwise set image_ref to null, also for a decoration, a logo, or a cover. When in
   doubt, use null.
 - Use only references of the supplied paragraphs, and only in image_ref, never in the

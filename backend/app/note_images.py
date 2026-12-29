@@ -23,6 +23,14 @@ _MARKER = re.compile(
 )
 _STORED_MARKER = re.compile(r"\[\[Bild:(?P<reference>[0-9]{1,9})\]\]")
 
+# "Abbildung 5 : ..." or "Figure 1-2. ...". The sign after the number tells a caption from a
+# sentence about the image such as "Abbildung 5 zeigt ..." or "Abbildung 5 – 7 zeigen ...".
+_CAPTION = re.compile(
+    r"\s*(?:Abbildung|Abb\.|Figure|Fig\.)\s*[0-9]+(?:[.-][0-9]+)*+[a-z]?+\s*[:.–—-]\s*(?![0-9])\S",
+    re.IGNORECASE,
+)
+_MAX_CAPTION_CHARACTERS = 500
+
 
 def image_marker(reference: str | int) -> str:
     return f"[[Bild:{reference}]]"
@@ -99,6 +107,38 @@ def image_segments(
         {key: segment[key] for key in _SHOWN_KEYS if key in segment}
         for segment in (*images, *captions)
     ]
+
+
+def with_caption_below(
+    segments: list[dict[str, object]], below: Paragraph | None
+) -> list[dict[str, object]]:
+    """The segments of an image and the caption the book prints as the next paragraph.
+
+    `below` must lie in the image's chapter and within the reading position.
+    """
+    if below is None or any(segment.get("caption") for segment in segments):
+        return segments
+    if not is_image_caption(below):
+        return segments
+    return [
+        *segments,
+        *(
+            {**{key: segment[key] for key in _SHOWN_KEYS if key in segment}, "caption": True}
+            for segment in below.rich_text or [{"text": below.text}]
+        ),
+    ]
+
+
+def is_image_caption(paragraph: Paragraph) -> bool:
+    """Whether a paragraph is nothing but the numbered caption of an image."""
+    return (
+        len(paragraph.text) <= _MAX_CAPTION_CHARACTERS
+        and _CAPTION.match(paragraph.text) is not None
+        and not any(
+            segment.get("image_id") or segment.get("row") is not None
+            for segment in paragraph.rich_text or []
+        )
+    )
 
 
 def _is_small(segment: Mapping[str, object]) -> bool:

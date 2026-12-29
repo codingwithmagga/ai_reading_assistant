@@ -94,6 +94,22 @@ def test_the_model_gets_the_images_of_the_supplied_facts(session: Session) -> No
     assert "[[Bild:" in request["input"][0]["content"]
 
 
+def test_the_model_gets_a_caption_below_the_image(session: Session) -> None:
+    book = _illustrated(session)
+    book.paragraphs[2].text = ""
+    book.paragraphs[2].rich_text = [{"text": "", "image_id": "funnel"}]
+    book.paragraphs[3].text = "Abbildung 5 : Der Risikotrichter"
+    book.paragraphs[3].rich_text = None
+    session.commit()
+
+    [request] = _summarize(session, book, _answer(TEXT))
+
+    [entity] = json.loads(request["input"][1]["content"])["entities"]
+    assert entity["images"] == [
+        {"image_ref": "B1", "description": "Abbildung 5 : Der Risikotrichter"}
+    ]
+
+
 def test_a_request_without_images_does_not_mention_them(session: Session) -> None:
     book = _illustrated(session, _fact(None))
 
