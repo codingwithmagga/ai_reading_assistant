@@ -217,6 +217,10 @@ body {
   background: var(--color-background);
 }
 
+.volume-visit .reader-header {
+  padding-bottom: var(--space-1);
+}
+
 .reader-header-row {
   display: flex;
   align-items: center;
@@ -688,6 +692,11 @@ body {
   /* Phones show the view tabs at the bottom edge. */
   .reader-bottom {
     bottom: calc(var(--space-6) + var(--space-1));
+  }
+
+  /* A visited volume has no tabs at the bottom edge. */
+  .volume-visit .reader-bottom {
+    bottom: var(--space-1);
   }
 
   /* Back, title, and menu on one line; chapter and position share the next. */
