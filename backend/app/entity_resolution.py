@@ -590,7 +590,12 @@ def persist_block_extraction(
         existing_facts.add(fact_key)
 
     existing_relationships = {
-        (relation.entity_a_id, relation.entity_b_id, relation.label, relation.position)
+        (
+            relation.entity_a_id,
+            relation.entity_b_id,
+            relation.label.casefold(),
+            relation.position,
+        )
         for relation in session.scalars(select(Relationship).where(Relationship.book_id == book.id))
     }
     for item in sorted(
@@ -614,17 +619,11 @@ def persist_block_extraction(
         if entity_a is None or entity_b is None:
             counts.drop(ItemKind.RELATIONSHIP, reason_a or reason_b)
             continue
-        relationship_key = (
-            entity_a.id,
-            entity_b.id,
-            item.label,
-            position,
-        )
-        # A later chapter of a non-fiction book often states the same connection again.
-        repeated = book.kind == BookKind.NONFICTION and any(
+        relationship_key = (entity_a.id, entity_b.id, item.label.casefold(), position)
+        # A later block often states a bond again. One stored later must not hide this one.
+        if any(
             key[:3] == relationship_key[:3] and key[3] <= position for key in existing_relationships
-        )
-        if repeated or relationship_key in existing_relationships:
+        ):
             counts.drop(ItemKind.RELATIONSHIP, DropReason.DUPLICATE)
             continue
         counts.keep(ItemKind.RELATIONSHIP)

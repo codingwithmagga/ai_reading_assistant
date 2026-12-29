@@ -203,8 +203,9 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
      teacher/student, employer, membership) with a label of at most three
      words; actions and events between entities are facts, not relationships.
      The block must name both entities by a name known at that point; the
-     relationship is shown from the last paragraph naming either of them. In
-     non-fiction, the same connection stated again later is stored only once.
+     relationship is shown from the last paragraph naming either of them. The
+     same bond (same entities, direction, and label) stated again later is
+     stored only once, where it first appears.
    - Entity resolution: match new names against existing entities and aliases
      only by exact normalized canonical names or documented aliases. Shared
      individual words are not sufficient for a match. Ambiguous exact names and
