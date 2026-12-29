@@ -177,7 +177,7 @@ export function EventsView({
   return (
     <ContentView copy={copy} position={shown.position}>
       <section className="story-summary">
-        <SummaryList copy={copy} summaries={shown.storySummaries} />
+        <SummaryList bookId={bookId} copy={copy} summaries={shown.storySummaries} />
         <SinceSummary copy={copy} empty={sinceSummary.length === 0}>
           <ul className="note-list">{sinceSummary.map(renderEvent)}</ul>
         </SinceSummary>

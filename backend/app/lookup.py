@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
@@ -220,6 +220,23 @@ def get_fact_images(session: Session, *, book_id: str, position: int) -> dict[st
         )
     )
     return {fact_id: paragraph for fact_id, paragraph in rows}
+
+
+def get_paragraphs_at(
+    session: Session, *, book_id: str, positions: Collection[int], position: int
+) -> list[Paragraph]:
+    """The paragraphs at `positions` that lie within the position limit."""
+    if not positions:
+        return []
+    return list(
+        session.scalars(
+            select(Paragraph).where(
+                Paragraph.book_id == book_id,
+                Paragraph.position.in_(positions),
+                Paragraph.position <= position,
+            )
+        )
+    )
 
 
 def get_entity_relationships(

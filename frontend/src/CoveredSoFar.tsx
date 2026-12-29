@@ -55,7 +55,7 @@ export function CoveredSoFar({
       <Typography id="covered-so-far-heading" component="h2" variant="h6">
         {copy.coveredSoFar}
       </Typography>
-      <SummaryList copy={copy} summaries={loaded.summaries} />
+      <SummaryList bookId={bookId} copy={copy} summaries={loaded.summaries} />
     </section>
   );
 }

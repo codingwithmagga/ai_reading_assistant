@@ -291,6 +291,42 @@ describe("glossary", () => {
     expect(screen.getByText("Fig. 1: A binder").closest("figure")).toContainElement(images[0]);
   });
 
+  it("shows an image of the summary at its place and not again below", async () => {
+    const boxes = {
+      position: 1,
+      segments: [{ text: "Two boxes", image_id: "boxes" }],
+    };
+    const [summary] = slot.summaries;
+    vi.mocked(api.getBookEntities).mockResolvedValue([
+      {
+        ...binder,
+        summaries: [
+          {
+            ...summary,
+            text: "Slots [[Bild:1]] connect. They hold.\n\nThe end. [[Bild:9]]",
+            images: [boxes],
+          },
+        ],
+      },
+    ]);
+    const overview = overviewAt(1);
+    overview.chapters[0].facts[0].image = boxes;
+    vi.mocked(api.getChapterOverview).mockResolvedValue(overview);
+    await openReader();
+    openView("Glossar");
+
+    const entry = await screen.findByRole("button", { name: /^binder/ });
+    expect(within(entry).getByText("Slots connect.")).toBeInTheDocument();
+    fireEvent.click(entry);
+
+    const image = await screen.findByRole("img", { name: "Two boxes" });
+    const paragraph = screen.getByText("Slots connect. They hold.");
+    expect(paragraph.nextElementSibling).toContainElement(image);
+    expect(screen.getByText("The end.")).toBeInTheDocument();
+    expect(screen.queryByText(/Bild:/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Abbildungen")).not.toBeInTheDocument();
+  });
+
   it("has no section for images when no fact has one", async () => {
     await openReader();
     openView("Glossar");

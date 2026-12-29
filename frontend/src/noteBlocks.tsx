@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { Fragment, ReactNode } from "react";
 import {
   Accordion,
   AccordionDetails,
@@ -9,6 +9,8 @@ import {
 import { FactKind, LookupRelationship, Summary, VolumeLabel } from "./api";
 import { ErrorNotice } from "./ErrorNotice";
 import { Copy } from "./i18n";
+import { NoteFigure } from "./NoteImages";
+import { illustratedParagraphs } from "./summaries";
 import { ExpandedSections } from "./useExpandedSections";
 import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
 
@@ -224,7 +226,15 @@ export function SummaryParagraphs({ text }: { text: string }) {
 }
 
 /** The summaries of an entry or of the story; earlier volumes are labeled. */
-export function SummaryList({ copy, summaries }: { copy: Copy; summaries: Summary[] }) {
+export function SummaryList({
+  bookId,
+  copy,
+  summaries,
+}: {
+  bookId: string;
+  copy: Copy;
+  summaries: Summary[];
+}) {
   return (
     <>
       {summaries.map((summary) => {
@@ -234,7 +244,19 @@ export function SummaryList({ copy, summaries }: { copy: Copy; summaries: Summar
         const volume = volumeText(copy, summary);
         return (
           <div className="summary" key={`${summary.book_id ?? ""}-${summary.chapter_id}`}>
-            <p>{summary.text}</p>
+            {illustratedParagraphs(summary).map(({ text, images }, index) => (
+              <Fragment key={index}>
+                {text && <p>{text}</p>}
+                {images.map((image) => (
+                  <NoteFigure
+                    key={image.position}
+                    bookId={summary.book_id ?? bookId}
+                    image={image}
+                    copy={copy}
+                  />
+                ))}
+              </Fragment>
+            ))}
             <Typography component="p" variant="body2" color="text.secondary">
               {volume ? `${volume} · ${until}` : until}
             </Typography>

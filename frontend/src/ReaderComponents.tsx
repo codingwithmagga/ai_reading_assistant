@@ -279,7 +279,7 @@ export function NotesPanel({
                 )}
                 {match.summaries.length > 0 ? (
                   <>
-                    <SummaryList copy={copy} summaries={match.summaries} />
+                    <SummaryList bookId={bookId} copy={copy} summaries={match.summaries} />
                     <SinceSummary
                       copy={copy}
                       empty={notesSinceSummary(match.facts, match.summaries).length === 0}
@@ -314,7 +314,13 @@ export function NotesPanel({
                     )}
                   </>
                 )}
-                <NoteImages bookId={bookId} copy={copy} facts={match.facts} headingLevel={4} />
+                <NoteImages
+                  bookId={bookId}
+                  copy={copy}
+                  facts={match.facts}
+                  summaries={match.summaries}
+                  headingLevel={4}
+                />
                 {match.relationships.length > 0 && (
                   <>
                     <h4>{copy.relationships}</h4>

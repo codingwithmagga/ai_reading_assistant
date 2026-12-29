@@ -167,6 +167,12 @@ export interface EntityAlias extends VolumeLabel {
   first_position: number;
 }
 
+/** The images of one paragraph a note points to, followed by their caption. */
+export interface NoteImage {
+  position: number;
+  segments: RichTextSegment[];
+}
+
 /** A running summary as known at the end of its chapter. */
 export interface Summary extends VolumeLabel {
   text: string;
@@ -174,6 +180,8 @@ export interface Summary extends VolumeLabel {
   chapter_id: string;
   chapter_index: number;
   chapter_title: string | null;
+  /** The images whose places `[[Bild:<position>]]` marks in the text. */
+  images?: NoteImage[];
 }
 
 export interface EntityListItem extends VolumeLabel {
@@ -193,12 +201,6 @@ export interface LookupEntitySummary extends VolumeLabel {
   type: EntityType;
   canonical_name: string;
   first_position: number;
-}
-
-/** The images of one paragraph a note points to, followed by their caption. */
-export interface NoteImage {
-  position: number;
-  segments: RichTextSegment[];
 }
 
 export interface LookupFact extends VolumeLabel {

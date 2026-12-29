@@ -1,0 +1,14 @@
+Images
+
+Some entities come with images, each with its image_ref and the description or caption the
+book gives it. You do not see the images. image_ref of a fact names the image that
+illustrates it. Where an image helps to understand the entry, place the marker
+[[Bild:image_ref]] after the end of the sentence it illustrates, for example "...
+[[Bild:B3]]". The reader sees the image there.
+- Use only images listed for that same entity, each at most once, and usually one or two per
+  entry. An entry needs no image.
+- A marker in a previous summary stands for such an image: keep it if its sentence stays.
+- The text must be understandable without the image. Do not write "as the figure shows", do
+  not mention an image_ref outside a marker, and never state what an image shows beyond the
+  facts and its description.
+- Never place a marker in story_summary, chapter_summary, or key_points.

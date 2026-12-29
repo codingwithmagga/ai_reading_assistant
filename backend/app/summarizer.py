@@ -108,12 +108,29 @@ class ChapterSummarizer(Protocol):
     ) -> SummaryResponse: ...
 
 
-def summary_system_prompt(kind: BookKind) -> str:
-    """The shared core prompt with the kind's section in its slots."""
+def summary_system_prompt(kind: BookKind, *, with_images: bool = False) -> str:
+    """The shared core prompt with the kind's section in its slots.
+
+    The rules for images follow only if an entity has any; other prompts stay unchanged.
+    """
     section_name = _PROFILES[kind].section_name
-    return compose_prompt(
+    prompt = compose_prompt(
         _PROMPTS_DIRECTORY / "core.txt", _PROMPTS_DIRECTORY / f"{section_name}.txt"
     )
+    if not with_images:
+        return prompt
+    images = (_PROMPTS_DIRECTORY / "images.txt").read_text(encoding="utf-8").strip()
+    return f"{prompt}\n\n{images}"
+
+
+def _entity_payload(entity: EntitySummaryInput) -> dict[str, Any]:
+    payload = entity.model_dump(mode="json")
+    if not entity.images:
+        del payload["images"]
+    for fact in payload["new_facts"]:
+        if fact["image_ref"] is None:
+            del fact["image_ref"]
+    return payload
 
 
 def build_summary_input(
@@ -136,7 +153,7 @@ def build_summary_input(
         "chapter_title": chapter_title,
         "chapters": [chapter.model_dump(mode="json") for chapter in chapters],
         "write_chapter_summary": write_chapter_summary,
-        "entities": [entity.model_dump(mode="json") for entity in entities],
+        "entities": [_entity_payload(entity) for entity in entities],
         "story": None if story is None else story.model_dump(mode="json"),
         "required_output_shape": _PROFILES[kind].output_shape,
     }
@@ -171,7 +188,12 @@ class OpenAIChapterSummarizer:
         write_chapter_summary: bool,
     ) -> SummaryResponse:
         base_input: ResponseInputParam = [
-            {"role": "system", "content": summary_system_prompt(kind)},
+            {
+                "role": "system",
+                "content": summary_system_prompt(
+                    kind, with_images=any(entity.images for entity in entities)
+                ),
+            },
             {
                 "role": "user",
                 "content": build_summary_input(

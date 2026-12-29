@@ -215,15 +215,15 @@ point to paragraphs today:
 3. **Detail page.** The entry's detail page (glossary, persons, lookup) shows
    the images of its visible facts in a small "Abbildungen" section. This needs
    no further model output (implemented, #177).
-4. **Placement in summaries.** The summary call receives, per entity, the image
+4. **Placement in summaries** (implemented, #177). The summary call receives, per entity, the image
    references of its supplied facts and may place a marker `[[Bild:B3]]` in the
    summary text where the image helps. The server keeps only markers whose
-   reference belongs to one of that entity's supplied facts, removes all others,
-   and stores the marker with the image paragraph id. The frontend replaces a
-   marker by the image and caption, and shows the alt text when the image
-   cannot be loaded. A summary is stored at its chapter's end position and only
-   receives facts up to that position, so its images are visible whenever the
-   summary is.
+   reference belongs to one of that entity's supplied facts (for a novel also
+   to its previous summary), removes all others, and stores the marker with the
+   position of the image paragraph. The frontend replaces a marker by the image
+   and caption, and shows the alt text when the image cannot be loaded. A
+   summary is stored at its chapter's end position and only receives facts up
+   to that position, so its images are visible whenever the summary is.
 
 A structured field and a validated marker are used instead of free text such as
 `<PLATZHALTER_BILD_XXX>`: the server can check every reference, so a misspelled
@@ -276,7 +276,7 @@ Each step is a separate pull request with tests, following the TDD rules in
     into images first, tables second). Implemented, #176.
 11. **Images in notes:** image references in extraction input and facts, the
     "Abbildungen" section on detail pages, then the markers in summaries (see
-    "Images in notes"; the markers may follow as their own pull request).
+    "Images in notes"). Implemented, #177; not yet run with a model.
 
 Documentation (`PROJECT_SPEC.md`, `architecture.md`) is updated in the step
 that changes the described behavior.

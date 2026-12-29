@@ -11,6 +11,7 @@ from typing import Annotated
 from pydantic import AfterValidator, Field, StringConstraints
 
 from app.extraction_schemas import EntityType, FactKind, StrictModel
+from app.note_images import replace_image_markers
 
 EntityReference = Annotated[
     str,
@@ -39,6 +40,14 @@ class SummaryFact(StrictModel):
     text: str
     kind: FactKind
     chapter_index: int
+    image_ref: str | None = None
+
+
+class SummaryImage(StrictModel):
+    """An image a summary may show; the model gets its alt text and caption only."""
+
+    image_ref: str
+    description: str
 
 
 class StoryEvent(StrictModel):
@@ -54,6 +63,8 @@ class EntitySummaryInput(StrictModel):
     aliases: list[str]
     previous_summary: str | None
     new_facts: list[SummaryFact] = Field(min_length=1)
+    # Those of its facts, also of the facts behind its previous summary.
+    images: list[SummaryImage] = Field(default_factory=list)
 
 
 class ChapterContext(StrictModel):
@@ -106,6 +117,13 @@ def validate_summary_references(
             f"entities: return one summary for each supplied entity; missing={missing}, "
             f"unknown={unknown}."
         )
+    texts = [
+        *(item.summary for item in result.entities),
+        *(text for text in (result.story_summary, result.chapter_summary) if text is not None),
+        *((result.key_points or []) if isinstance(result, NonfictionChapterSummaries) else []),
+    ]
+    if any(not replace_image_markers(text, {}) for text in texts):
+        raise ValueError("Every summary and key point needs a text besides its image markers.")
     if (story is None) != (result.story_summary is None):
         raise ValueError(
             "story_summary: required when story is supplied, otherwise it must be null."
