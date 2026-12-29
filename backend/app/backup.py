@@ -181,6 +181,7 @@ def _export_book(session: Session, book: Book) -> BackupBook:
                 position=fact.position,
                 source_excerpt=fact.source_excerpt,
                 kind=fact.kind,
+                image_position=fact.image_position,
             )
             for fact in facts
         ],
@@ -401,6 +402,10 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
             or paragraph.chapter_id != chapter.id
             or fact.position < entity.first_position
             or not evidence_in_position
+            or (
+                fact.image_position is not None
+                and not chapter.start_position <= fact.image_position <= chapter.end_position
+            )
         ):
             raise BackupBookError("backup_notes_mismatch")
     for relation in data.relationships:

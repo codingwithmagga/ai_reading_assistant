@@ -55,6 +55,7 @@ export function DiscoveredPersons({
   return (
     <ContentView copy={copy} position={overview?.position ?? null}>
       <EntryList
+        bookId={props.bookId}
         copy={copy}
         entries={people}
         entities={entities}

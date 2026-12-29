@@ -13,6 +13,7 @@ _PROMPTS_DIRECTORY = Path(__file__).parent / "prompts"
 _SUBJECTS_DIRECTORY = _PROMPTS_DIRECTORY / "subjects"
 _CORE_PATH = _PROMPTS_DIRECTORY / "extraction" / "core.txt"
 _SECOND_PASS_PATH = _PROMPTS_DIRECTORY / "extraction" / "second_pass.txt"
+_IMAGES_PATH = _PROMPTS_DIRECTORY / "extraction" / "images.txt"
 _OUTPUT_LANGUAGE_PATH = _PROMPTS_DIRECTORY / "extraction" / "output_language.txt"
 
 
@@ -164,6 +165,11 @@ _PROFILES: Mapping[BookKind, ExtractionProfile] = {
 }
 
 
+_IMAGE_OUTPUT_SHAPE = {
+    "image_ref": "image_ref of the supplied image that illustrates the fact, otherwise null"
+}
+
+
 def extraction_profile(
     kind: BookKind | str, subject: BookSubject | str | None
 ) -> ExtractionProfile:
@@ -190,12 +196,14 @@ def extraction_system_prompt(
     *,
     output_language: str = DEFAULT_OUTPUT_LANGUAGE,
     second_pass: bool = False,
+    with_images: bool = False,
 ) -> str:
     """The system prompt of a book: the shared core with the kind's section in its slots.
 
-    The section of the `subject` follows. A second pass appends its own instruction, worded for
-    the kind as well. The output language comes last: named only in passing, smaller models
-    sometimes wrote English (#193).
+    The section of the `subject` follows, then the rules for images. Only a block that has any
+    gets them, so the prompt of every other block does not change. A second pass appends its
+    own instruction, worded for the kind as well. The output language comes last: named only
+    in passing, smaller models sometimes wrote English (#193).
     """
     profile = extraction_profile(kind, subject)
     sections = read_sections(_PROMPTS_DIRECTORY / "extraction" / f"{profile.section_name}.txt")
@@ -206,6 +214,8 @@ def extraction_system_prompt(
     if subject is not None:
         subject_path = _SUBJECTS_DIRECTORY / f"{BookSubject(subject).value}.txt"
         parts.append(subject_path.read_text(encoding="utf-8").strip())
+    if with_images:
+        parts.append(_IMAGES_PATH.read_text(encoding="utf-8").strip())
     if second_pass:
         parts.append(fill_slots(second_pass_template, sections))
     parts.append(
@@ -214,6 +224,10 @@ def extraction_system_prompt(
         .replace("{{output_language}}", language_name(output_language))
     )
     return "\n\n".join(parts)
+
+
+def has_images(paragraphs: Sequence[ChapterParagraph]) -> bool:
+    return any(paragraph.image_ref for paragraph in paragraphs)
 
 
 def build_chapter_input(
@@ -230,6 +244,12 @@ def build_chapter_input(
 ) -> str:
     """The user message of a block. `author` lets notes on non-fiction name one or several
     authors alike in every block; novels do not mention their author."""
+    output_shape = extraction_profile(kind, subject).output_shape
+    if has_images(paragraphs):
+        output_shape = {
+            **output_shape,
+            "facts": [{**fact, **_IMAGE_OUTPUT_SHAPE} for fact in output_shape["facts"]],
+        }
     payload: dict[str, Any] = {
         "task": (
             "Extract entities, aliases, facts, and supported relationships."
@@ -241,10 +261,16 @@ def build_chapter_input(
         "chapter_title": chapter_title,
         **({"preceding_paragraphs": list(preceding_paragraphs)} if preceding_paragraphs else {}),
         "paragraphs": [
-            {"text": paragraph.text, "without_fact": True}
-            if second_pass is not None
-            and paragraph.reference in second_pass.uncovered_references
-            else {"text": paragraph.text}
+            {
+                "text": paragraph.text,
+                **({"image_ref": paragraph.image_ref} if paragraph.image_ref else {}),
+                **(
+                    {"without_fact": True}
+                    if second_pass is not None
+                    and paragraph.reference in second_pass.uncovered_references
+                    else {}
+                ),
+            }
             for paragraph in paragraphs
         ],
         "known_entities": [
@@ -256,7 +282,7 @@ def build_chapter_input(
             }
             for entity in known_entities
         ],
-        "required_output_shape": extraction_profile(kind, subject).output_shape,
+        "required_output_shape": output_shape,
     }
     if second_pass is not None:
         payload["already_extracted_facts"] = [

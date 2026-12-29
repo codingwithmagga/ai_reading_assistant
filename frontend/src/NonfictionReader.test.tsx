@@ -262,6 +262,86 @@ describe("glossary", () => {
     expect(await screen.findByText("Neu seit der Zusammenfassung")).toBeInTheDocument();
   });
 
+  it("shows the images of the facts once, with their caption", async () => {
+    const image = {
+      position: 1,
+      segments: [
+        { text: "Two boxes", image_id: "boxes", width: 800, height: 600 },
+        { text: "Fig. 1: A binder", caption: true },
+      ],
+    };
+    const overview = overviewAt(1);
+    const [fact] = overview.chapters[0].facts;
+    overview.chapters[0].facts = [
+      { ...fact, image: { ...image, position: 2, segments: [{ text: "Later", image_id: "b" }] } },
+      { ...fact, id: "fact-2", image },
+      { ...fact, id: "fact-3", image },
+      { ...fact, id: "fact-4", image: null },
+    ];
+    vi.mocked(api.getChapterOverview).mockResolvedValue(overview);
+    await openReader();
+    openView("Glossar");
+
+    fireEvent.click(await screen.findByRole("button", { name: /^binder/ }));
+
+    await screen.findByRole("heading", { name: "Abbildungen" });
+    const images = screen.getAllByRole("img");
+    expect(images.map((item) => item.getAttribute("alt"))).toEqual(["Two boxes", "Later"]);
+    expect(images[0]).toHaveAttribute("src", "/api/books/guide/images/boxes");
+    expect(screen.getByText("Fig. 1: A binder").closest("figure")).toContainElement(images[0]);
+  });
+
+  it("has no section for images when no fact has one", async () => {
+    await openReader();
+    openView("Glossar");
+
+    fireEvent.click(await screen.findByRole("button", { name: /^binder/ }));
+
+    await screen.findByText("Bekannte Fakten");
+    expect(screen.queryByText("Abbildungen")).not.toBeInTheDocument();
+  });
+
+  it("shows the images of a lookup, also from an earlier volume", async () => {
+    vi.mocked(api.lookupBookEntity).mockResolvedValue({
+      query: "Slot",
+      position: 1,
+      matches: [
+        {
+          entity: slot,
+          aliases: [],
+          summaries: [],
+          relationships: [],
+          facts: [
+            {
+              id: "fact",
+              text: "A slot is typed.",
+              kind: "definition",
+              position: 0,
+              chapter_id: "old",
+              chapter_index: 0,
+              chapter_title: null,
+              source_excerpt: "typed",
+              book_id: "volume-1",
+              book_title: "Basics",
+              series_volume: 1,
+              image: { position: 0, segments: [{ text: "A slot", image_id: "slot" }] },
+            },
+          ],
+        },
+      ],
+    });
+    await openReader();
+    fireEvent.click(screen.getByRole("button", { name: "Nachschlagen" }));
+    fireEvent.change(await screen.findByLabelText("Begriff, Werkzeug oder Person"), {
+      target: { value: "Slot" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Suchen" }));
+
+    const image = await screen.findByRole("img", { name: "A slot" });
+    expect(image).toHaveAttribute("src", "/api/books/volume-1/images/slot");
+    expect(image.closest("figure")).toHaveTextContent("(Band 1 (Basics))");
+  });
+
   it("says so when nothing has been explained yet", async () => {
     vi.mocked(api.getBookEntities).mockResolvedValue([ada]);
     vi.mocked(api.getChapterOverview).mockResolvedValue({ position: 1, chapters: [] });

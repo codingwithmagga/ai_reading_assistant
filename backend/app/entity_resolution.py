@@ -33,6 +33,7 @@ from app.models import (
     Paragraph,
     Relationship,
 )
+from app.note_images import image_references
 from app.schemas import BookKind
 from app.series_scope import (
     ScopedEntity,
@@ -566,6 +567,7 @@ def persist_block_extraction(
                 session.flush()
         resolver.add_alias(entity, stored_alias)
 
+    image_positions = image_references(paragraphs)
     existing_facts = {
         (fact.entity_id, fact.position, fact.kind, fact.text)
         for fact in session.scalars(select(Fact).where(Fact.book_id == book.id))
@@ -612,6 +614,7 @@ def persist_block_extraction(
                 position=fact_position,
                 source_excerpt=item.source_excerpt,
                 kind=item.kind.value,
+                image_position=image_positions.get(item.image_ref),
             )
         )
         existing_facts.add(fact_key)

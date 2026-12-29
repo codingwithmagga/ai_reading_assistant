@@ -9,6 +9,7 @@ from app.lookup import (
     find_entities_by_name,
     get_entity_facts,
     get_entity_relationships,
+    get_fact_images,
     get_facts_for_entities,
     get_relationships_for_entities,
     latest_entity_summaries,
@@ -27,6 +28,7 @@ from app.models import (
     Fact,
     Relationship,
 )
+from app.note_images import image_segments
 from app.schemas import (
     ChapterOverviewChapterResponse,
     ChapterOverviewFactResponse,
@@ -38,6 +40,7 @@ from app.schemas import (
     LookupEntitySummaryResponse,
     LookupFactResponse,
     LookupRelationshipResponse,
+    NoteImageResponse,
     NotesExportChapterResponse,
     NotesExportEntityResponse,
     NotesExportResponse,
@@ -120,7 +123,8 @@ def lookup_book_entity(
     ]
     summaries = _entity_summaries(session, scopes)
     names = {item.entity.id: item.shown_name for item in items}
-    matches = [_lookup_match(session, group, summaries, names) for group in groups]
+    images = _fact_images(session, scopes)
+    matches = [_lookup_match(session, group, summaries, names, images) for group in groups]
     return EntityLookupResponse(query=q, position=position, matches=matches)
 
 
@@ -139,6 +143,7 @@ def get_chapter_overview(
     scopes = visible_scopes(session, book, position)
     entities = list_scoped_entities(session, scopes)
     primaries = _primary_summaries(link_entities(entities, scope_links(session, scopes)))
+    images = _fact_images(session, scopes)
 
     chapters: list[ChapterOverviewChapterResponse] = []
     for scope in scopes:
@@ -182,6 +187,7 @@ def get_chapter_overview(
                     position=fact.position,
                     source_excerpt=fact.source_excerpt,
                     entity=primaries[entity.id],
+                    image=images.get(fact.id),
                     **label,
                 )
             )
@@ -258,6 +264,7 @@ def export_book_notes(
     groups = link_entities(entities, scope_links(session, scopes))
     primaries = _primary_summaries(groups)
     summaries = _entity_summaries(session, scopes)
+    images = _fact_images(session, scopes)
 
     facts_by_entity: dict[str, list[LookupFactResponse]] = {}
     relationships: list[LookupRelationshipResponse] = []
@@ -270,7 +277,9 @@ def export_book_notes(
             entity_ids=scope_entity_ids,
             position=scope.max_position,
         ).items():
-            facts_by_entity[entity_id] = [_fact_response(f, c, label) for f, c in facts]
+            facts_by_entity[entity_id] = [
+                _fact_response(fact, chapter, label, images) for fact, chapter in facts
+            ]
         relationships.extend(
             _relationship_response(relationship, entity_a, entity_b, primaries, label)
             for relationship, entity_a, entity_b in get_relationships_for_entities(
@@ -459,6 +468,7 @@ def _lookup_match(
     group: list[ScopedEntity],
     summaries: dict[str, SummaryResponse],
     names: dict[str, str],
+    images: dict[str, NoteImageResponse],
 ) -> EntityLookupMatchResponse:
     facts = []
     relationships = []
@@ -470,7 +480,7 @@ def _lookup_match(
             entity_id=member.entity.id,
             position=member.scope.max_position,
         ):
-            facts.append(_fact_response(fact, chapter, label))
+            facts.append(_fact_response(fact, chapter, label, images))
         for relationship, entity_a, entity_b in get_entity_relationships(
             session,
             book_id=member.scope.book_id,
@@ -506,7 +516,26 @@ def _primary_summaries(
     }
 
 
-def _fact_response(fact: Fact, chapter: Chapter, label: dict[str, object]) -> LookupFactResponse:
+def _fact_images(
+    session: Session, scopes: list[VolumeScope]
+) -> dict[str, NoteImageResponse]:
+    """The image of each fact that has one within its scope's position limit."""
+    return {
+        fact_id: NoteImageResponse(position=paragraph.position, segments=segments)
+        for scope in scopes
+        for fact_id, paragraph in get_fact_images(
+            session, book_id=scope.book_id, position=scope.max_position
+        ).items()
+        if (segments := image_segments(paragraph.rich_text))
+    }
+
+
+def _fact_response(
+    fact: Fact,
+    chapter: Chapter,
+    label: dict[str, object],
+    images: dict[str, NoteImageResponse],
+) -> LookupFactResponse:
     return LookupFactResponse(
         id=fact.id,
         text=fact.text,
@@ -516,6 +545,7 @@ def _fact_response(fact: Fact, chapter: Chapter, label: dict[str, object]) -> Lo
         chapter_index=chapter.index,
         chapter_title=chapter.title,
         source_excerpt=fact.source_excerpt,
+        image=images.get(fact.id),
         **label,
     )
 

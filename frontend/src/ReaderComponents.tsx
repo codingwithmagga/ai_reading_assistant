@@ -1,4 +1,4 @@
-import { FormEventHandler, ReactNode } from "react";
+import { FormEventHandler } from "react";
 import { Button, FormControlLabel, FormHelperText, Stack, Switch, Typography } from "@mui/material";
 import {
   ChapterContent,
@@ -9,9 +9,10 @@ import {
   RichTextSegment,
 } from "./api";
 import { Copy, getEntityTypeLabel } from "./i18n";
-import { BookImage } from "./BookImage";
 import { ErrorNotice } from "./ErrorNotice";
 import { LookupSearchField } from "./LookupSearchField";
+import { NoteImages } from "./NoteImages";
+import { ImageContext, RichText } from "./RichText";
 import { EntryLinks } from "./EntryLinks";
 import { mergeCandidates } from "./mergeCandidates";
 import { EvidenceDetails, SinceSummary, SummaryList } from "./noteBlocks";
@@ -20,65 +21,6 @@ import { WholeBookLookupState } from "./useWholeBookLookup";
 import { notesSinceSummary } from "./summaries";
 import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
 import { visibleAliases } from "./aliasDisplay";
-
-/** What the images in a text need besides their segment. */
-interface ImageContext {
-  bookId: string;
-  copy: Copy;
-}
-
-function RichTextSegmentView({
-  segment,
-  bookId,
-  copy,
-}: ImageContext & { segment: RichTextSegment }) {
-  if (segment.image_id) {
-    return (
-      <BookImage
-        bookId={bookId}
-        imageId={segment.image_id}
-        segment={segment}
-        copy={copy}
-      />
-    );
-  }
-  let content: ReactNode = segment.text;
-  if (segment.sup) {
-    content = <sup>{content}</sup>;
-  }
-  if (segment.sub) {
-    content = <sub>{content}</sub>;
-  }
-  if (segment.code) {
-    content = <code>{content}</code>;
-  }
-  if (segment.strike) {
-    content = <s>{content}</s>;
-  }
-  if (segment.underline) {
-    content = <u>{content}</u>;
-  }
-  if (segment.italic) {
-    content = <em>{content}</em>;
-  }
-  if (segment.bold) {
-    content = <strong>{content}</strong>;
-  }
-  return <>{content}</>;
-}
-
-function RichText({
-  segments,
-  ...images
-}: ImageContext & { segments: RichTextSegment[] }) {
-  return (
-    <>
-      {segments.map((segment, index) => (
-        <RichTextSegmentView key={index} segment={segment} {...images} />
-      ))}
-    </>
-  );
-}
 
 /**
  * The parser marks every segment of a code listing as code. Code without a line
@@ -210,6 +152,7 @@ export function ReaderContent({
 }
 
 interface NotesPanelProps {
+  bookId: string;
   copy: Copy;
   lookupTerm: string;
   lookupEntityOptions: EntityListItem[];
@@ -229,6 +172,7 @@ interface NotesPanelProps {
 }
 
 export function NotesPanel({
+  bookId,
   copy,
   lookupTerm,
   lookupEntityOptions,
@@ -370,6 +314,7 @@ export function NotesPanel({
                     )}
                   </>
                 )}
+                <NoteImages bookId={bookId} copy={copy} facts={match.facts} headingLevel={4} />
                 {match.relationships.length > 0 && (
                   <>
                     <h4>{copy.relationships}</h4>

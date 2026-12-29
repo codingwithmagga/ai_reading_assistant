@@ -37,6 +37,7 @@ from app.models import (
     Job,
     Paragraph,
 )
+from app.note_images import image_references
 from app.openai_extractor import (
     ExtractionConfigurationError,
     ExtractionResponse,
@@ -712,7 +713,7 @@ def _process_chapters(
                         known_entities=known_entities,
                         preceding_paragraphs=preceding_paragraphs,
                     )
-                    if model_paragraphs
+                    if any(paragraph.text for paragraph in model_paragraphs)
                     else ExtractionResponse(_EMPTY_EXTRACTION, input_tokens=0, output_tokens=0)
                 )
             except InvalidExtractionOutputError as error:
@@ -1052,12 +1053,17 @@ def _reference(block_index: int) -> str:
 
 
 def _model_paragraphs(block: Sequence[Paragraph]) -> list[ChapterParagraph]:
-    """The block for the model, without images that have no text. References count every
-    paragraph of the block, because stored positions are derived from them."""
+    """The block for the model. References count every paragraph of the block, because stored
+    positions are derived from them."""
+    image_refs = {position: ref for ref, position in image_references(block).items()}
     return [
-        ChapterParagraph(reference=_reference(index), text=paragraph.text)
+        ChapterParagraph(
+            reference=_reference(index),
+            text=paragraph.text,
+            image_ref=image_refs.get(paragraph.position),
+        )
         for index, paragraph in enumerate(block)
-        if paragraph.text
+        if paragraph.text or paragraph.position in image_refs
     ]
 
 

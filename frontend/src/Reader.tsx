@@ -337,6 +337,7 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
         />
       ) : readerView === "glossary" ? (
         <GlossaryView
+          bookId={book.id}
           copy={copy}
           entities={notes.lookupEntityOptions}
           overview={notes.chapterOverview}
@@ -350,6 +351,7 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
         />
       ) : readerView === "persons" ? (
         <DiscoveredPersons
+          bookId={book.id}
           types={PERSON_TYPES[book.kind]}
           copy={copy}
           entities={notes.lookupEntityOptions}
@@ -454,6 +456,7 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
         onClose={() => setLookupOpen(false)}
       >
         <NotesPanel
+          bookId={book.id}
           copy={copy}
           lookupTerm={notes.lookupTerm}
           lookupEntityOptions={notes.lookupEntityOptions}

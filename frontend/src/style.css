@@ -377,6 +377,16 @@ body {
   background: var(--image-paper);
 }
 
+/* Beside a note an image is only a reminder; a tap opens it in its own size. */
+.note-figure {
+  margin: var(--space-1-5) 0;
+}
+
+.note-figure .book-image img {
+  width: auto;
+  max-height: 18rem;
+}
+
 /* Shows the image in its own size and scrolls when it is larger than the screen. */
 .book-image-large {
   display: flex;

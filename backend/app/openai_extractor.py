@@ -7,7 +7,12 @@ from openai.types.responses import ResponseInputParam
 from pydantic import ValidationError
 
 from app.config import Settings, get_settings
-from app.extraction_prompt import SecondPassContext, build_chapter_input, extraction_system_prompt
+from app.extraction_prompt import (
+    SecondPassContext,
+    build_chapter_input,
+    extraction_system_prompt,
+    has_images,
+)
 from app.extraction_schemas import (
     BOOK_KIND_CONTEXT_KEY,
     ChapterExtraction,
@@ -118,6 +123,7 @@ class OpenAIChapterExtractor:
             subject,
             output_language=self._settings.app_output_language,
             second_pass=second_pass is not None,
+            with_images=has_images(paragraphs),
         )
         user_input = build_chapter_input(
             kind=kind,
@@ -135,7 +141,8 @@ class OpenAIChapterExtractor:
             {"role": "user", "content": user_input},
         ]
         text_format = json_schema_format(
-            "chapter_extraction", chapter_extraction_json_schema(kind)
+            "chapter_extraction",
+            chapter_extraction_json_schema(kind, with_images=has_images(paragraphs)),
         )
 
         feedback: str | None = None

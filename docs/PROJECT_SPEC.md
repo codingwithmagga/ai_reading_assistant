@@ -142,7 +142,8 @@ Monorepo structure:
   (`description|relationship|event|motivation|definition|example|claim`; a
   novel allows `description|relationship|event|motivation`, non-fiction
   `definition|description|example|claim|relationship|event`; see
-  `allowed_fact_kinds`). Changing the CHECKs rebuilds `entities` and `facts`;
+  `allowed_fact_kinds`), image_position (nullable: the paragraph of the same chapter
+  whose image illustrates the fact). Changing the CHECKs rebuilds `entities` and `facts`;
   the migration turns SQLite foreign keys off for the rebuild so the cascades
   do not delete the notes, and verifies `PRAGMA foreign_key_check` afterwards.
 - `relationships`: id, book_id, entity_a_id, entity_b_id, label, position
@@ -528,6 +529,9 @@ with up to five key takeaways, stored as a list in
   chapter summaries, and characters seen so far, strictly filtered by position)
 - `GET /books/{id}/export?position=` (spoiler-filtered notes export; no
   chapter/paragraph text)
+- The facts of lookup, chapter overview, and export carry an `image` (its `position` and
+  the rich-text `segments` of the images and their caption) only if the image's own
+  position is within the limit, otherwise null; the fact itself may be visible earlier.
 - `GET /backup` downloads a version-1 JSON library backup; `POST /backup`
   restores a multipart `file` and returns `{"restored": <book count>}`. Backup
   is unfiltered and may contain spoilers. It includes notes, evidence excerpts,
@@ -630,7 +634,8 @@ Views:
    that the browser remembers, a drawer below that, and a bottom sheet on
    phones): one search field that suggests
    the names and aliases of characters, places, and other entries seen so far,
-   and a detail view with facts, relationships, and chapter references.
+   and a detail view with facts, relationships, and chapter references. The images its
+   visible facts point to are listed under "Abbildungen", as in the glossary and persons views.
    Notes of earlier volumes are labelled with the volume ("Band 1 (Titel)",
    also in position labels, which are positions within that volume) and offer
    no jump to the passage, because the reader shows one book. The Markdown

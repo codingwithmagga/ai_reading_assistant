@@ -90,10 +90,6 @@ def fill_every_table(engine: Engine) -> None:
         ])
         session.flush()
         session.add_all([
-            Fact(id="fact", book_id="book", entity_id="marta", text="Marta is here.",
-                 position=0, chapter_id="chapter", source_excerpt="Marta.", kind="motivation"),
-            Fact(id="fact-2", book_id="book", entity_id="kessel", text="A kettle.",
-                 position=1, chapter_id="chapter", source_excerpt="Kessel.", kind="description"),
             Relationship(id="relation", book_id="book", entity_a_id="marta",
                          entity_b_id="kessel", label="owns", position=1),
             Event(id="event", book_id="book", position=1, chapter_id="chapter",
@@ -108,6 +104,16 @@ def fill_every_table(engine: Engine) -> None:
         session.flush()
         # Later migrations add columns to these tables that this revision lacks, so the rows
         # are written without the current models.
+        session.execute(
+            text(
+                "INSERT INTO facts (id, book_id, entity_id, text, position, chapter_id, "
+                "source_excerpt, kind) VALUES "
+                "('fact', 'book', 'marta', 'Marta is here.', 0, 'chapter', 'Marta.', "
+                "'motivation'), "
+                "('fact-2', 'book', 'kessel', 'A kettle.', 1, 'chapter', 'Kessel.', "
+                "'description')"
+            )
+        )
         session.execute(
             text(
                 "INSERT INTO entity_aliases (id, entity_id, alias, first_position) "

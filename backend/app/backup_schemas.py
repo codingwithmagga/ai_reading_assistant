@@ -113,6 +113,8 @@ class BackupFact(BackupModel):
     position: Position
     source_excerpt: Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r"\S")]
     kind: FactKind
+    # Missing in backups written before facts could point to an image.
+    image_position: Position | None = None
 
 
 class BackupRelationship(BackupModel):

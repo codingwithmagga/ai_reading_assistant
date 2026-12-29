@@ -195,6 +195,12 @@ export interface LookupEntitySummary extends VolumeLabel {
   first_position: number;
 }
 
+/** The images of one paragraph a note points to, followed by their caption. */
+export interface NoteImage {
+  position: number;
+  segments: RichTextSegment[];
+}
+
 export interface LookupFact extends VolumeLabel {
   id: string;
   text: string;
@@ -204,6 +210,8 @@ export interface LookupFact extends VolumeLabel {
   chapter_index: number;
   chapter_title: string | null;
   source_excerpt: string;
+  /** Missing until the reading position has reached the image. */
+  image?: NoteImage | null;
 }
 
 export interface LookupRelationship extends VolumeLabel {
@@ -257,6 +265,8 @@ export interface ChapterOverviewFact extends VolumeLabel {
   position: number;
   source_excerpt: string;
   entity: LookupEntitySummary;
+  /** Missing until the reading position has reached the image. */
+  image?: NoteImage | null;
 }
 
 export interface ChapterOverviewChapter extends VolumeLabel {

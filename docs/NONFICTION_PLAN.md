@@ -208,13 +208,13 @@ point to paragraphs today:
    never invents ids or file names.
 2. **Facts can name an image.** A fact gets an optional `image_ref`. The
    server resolves it against the image paragraphs of the supplied block, drops
-   it when it is unknown, and stores the image paragraph on the fact. Its
-   position is the image paragraph's position, so position filtering covers
+   it when it is unknown, and stores the image paragraph's position on the
+   fact (implemented, #177), so position filtering covers
    images like any other note: an image after the reading position never
    reaches the client.
 3. **Detail page.** The entry's detail page (glossary, persons, lookup) shows
    the images of its visible facts in a small "Abbildungen" section. This needs
-   no further model output.
+   no further model output (implemented, #177).
 4. **Placement in summaries.** The summary call receives, per entity, the image
    references of its supplied facts and may place a marker `[[Bild:B3]]` in the
    summary text where the image helps. The server keeps only markers whose
