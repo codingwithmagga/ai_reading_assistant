@@ -12,7 +12,7 @@ import {
   SummaryParagraphs,
 } from "./noteBlocks";
 import { ExpandedSections } from "./useExpandedSections";
-import { volumeText } from "./volumeLabels";
+import { JumpToSource, volumeText } from "./volumeLabels";
 
 export function ChapterOverview({
   copy,
@@ -34,7 +34,7 @@ export function ChapterOverview({
   intro?: ReactNode;
   onRetry: () => void;
   onErrorDismiss: () => void;
-  onJumpToSource: (chapterId: string, position: number) => void;
+  onJumpToSource: JumpToSource;
 }) {
   if (loading) {
     return <Typography role="status">{copy.loadingChapterOverview}</Typography>;
@@ -84,7 +84,7 @@ function ChapterEntries({
 }: {
   copy: Copy;
   chapter: ChapterOverviewChapter;
-  onJumpToSource: (chapterId: string, position: number) => void;
+  onJumpToSource: JumpToSource;
 }) {
   const entries = (
     <>
@@ -99,7 +99,7 @@ function ChapterEntries({
             position={fact.position}
             volume={fact}
             sourceExcerpt={fact.source_excerpt}
-            onJumpToSource={() => onJumpToSource(chapter.id, fact.position)}
+            onJumpToSource={() => onJumpToSource(chapter.id, fact.position, fact)}
           />
         ))}
       </ul>

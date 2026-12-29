@@ -35,6 +35,9 @@ import { useTextSelection } from "./useTextSelection";
 import { ReadingSettings, readingVariables } from "./readingSettings";
 import { useReadingSettings } from "./useReadingSettings";
 import { SourceVisitNotice } from "./SourceVisitNotice";
+import { VolumePassage } from "./useVolumePassage";
+import { JumpToSource } from "./volumeLabels";
+import { VolumeVisit } from "./VolumeVisit";
 
 export interface ReaderProps {
   book: Book;
@@ -60,6 +63,8 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
   const wholeBook = useWholeBookLookup(book, copy, onBookChange);
   const [readerView, setReaderView] = useState<ReaderViewId>("reader");
   const [positionOpen, setPositionOpen] = useState(false);
+  // A passage of an earlier volume, shown instead of this book until the reader returns.
+  const [volumeVisit, setVolumeVisit] = useState<VolumePassage | null>(null);
   const lookup = useLookupPanel();
   const sections = useExpandedSections();
   const textContainer = useRef<HTMLDivElement>(null);
@@ -114,12 +119,12 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
     copy,
     position,
     textContainer,
-    textShown: readerView === "reader",
+    textShown: readerView === "reader" && volumeVisit === null,
   });
   const { selection, dismissSelection } = useTextSelection(
     textContainer,
     // Another view or chapter replaces the selected text.
-    readerView === "reader" ? chapterContent : null,
+    readerView === "reader" && volumeVisit === null ? chapterContent : null,
   );
   const { exportLoading, exportError, exportNotes, dismissExportError } =
     useNotesExport({ book, getPosition: () => activeNotesPosition, copy });
@@ -134,10 +139,26 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
     }
   }
 
-  function showSource(chapterId: string, passagePosition: number) {
+  const showSource: JumpToSource = (chapterId, passagePosition, volume) => {
     lookup.closeOverlay();
     setReaderView("reader");
+    // Only notes of an earlier volume name their book.
+    if (volume.book_id) {
+      setVolumeVisit({
+        bookId: volume.book_id,
+        bookTitle: volume.book_title ?? null,
+        volume: volume.series_volume ?? null,
+        chapterId,
+        position: passagePosition,
+      });
+      return;
+    }
     position.showSource(chapterId, passagePosition);
+  };
+
+  function returnFromVolume() {
+    setVolumeVisit(null);
+    position.returnToReadingPosition();
   }
 
   /** Selecting a chapter moves the reading position to its start. */
@@ -225,6 +246,24 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
           {copy.noChapters}
         </Typography>
       </section>
+    );
+  }
+
+  if (volumeVisit && currentPosition !== null) {
+    return (
+      <VolumeVisit
+        key={volumeVisit.bookId}
+        passage={volumeVisit}
+        book={book}
+        readingPosition={currentPosition}
+        copy={copy}
+        lookup={lookup}
+        wholeBook={wholeBook.enabled}
+        readingSettings={readingSettings}
+        onReadingSettingsChange={setReadingSettings}
+        onJumpToSource={showSource}
+        onReturn={returnFromVolume}
+      />
     );
   }
 
@@ -433,7 +472,10 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
           {sourcePosition !== null && currentPosition !== null && (
             <SourceVisitNotice
               copy={copy}
-              readingPosition={currentPosition}
+              message={copy.sourceVisit.replace(
+                "{position}",
+                String(currentPosition + 1),
+              )}
               onReturn={position.returnToReadingPosition}
               onResumeHere={resumeReadingHere}
             />

@@ -6,18 +6,19 @@ import { StatusNotice } from "./StatusNotice";
 /** Shown while the reader displays a source passage instead of the reading position. */
 export function SourceVisitNotice({
   copy,
-  readingPosition,
+  message,
   onReturn,
   onResumeHere,
 }: {
   copy: Copy;
-  readingPosition: number;
+  message: string;
   onReturn: () => void;
-  onResumeHere: () => void;
+  /** Omitted where reading cannot continue at the passage. */
+  onResumeHere?: () => void;
 }) {
   return (
     <StatusNotice sx={{ bgcolor: "background.paper" }}>
-      {copy.sourceVisit.replace("{position}", String(readingPosition + 1))}
+      {message}
       <Stack
         component="span"
         direction="row"
@@ -29,9 +30,11 @@ export function SourceVisitNotice({
         <Button size="small" variant="contained" onClick={onReturn}>
           {copy.returnToReadingPosition}
         </Button>
-        <Button size="small" variant="outlined" onClick={onResumeHere}>
-          {copy.resumeReadingHere}
-        </Button>
+        {onResumeHere && (
+          <Button size="small" variant="outlined" onClick={onResumeHere}>
+            {copy.resumeReadingHere}
+          </Button>
+        )}
       </Stack>
     </StatusNotice>
   );

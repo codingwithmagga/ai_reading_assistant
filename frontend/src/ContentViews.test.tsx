@@ -390,7 +390,7 @@ describe("Content views", () => {
     },
   );
 
-  it("labels notes of earlier volumes and offers no source jump for them", async () => {
+  it("labels notes of earlier volumes and offers their source jump", async () => {
     const earlier = { book_id: "book-0", book_title: "Band Eins", series_volume: 1 };
     vi.spyOn(api, "lookupBookEntity").mockResolvedValue({
       query: "Liora",
@@ -431,8 +431,8 @@ describe("Content views", () => {
     const oldFact = (await screen.findByText("Liora grew up in the north.")).closest("li")!;
     expect(oldFact).toHaveTextContent("Band 1 (Band Eins) · Position 7");
     expect(
-      within(oldFact).queryByRole("button", { name: "Zur Stelle im Buch" }),
-    ).not.toBeInTheDocument();
+      within(oldFact).getByRole("button", { name: "Zur Stelle im Buch" }),
+    ).toBeInTheDocument();
     const newFact = screen.getByText("Liora keeps the key.").closest("li")!;
     expect(newFact).toHaveTextContent("Position 4");
     expect(newFact).not.toHaveTextContent("Band 1");
@@ -458,7 +458,7 @@ describe("Content views", () => {
     expect(screen.getByText("It then compares locks.")).toBeVisible();
   });
 
-  it("labels the chapters of earlier volumes and offers no source jump for them", async () => {
+  it("labels the chapters of earlier volumes and offers their source jump", async () => {
     const earlier = { book_id: "book-0", book_title: "Band Eins", series_volume: 1 };
     vi.mocked(api.getChapterOverview).mockResolvedValue({
       position: 4,
@@ -497,13 +497,13 @@ describe("Content views", () => {
     const oldFact = screen.getByText("Liora grew up.").closest("li")!;
     expect(oldFact).toHaveTextContent("Band 1 (Band Eins) · Position 7");
     expect(
-      within(oldFact).queryByRole("button", { name: "Zur Stelle im Buch" }),
-    ).not.toBeInTheDocument();
+      within(oldFact).getByRole("button", { name: "Zur Stelle im Buch" }),
+    ).toBeInTheDocument();
     const relationship = screen.getByText("Liora knew Mara").closest("li")!;
     expect(relationship).toHaveTextContent("Band 1 (Band Eins) · Position 5");
     expect(
-      within(relationship).queryByRole("button", { name: "Zur Stelle im Buch" }),
-    ).not.toBeInTheDocument();
+      within(relationship).getByRole("button", { name: "Zur Stelle im Buch" }),
+    ).toBeInTheDocument();
   });
 
   it("labels the events of earlier volumes", async () => {
@@ -528,8 +528,8 @@ describe("Content views", () => {
     const oldEvent = screen.getByText("Liora flees.", { exact: false }).closest("li")!;
     expect(oldEvent).toHaveTextContent("Band 1 (Band Eins) · Position 3");
     expect(
-      within(oldEvent).queryByRole("button", { name: "Zur Stelle im Buch" }),
-    ).not.toBeInTheDocument();
+      within(oldEvent).getByRole("button", { name: "Zur Stelle im Buch" }),
+    ).toBeInTheDocument();
   });
 
   it("lists the facts of a person by volume first, then by position", async () => {

@@ -14,14 +14,14 @@ import {
 } from "./noteBlocks";
 import { notesSinceSummary } from "./summaries";
 import { ExpandedSections } from "./useExpandedSections";
-import { volumeText } from "./volumeLabels";
+import { JumpToSource, volumeText } from "./volumeLabels";
 
 interface EventsViewProps {
   bookId: string;
   position: number | null;
   copy: Copy;
   sections: ExpandedSections;
-  onJumpToSource: (chapterId: string, position: number) => void;
+  onJumpToSource: JumpToSource;
 }
 
 /** Groups the events, which arrive in reading order, by chapter. */
@@ -145,7 +145,7 @@ export function EventsView({
       position={event.position}
       volume={event}
       sourceExcerpt={event.source_excerpt}
-      onJumpToSource={() => onJumpToSource(event.chapter_id, event.position)}
+      onJumpToSource={() => onJumpToSource(event.chapter_id, event.position, event)}
     />
   );
   const chapters = groupByChapter(shown.events);

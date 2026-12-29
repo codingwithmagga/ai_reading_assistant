@@ -642,8 +642,7 @@ Views:
    and a detail view with facts, relationships, and chapter references. The images its
    visible facts point to are listed under "Abbildungen", as in the glossary and persons views.
    Notes of earlier volumes are labelled with the volume ("Band 1 (Titel)",
-   also in position labels, which are positions within that volume) and offer
-   no jump to the passage, because the reader shows one book. The Markdown
+   also in position labels, which are positions within that volume). The Markdown
    export labels the volume as well.
    Selected reader text can be looked up directly with an action that appears for
    the selection, at the position of its paragraph; during a source visit never later than the notes position. The
@@ -666,6 +665,14 @@ Views:
    saved reading position nor the notes position, even while scrolling. The
    reader offers to return to the reading position or to continue reading at the
    visible passage. Selecting a chapter still moves the reading position there.
+   A source jump from a note of an **earlier volume** shows the passage in that
+   volume in place of the book being read. No reading position of any book and
+   no notes position changes, also when another chapter is selected there.
+   Lookup then asks the visited volume, which counts as completely read, so it
+   shows nothing of the book being read or of any other later volume; selected
+   text is looked up at its own position. The way back leads to the reading
+   position in the book being read; continuing to read in the visited volume is
+   not offered.
    **Non-fiction** shows other views: the chapter overview starts with "Covered so
    far" and lists each chapter's key takeaways below its summary; the
    **glossary** lists terms and tools alphabetically with the first sentence of
