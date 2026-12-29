@@ -400,8 +400,10 @@ with up to five key takeaways, stored as a list in
   for jumping back to the evidence. The overview reuses the stored chapter
   summaries and sends no extra book text to the provider.
 - `GET /books/{id}/export?position=1234`: returns book metadata and the
-  position-filtered entities, aliases, facts, relationships, and recap events
-  for JSON/Markdown downloads. The position is inclusive. Do not include
+  position-filtered entities, aliases, facts, relationships, recap events, and
+  summaries (`story_summaries`, `chapters` with `summary` and `key_points`, and
+  `summaries` per entity) for JSON/Markdown downloads. A chapter and its summary
+  appear only once the chapter's last paragraph is read. The position is inclusive. Do not include
   chapter or paragraph text, future-derived counts, or data whose introduction
   position exceeds the requested position. Relationships require both
   endpoints to be known. Invalid positions and unknown books use the standard
@@ -736,7 +738,11 @@ more.
 - Theme behavior follows the operating-system preference until the user
   selects a light or dark theme; an explicit choice is persisted.
 - JSON and Markdown exports use an explicitly displayed inclusive reading
-  position. The backend filters exported data, and exporting must not change
+  position. The reader exports up to the active notes position; the book card
+  menu in the library exports Markdown up to the saved reading position (the
+  first paragraph if there is none), or up to the last position while
+  whole-book lookup is on, and names that extent afterwards. The backend filters
+  exported data, and exporting must not change
   saved reader progress or include chapter/paragraph text.
 - Acceptance: the production build emits the installable app shell and
   referenced icons; automated tests cover offline messaging, theme

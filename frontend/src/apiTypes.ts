@@ -280,7 +280,18 @@ export interface ChapterOverviewResponse {
 
 export interface NotesExportEntity extends LookupEntitySummary {
   aliases: EntityAlias[];
+  /** Latest visible summary of each linked entry, earlier volumes first. */
+  summaries: Summary[];
   facts: LookupFact[];
+}
+
+/** A completely read chapter that has a summary. */
+export interface NotesExportChapter extends VolumeLabel {
+  id: string;
+  index: number;
+  title: string | null;
+  summary: string;
+  key_points: string[];
 }
 
 export interface NotesExportResponse {
@@ -289,6 +300,10 @@ export interface NotesExportResponse {
   author: string | null;
   language: string | null;
   position: number;
+  /** Latest visible story summary of each volume, earlier volumes first. */
+  story_summaries: Summary[];
+  /** Earlier volumes first, each in reading order. */
+  chapters: NotesExportChapter[];
   entities: NotesExportEntity[];
   relationships: LookupRelationship[];
   events: RecapEvent[];

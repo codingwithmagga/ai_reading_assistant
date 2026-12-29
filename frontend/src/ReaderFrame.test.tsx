@@ -75,6 +75,8 @@ beforeEach(() => {
     author: null,
     language: "de",
     position: 4,
+    story_summaries: [],
+    chapters: [],
     entities: [],
     relationships: [],
     events: [],

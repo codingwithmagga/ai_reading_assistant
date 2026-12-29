@@ -38,6 +38,7 @@ from app.schemas import (
     LookupEntitySummaryResponse,
     LookupFactResponse,
     LookupRelationshipResponse,
+    NotesExportChapterResponse,
     NotesExportEntityResponse,
     NotesExportResponse,
     RecapEventResponse,
@@ -256,6 +257,7 @@ def export_book_notes(
     entities = list_scoped_entities(session, scopes)
     groups = link_entities(entities, scope_links(session, scopes))
     primaries = _primary_summaries(groups)
+    summaries = _entity_summaries(session, scopes)
 
     facts_by_entity: dict[str, list[LookupFactResponse]] = {}
     relationships: list[LookupRelationshipResponse] = []
@@ -285,10 +287,13 @@ def export_book_notes(
         author=book.author,
         language=book.language,
         position=position,
+        story_summaries=_story_summaries(session, scopes),
+        chapters=_export_chapters(session, scopes),
         entities=[
             NotesExportEntityResponse(
                 **linked_summary(group[0]).model_dump(),
                 aliases=_linked_aliases(group),
+                summaries=_group_summaries(group, summaries),
                 facts=[
                     fact for member in group for fact in facts_by_entity[member.entity.id]
                 ],
@@ -367,6 +372,25 @@ def _story_summaries(session: Session, scopes: list[VolumeScope]) -> list[Summar
         if latest is not None:
             responses.append(_summary_response(*latest, scope))
     return responses
+
+
+def _export_chapters(
+    session: Session, scopes: list[VolumeScope]
+) -> list[NotesExportChapterResponse]:
+    return [
+        NotesExportChapterResponse(
+            id=chapter.id,
+            index=chapter.index,
+            title=chapter.title,
+            summary=summary.text,
+            key_points=summary.key_points or [],
+            **_label(scope),
+        )
+        for scope in scopes
+        for summary, chapter in list_chapter_summaries(
+            session, book_id=scope.book_id, position=scope.max_position
+        )
+    ]
 
 
 def _group_summaries(

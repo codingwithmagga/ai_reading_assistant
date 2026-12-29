@@ -799,6 +799,10 @@ describe("notes API client", () => {
       author: null,
       language: "en",
       position: 3,
+      story_summaries: [],
+      chapters: [
+        { id: "c0", index: 0, title: null, summary: "Text.", key_points: ["Point."] },
+      ],
       entities: [],
       relationships: [],
       events: [],
@@ -831,6 +835,8 @@ describe("notes API client", () => {
             author: null,
             language: null,
             position: 3,
+            story_summaries: [],
+            chapters: [],
             entities: [
               {
                 id: "entity-id",
@@ -838,6 +844,7 @@ describe("notes API client", () => {
                 canonical_name: "Marta",
                 first_position: 0,
                 aliases: [{ alias: "Marta", first_position: "early" }],
+                summaries: [],
                 facts: [],
               },
             ],
@@ -851,6 +858,32 @@ describe("notes API client", () => {
         ),
       ),
     );
+
+    await expect(getBookNotesExport("book-id", 3)).rejects.toMatchObject({
+      message: "The server returned an invalid response.",
+    });
+  });
+
+  it.each([
+    { story_summaries: undefined },
+    { chapters: undefined },
+    { chapters: [{ id: "c0", index: 0, title: null, summary: null, key_points: [] }] },
+    { chapters: [{ id: "c0", index: 0, title: null, summary: "Text.", key_points: [7] }] },
+  ])("rejects malformed summaries in an export: %j", async (invalid) => {
+    const body = {
+      book_id: "book-id",
+      title: "Book",
+      author: null,
+      language: null,
+      position: 3,
+      story_summaries: [],
+      chapters: [],
+      entities: [],
+      relationships: [],
+      events: [],
+      ...invalid,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body))));
 
     await expect(getBookNotesExport("book-id", 3)).rejects.toMatchObject({
       message: "The server returned an invalid response.",

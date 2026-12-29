@@ -122,7 +122,7 @@ export function Reader({ book, copy: baseCopy, onBack, onBookChange }: ReaderPro
     readerView === "reader" ? chapterContent : null,
   );
   const { exportLoading, exportError, exportNotes, dismissExportError } =
-    useNotesExport({ book, position: activeNotesPosition, copy });
+    useNotesExport({ book, getPosition: () => activeNotesPosition, copy });
 
   function changeView(view: ReaderViewId) {
     setReaderView(view);

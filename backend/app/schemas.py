@@ -331,7 +331,19 @@ class ChapterOverviewResponse(BaseModel):
 
 class NotesExportEntityResponse(LookupEntitySummaryResponse):
     aliases: list[EntityAliasResponse]
+    # The latest visible summary of each linked entry, earlier volumes first.
+    summaries: list[SummaryResponse]
     facts: list[LookupFactResponse]
+
+
+class NotesExportChapterResponse(VolumeLabel):
+    """A completely read chapter that has a summary."""
+
+    id: str
+    index: int
+    title: str | None
+    summary: str
+    key_points: list[str]
 
 
 class NotesExportResponse(BaseModel):
@@ -340,6 +352,10 @@ class NotesExportResponse(BaseModel):
     author: str | None
     language: str | None
     position: int
+    # The latest visible story summary of each volume, earlier volumes first.
+    story_summaries: list[SummaryResponse]
+    # Earlier volumes first, each in reading order.
+    chapters: list[NotesExportChapterResponse]
     entities: list[NotesExportEntityResponse]
     relationships: list[LookupRelationshipResponse]
     events: list[RecapEventResponse]

@@ -223,7 +223,9 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/useWholeBookLookup.ts` changes the stored whole-book switch of a
   non-fiction book. While it is on, `Reader.tsx` uses the last position of the
   book as notes position.
-- `src/useNotesExport.ts` owns the position-bounded notes export.
+- `src/useNotesExport.ts` owns the position-bounded notes export of the reader
+  and of the book card menu; the latter takes the position the reader would open
+  the book with.
 - `src/useReaderNotes.ts` owns lookup, entity-list, and recap requests for the
   active reading position.
 - The reader offers a chapter-overview view. Its backend response is position
@@ -250,7 +252,7 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/notesExport.ts` formats validated export data as JSON or Markdown and
   triggers local downloads.
 - The library provides backup download and confirmed restore, distinct from
-  the reader's spoiler-filtered notes export.
+  the spoiler-filtered notes export.
 - `src/i18n.ts` contains UI translations and localized error helpers.
   `copyForBookKind` replaces the texts that only suit a novel.
 
