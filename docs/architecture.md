@@ -281,7 +281,9 @@ ellipsis, and is placed at the first paragraph by which every located part has
 appeared: what the last one reveals must not show earlier (issue 192). Full stops
 and brackets next to the ellipsis belong to it ("Ende.…Anfang", "[…]"); migration
 0028 moved stored facts whose last part was missed for that reason. A backup
-applies the same rule within the fact's chapter. The prompt forbids details
+applies the same rule within the fact's chapter. In non-fiction a fact whose
+entry the block names only further down starts at that name instead of being
+dropped (`unknown_entity`); in a novel this would tell who someone is. The prompt forbids details
 from paragraphs a fact does not quote. Persistence independently enforces the
 position boundary.
 

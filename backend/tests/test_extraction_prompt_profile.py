@@ -108,6 +108,11 @@ def test_nonfiction_prompt_keeps_the_glossary_focused() -> None:
         "warning sign with a name of its own is such a term",
         "look for the same concept among the known entities",
         'in German "der Autor" unless',
+        "Record from it only what no known entity already covers",
+        "Skip what the book says about itself",
+        "Never refer to a table, column, figure, or page",
+        "A table or list of how things should be",
+        "stays in the text of that fact",
     ):
         assert rule in prompt
 

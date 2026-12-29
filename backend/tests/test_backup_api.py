@@ -795,6 +795,10 @@ def test_backup_rejects_an_excerpt_part_from_a_later_paragraph(client: TestClien
         ("Er steigt.…Danach fällt er", False),
         # The model never saw the next chapter, so the match there is chance.
         ("Er steigt … Ende", True),
+        # A non-fiction fact starts where its entry is named, which can be after the excerpt.
+        ("Der Zins.", True),
+        ("Danach fällt er", False),
+        ("frei erfunden", False),
     ],
 )
 def test_only_a_quote_first_found_later_in_the_chapter_is_refused(
@@ -835,7 +839,7 @@ def test_backup_accepts_an_excerpt_part_that_is_not_in_the_book(client: TestClie
     assert restore(client, response.json()).status_code == 200
 
 
-def test_backup_rejects_an_excerpt_without_any_part_in_its_paragraph(
+def test_backup_rejects_an_excerpt_without_any_part_in_the_book(
     client: TestClient,
 ) -> None:
     book_id = upload(client)

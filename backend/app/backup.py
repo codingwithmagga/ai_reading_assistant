@@ -498,28 +498,27 @@ def _excerpt_supported(
 ) -> bool:
     """Whether the fact's paragraph carries the excerpt, as extraction accepts it.
 
-    Extraction also stores "a … b" or "a ..." when a part lies in the fact's
-    paragraph and the others there or earlier; a part the model altered can match
-    nothing. A part must never be found only later in the chapter, which would show
-    the fact before its evidence. Later chapters do not count: the model never saw them.
+    Extraction also stores "a … b" or "a ..." when the parts lie in the fact's
+    paragraph or earlier; a part the model altered can match nothing. A non-fiction
+    fact can follow its whole excerpt: it starts where its entry is first named. A
+    part must never be found only later in the chapter, which would show the fact
+    before its evidence. Later chapters do not count: the model never saw them.
     """
     paragraph = paragraphs[position]
-    text = _normalize(paragraph.text)
-    if _normalize(excerpt) in text:
+    if _normalize(excerpt) in _normalize(paragraph.text):
         return True
     parts = [_normalize(part) for part in excerpt_parts(excerpt)]
-    if not any(part in text for part in parts):
-        return False
     chapter_texts = {
         other.position: _normalize(other.text)
         for other in paragraphs.values()
         if other.chapter_id == paragraph.chapter_id
     }
-    first_uses = (
+    first_uses = [
         min((other for other, content in chapter_texts.items() if part in content), default=None)
         for part in parts
-    )
-    return all(first_use is None or first_use <= position for first_use in first_uses)
+    ]
+    located = [first_use for first_use in first_uses if first_use is not None]
+    return bool(located) and max(located) <= position
 
 
 def _validate_job(

@@ -34,6 +34,12 @@ from tests.test_openai_extractor import FakeResponses
         ("Das war Hagrids Hütte.", "Hagrid"),
         ("Er sprach mit dem Fremden.", "der Fremde"),
         ("Mr Dursleys Firma lief gut.", "Mr Dursley"),
+        ("Steuerliche Risiken bedrohen jedes Vermögen.", "steuerliches Risiko"),
+        ("Das Klumpenrisiko wächst.", "Klumpenrisiken"),
+        ("Die Zinssätze sanken auf allen Konten.", "Zinssatz"),
+        ("Die Zinssätze sanken auf allen Konten.", "Konto"),
+        ("Mit Erträgen aus Portfolien", "Ertrag"),
+        ("Mit Erträgen aus Portfolien", "Portfolio"),
     ],
 )
 def test_name_is_found_in_an_inflected_form(text: str, name: str) -> None:
@@ -48,6 +54,8 @@ def test_name_is_found_in_an_inflected_form(text: str, name: str) -> None:
         # Every word of the name must be there.
         ("Ein Kessel stand am Feuer.", "Tropfender Kessel"),
         ("Graue Türme ragten auf.", "Grauer Turm"),
+        ("Politische Risiken drohen.", "steuerliches Risiko"),
+        ("Die Otten kamen.", "Otto"),
     ],
 )
 def test_other_words_are_no_inflected_name(text: str, name: str) -> None:
@@ -365,3 +373,49 @@ def test_short_words_are_compared_only_as_written(session: Session) -> None:
         "Bär",
         "Bären",
     ]
+
+
+@pytest.mark.parametrize(("kind", "positions"), [("nonfiction", [1]), ("fiction", [])])
+def test_fact_before_the_name_of_its_entry_waits_for_it_in_nonfiction(
+    session: Session, kind: str, positions: list[int]
+) -> None:
+    nonfiction = kind == "nonfiction"
+    book = Book(
+        title="Sparen", source_hash="f" * 64, status="parsed", kind=kind,
+        subject="finance" if nonfiction else None,
+    )
+    chapter = Chapter(book=book, index=0, start_position=0, end_position=1, title="Eins")
+    paragraphs = [
+        Paragraph(book=book, chapter=chapter, position=position, text=text)
+        for position, text in enumerate(
+            ["Es zeigt, wie viel nach Schulden bleibt.", "Das nennt man Nettovermögen."]
+        )
+    ]
+    session.add_all([book, *paragraphs])
+    session.commit()
+    extraction = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": "Nettovermögen",
+                    "entity_type": "term" if nonfiction else "concept",
+                }
+            ],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "Nettovermögen",
+                    "text": "Das Nettovermögen zeigt, wie viel nach Schulden bleibt.",
+                    "source_excerpt": "wie viel nach Schulden bleibt",
+                    "kind": "description",
+                }
+            ],
+            "relationships": [],
+        }
+    )
+
+    persist_block_extraction(
+        session, book=book, chapter=chapter, paragraphs=paragraphs, extraction=extraction
+    )
+
+    assert list(session.scalars(select(Fact.position))) == positions
