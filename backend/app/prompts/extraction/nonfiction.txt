@@ -36,8 +36,11 @@ places that are not its topic. Never record them as entities.
 - The first fact of a term or tool is its definition in the book's own sense:
   what it is and what it is for, with kind definition. Later facts add its
   properties, how it is used, examples, limits, and how it differs from others.
-- If the known entities already list a term, do not define it again unless the
-  supplied paragraphs define it further or differently.
+- A known entity lists the definitions recorded for it so far. Do not define it
+  again in other words, however prominently the supplied paragraphs do so. When they
+  add something the listed definitions lack, record only that addition, with kind
+  description. Record a new definition only when none is listed or when the book now
+  defines the term differently. Never copy a listed definition into a fact.
 - Report claims, recommendations, warnings, and opinions as the author's, with
   kind claim: "The author recommends ...", never as an established truth. When the
   book reports what someone else claims, name that person or source instead. Call

@@ -301,6 +301,7 @@ class KnownEntity(StrictModel):
         default_factory=list,
         max_length=100,
     )
+    definitions: list[str] = Field(default_factory=list)
 
 
 def normalize_extraction(

@@ -182,8 +182,9 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
    or DRM-protected files with a clear message.
 2. **Chapter-by-chapter extraction (sequential):**
    - Model input: chapter text (split into ordered blocks if needed) plus a
-     compact list of previously known entities and aliases. For a book in a series
-     this list also contains the entities and aliases of every earlier volume
+     compact list of previously known entities and aliases, for non-fiction also
+     with the definitions this book gave them so far, so that no term is defined
+     twice. For a book in a series this list also contains the entities and aliases of every earlier volume
      (lower volume number; never later ones), linked across volumes like the
      lookup; the shared limits apply to the combined list. The model still
      references them by canonical name, and persistence creates such an
@@ -201,7 +202,8 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
      teacher/student, employer, membership) with a label of at most three
      words; actions and events between entities are facts, not relationships.
      The block must name both entities by a name known at that point; the
-     relationship is shown from the last paragraph naming either of them.
+     relationship is shown from the last paragraph naming either of them. In
+     non-fiction, the same connection stated again later is stored only once.
    - Entity resolution: match new names against existing entities and aliases
      only by exact normalized canonical names or documented aliases. Shared
      individual words are not sufficient for a match. Ambiguous exact names and

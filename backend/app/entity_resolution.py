@@ -1,7 +1,7 @@
 import logging
 import re
 from collections import Counter, defaultdict
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.extraction_schemas import (
     ChapterExtraction,
     EntityType,
+    FactKind,
     KnownEntity,
     inflection_key,
     normalize_entity_name,
@@ -58,6 +59,7 @@ class _ContextEntry:
     fact_count: int
     mentioned: bool
     partly_mentioned: bool
+    definitions: list[str]
     sort_key: tuple[int, int, str, str]
 
 
@@ -84,6 +86,9 @@ def known_entities_at_position(
     When the limit is reached, entries the block mentions by a complete name come first,
     then the main people, then people it mentions by a part of their name, then the
     earliest entries.
+
+    Entries of a non-fiction book carry the definitions this book gave them up to
+    `position`, so that a later block does not define them again.
     """
     book = session.get(Book, book_id)
     if book is None:
@@ -103,11 +108,25 @@ def known_entities_at_position(
             ).all()
         )
 
+    definitions: dict[str, list[str]] = defaultdict(list)
+    if book.kind == BookKind.NONFICTION:
+        for entity_id, text in session.execute(
+            select(Fact.entity_id, Fact.text)
+            .where(
+                Fact.book_id == book_id,
+                Fact.position <= position,
+                Fact.kind == FactKind.DEFINITION.value,
+            )
+            .order_by(Fact.position, Fact.id)
+        ):
+            definitions[entity_id].append(text)
+
     scope_order = {scope.book_id: index for index, scope in enumerate(scopes)}
     entries = [
         _context_entry(
             group,
             fact_counts,
+            definitions,
             block_text,
             scope_order,
             book_id,
@@ -136,6 +155,7 @@ def known_entities_at_position(
             entity_type=EntityType(entry.entity_type),
             # The schema bounds the list; the first names are the earliest known ones.
             aliases=entry.aliases[:_MAX_KNOWN_ALIASES],
+            definitions=entry.definitions,
         )
         for entry in chosen
     ]
@@ -147,6 +167,7 @@ _MAX_KNOWN_ALIASES = 100
 def _context_entry(
     group: list[ScopedEntity],
     fact_counts: dict[str, int],
+    definitions: Mapping[str, list[str]],
     block_text: str,
     scope_order: dict[str, int],
     current_book_id: str,
@@ -184,6 +205,7 @@ def _context_entry(
         mentioned=any(_mentions(normalized_block, name) for name in names),
         partly_mentioned=primary.entity.type == EntityType.PERSON
         and any(_mentions_part(block_text, name) for name in names),
+        definitions=[text for member in group for text in definitions.get(member.entity.id, [])],
         sort_key=(
             scope_order[first.scope.book_id],
             first.entity.first_position,
@@ -626,7 +648,12 @@ def persist_block_extraction(
             item.label,
             position,
         )
-        if relationship_key in existing_relationships:
+        # A later chapter of a non-fiction book often states the same connection again.
+        repeated = book.kind == BookKind.NONFICTION and any(
+            key[:3] == relationship_key[:3] and key[3] <= position
+            for key in existing_relationships
+        )
+        if repeated or relationship_key in existing_relationships:
             counts.drop(ItemKind.RELATIONSHIP, DropReason.DUPLICATE)
             continue
         counts.keep(ItemKind.RELATIONSHIP)
