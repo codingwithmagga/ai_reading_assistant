@@ -95,8 +95,8 @@ class EntityLink(Base):
             "book_a_id < book_b_id OR (book_a_id = book_b_id AND name_a < name_b)",
             name="ck_entity_links_pair_order",
         ),
-        # A merge within one book comes from extraction and applies from `position` on;
-        # merges across volumes and splits apply everywhere.
+        # A merge within one book, found by the extraction or accepted by the reader,
+        # applies from `position` on; merges across volumes and splits apply everywhere.
         CheckConstraint(
             "(kind = 'merge' AND book_a_id = book_b_id AND position IS NOT NULL"
             " AND position >= 0)"

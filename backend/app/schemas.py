@@ -397,7 +397,8 @@ class EventsListResponse(BaseModel):
 class EntityLinkCreate(BaseModel):
     kind: Literal["merge", "split"]
     entity_id: str
-    # The entry to merge with; not allowed for a split.
+    # The entry to merge with or to keep apart from. A split without it detaches the entity
+    # from its own entry.
     other_entity_id: str | None = None
     position: Annotated[int, Field(strict=True, ge=0)]
 
@@ -409,5 +410,12 @@ class EntityLinkResponse(BaseModel):
     kind: Literal["merge", "split"]
     entity_a: LookupEntitySummaryResponse
     entity_b: LookupEntitySummaryResponse
-    # Set for a merge the extraction found within one book: it applies from here on.
+    # Set for a merge within one book: it applies from here on.
     position: int | None = None
+
+
+class EntityMergeSuggestionResponse(BaseModel):
+    """Two entries, each named by one entity, that may be the same."""
+
+    entity_a: LookupEntitySummaryResponse
+    entity_b: LookupEntitySummaryResponse

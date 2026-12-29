@@ -1,5 +1,5 @@
-import type { EntityLink } from "../apiTypes";
-import { isArrayOf, isEntityLink } from "./apiValidation";
+import type { EntityLink, EntityLinkKind, MergeSuggestion } from "../apiTypes";
+import { isArrayOf, isEntityLink, isMergeSuggestion } from "./apiValidation";
 import { requestJson, responseError, validateReadingPosition } from "./apiRequest";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -18,8 +18,24 @@ export function getEntityLinks(bookId: string, position: number): Promise<Entity
   return requestJson(`${linksPath(bookId)}?${params.toString()}`, isEntityLinks);
 }
 
-/** Joins the entries of two entities of different volumes into one. */
-export function mergeEntries(
+function isMergeSuggestions(value: unknown): value is MergeSuggestion[] {
+  return isArrayOf(value, isMergeSuggestion);
+}
+
+export function getMergeSuggestions(
+  bookId: string,
+  position: number,
+): Promise<MergeSuggestion[]> {
+  validateReadingPosition(position);
+  const params = new URLSearchParams({ position: String(position) });
+  return requestJson(
+    `/books/${encodeURIComponent(bookId)}/entity-merge-suggestions?${params.toString()}`,
+    isMergeSuggestions,
+  );
+}
+
+function correctPair(
+  kind: EntityLinkKind,
   bookId: string,
   entityId: string,
   otherEntityId: string,
@@ -30,12 +46,32 @@ export function mergeEntries(
     method: "POST",
     headers: JSON_HEADERS,
     body: JSON.stringify({
-      kind: "merge",
+      kind,
       entity_id: entityId,
       other_entity_id: otherEntityId,
       position,
     }),
   });
+}
+
+/** Joins the entries of two entities: of different volumes, or a suggested pair. */
+export function mergeEntries(
+  bookId: string,
+  entityId: string,
+  otherEntityId: string,
+  position: number,
+): Promise<EntityLink[]> {
+  return correctPair("merge", bookId, entityId, otherEntityId, position);
+}
+
+/** Rejects a suggested merge: the two entries stay apart. */
+export function keepEntriesApart(
+  bookId: string,
+  entityId: string,
+  otherEntityId: string,
+  position: number,
+): Promise<EntityLink[]> {
+  return correctPair("split", bookId, entityId, otherEntityId, position);
 }
 
 /** Keeps an entity apart from every other entity of its linked entry. */

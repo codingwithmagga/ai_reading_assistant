@@ -89,6 +89,21 @@ _TITLE_WORDS = frozenset(
     }
 )  # fmt: skip
 _MIN_NAME_PART = 3
+_MALE_ADDRESS = frozenset(
+    {
+        "herr", "herrn", "onkel", "vater", "bruder", "opa", "großvater", "vetter", "cousin",
+        "könig", "prinz", "graf", "baron", "mister", "mr", "uncle", "father", "brother",
+        "grandpa", "grandfather", "sir", "lord", "king", "prince", "count",
+    }
+)  # fmt: skip
+_FEMALE_ADDRESS = frozenset(
+    {
+        "frau", "fräulein", "professorin", "tante", "mutter", "schwester", "oma",
+        "großmutter", "cousine", "königin", "prinzessin", "gräfin", "baronin", "miss",
+        "mrs", "ms", "aunt", "mother", "sister", "grandma", "grandmother", "madam",
+        "madame", "lady", "queen", "princess", "countess",
+    }
+)  # fmt: skip
 
 
 def _period_belongs_to_name(name: str) -> bool:
@@ -775,6 +790,19 @@ def distinctive_name_parts(name: str) -> list[str]:
         for part in parts
         if len(part) >= _MIN_NAME_PART and part[0].isupper() and part.casefold() not in _TITLE_WORDS
     ]
+
+
+def form_of_address(name: str) -> str | None:
+    """ "male" or "female" if the name starts with such a form of address, else None."""
+    first = name.split()[0].rstrip(".").casefold() if name.strip() else ""
+    if first in _MALE_ADDRESS:
+        return "male"
+    return "female" if first in _FEMALE_ADDRESS else None
+
+
+def starts_with_article(name: str) -> bool:
+    words = name.casefold().split()
+    return bool(words) and words[0] in _DEFINITE_ARTICLES | _INDEFINITE_ARTICLES
 
 
 def _without_article(name: str) -> list[str]:
