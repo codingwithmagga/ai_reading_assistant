@@ -109,6 +109,12 @@ class RichTextSegment(BaseModel):
     header: bool = False
     colspan: int = 1
     rowspan: int = 1
+    # Set on an image, whose text is its alt text; the size is known for most images.
+    image_id: str | None = None
+    width: int | None = None
+    height: int | None = None
+    # The text belongs to the caption below the images of its paragraph.
+    caption: bool = False
 
 
 class ParagraphResponse(BaseModel):

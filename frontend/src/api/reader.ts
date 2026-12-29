@@ -9,6 +9,11 @@ export function getChapterContent(bookId: string, chapterId: string): Promise<Ch
   );
 }
 
+/** The address of an image that a paragraph of the book refers to. */
+export function bookImageUrl(bookId: string, imageId: string): string {
+  return `/api/books/${encodeURIComponent(bookId)}/images/${encodeURIComponent(imageId)}`;
+}
+
 export function getReadingProgress(bookId: string): Promise<ReadingProgress> {
   return requestJson(
     `/books/${encodeURIComponent(bookId)}/progress`,

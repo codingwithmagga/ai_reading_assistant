@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -267,6 +268,11 @@ class Book(Base):
         passive_deletes=True,
         order_by="Paragraph.position",
     )
+    images: Mapped[list["BookImage"]] = relationship(
+        back_populates="book",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     jobs: Mapped[list["Job"]] = relationship(
         back_populates="book",
         cascade="all, delete-orphan",
@@ -373,6 +379,25 @@ class Paragraph(Base):
 
     book: Mapped[Book] = relationship(back_populates="paragraphs")
     chapter: Mapped[Chapter] = relationship(back_populates="paragraphs")
+
+
+class BookImage(Base):
+    """An image the book's text shows; `rich_text` of its paragraphs refers to it by id."""
+
+    __tablename__ = "book_images"
+    __table_args__ = (UniqueConstraint("book_id", "path", name="uq_book_images_book_path"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    book_id: Mapped[str] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    # Within the EPUB; it never leaves the backend and never reaches the file system.
+    path: Mapped[str] = mapped_column(Text, nullable=False)
+    media_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+    book: Mapped[Book] = relationship(back_populates="images")
 
 
 class Job(Base):

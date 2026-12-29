@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RichTextSegment } from "./api";
 import { ReaderContent } from "./ReaderComponents";
@@ -88,7 +88,7 @@ describe("ReaderContent", () => {
         }}
         chapterLoading={false}
         currentPosition={7}
-        copy={{ chapter: "Kapitel" } as never}
+        copy={{ chapter: "Kapitel", enlargeImage: "Bild vergrößern", close: "Schließen" } as never}
       />,
     );
     return container.querySelector<HTMLElement>('[data-reading-position="7"]')!;
@@ -129,6 +129,51 @@ describe("ReaderContent", () => {
     const cell = screen.getByRole("cell", { name: "50 Jahre" });
     expect(cell).toHaveAttribute("colspan", "2");
     expect(screen.getByText("Jahre").tagName).toBe("STRONG");
+  });
+
+  it("shows a figure with its caption and opens the image in its own size", async () => {
+    const block = renderParagraph("Ein Tal\nAbb. 1: Das Tal", [
+      { text: "Ein Tal", image_id: "image 1", width: 1200, height: 800 },
+      { text: "Abb. 1: ", caption: true },
+      { text: "Das Tal", italic: true, caption: true },
+    ]);
+
+    expect(block.tagName).toBe("FIGURE");
+    expect(block).toHaveAttribute("aria-current", "location");
+    expect(block.querySelector("figcaption")).toHaveTextContent("Abb. 1: Das Tal");
+    const image = screen.getByRole("img", { name: "Ein Tal" });
+    expect(image).toHaveAttribute("src", "/api/books/book-1/images/image%201");
+    expect(image).toHaveAttribute("width", "1200");
+    expect(image).toHaveAttribute("height", "800");
+
+    fireEvent.click(screen.getByRole("button", { name: "Bild vergrößern: Ein Tal" }));
+    const dialog = screen.getByRole("dialog", { name: "Ein Tal" });
+    expect(dialog.querySelector("img")).toHaveAttribute("src", image.getAttribute("src"));
+    fireEvent.click(screen.getByRole("button", { name: "Schließen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("shows an image without alt text at its place in a sentence", () => {
+    const paragraph = renderParagraph("Drücke , dann los.", [
+      { text: "Drücke " },
+      { text: "", image_id: "image-1" },
+      { text: ", dann los." },
+    ]);
+
+    expect(paragraph.tagName).toBe("P");
+    expect(paragraph).toHaveTextContent("Drücke , dann los.");
+    expect(
+      screen.getByRole("button", { name: "Bild vergrößern" }).querySelector("img"),
+    ).toHaveAttribute("alt", "");
+  });
+
+  it("shows an image in a table cell", () => {
+    renderParagraph(" | A", [
+      { text: "Symbol", image_id: "image-1", row: 0, column: 0 },
+      { text: "A", row: 0, column: 1 },
+    ]);
+
+    expect(screen.getByRole("cell", { name: /Symbol/ }).querySelector("img")).not.toBeNull();
   });
 
   it("keeps a paragraph with inline code as running text", () => {

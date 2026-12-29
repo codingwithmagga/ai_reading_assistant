@@ -108,6 +108,19 @@ between the cells (a cell that spans columns or rows is repeated), and each rich
 flag, and spans, from which the reader builds the table. A table over 6,000
 characters becomes several paragraphs that repeat the header rows. Other tables
 only arrange the page and are read as text. This applies when a book is imported.
+Images (`epub_images.py`) are kept when a paragraph shows them through `img` or an
+SVG `image` and the manifest lists them as JPEG, PNG, GIF, WebP, or SVG. Each file is
+stored once in `book_images`, in the database and not in the file system. An image is a
+rich-text segment with an `image_id`, its size if the header of a PNG, GIF, or JPEG
+names it, and its alt text as text, unless that is only a file name or a word such as
+"image". Standing alone it is its own paragraph, whose text may be empty; within a
+sentence, a listing, or a table cell it stays at its place in that paragraph. A `figure` with
+images and a `figcaption` is one paragraph whose caption segments are marked. The model
+gets alt text and caption but no image; paragraphs without text are left out of its
+input, and a block of only such paragraphs gets a checkpoint without a request.
+`GET /books/{id}/images/{image_id}` serves an image only for its own book, with headers
+that keep an SVG from running scripts. A backup holds neither the book text nor its
+images: both return when the EPUB is uploaded again. Books imported before have no images.
 A `pre` block is one paragraph that keeps its line breaks and indentation, also
 inside a list item or quote; all its rich-text segments are marked as code. The
 reader shows such a paragraph as a monospace block that scrolls sideways; code

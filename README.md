@@ -45,8 +45,9 @@ book marks it only through its stylesheet.
 Code listings keep their line breaks and indentation and scroll sideways; for a
 book imported before this was added, delete it and upload it again (this also
 deletes its notes and reading progress). It
-does not execute EPUB HTML or render images and footnotes in this first reader
-enhancement.
+does not execute EPUB HTML or render footnotes in this first reader enhancement.
+Images of the book appear where they stand in the text, with their caption, and open
+in their own size after a tap; this too needs a new upload of an older book.
 The app can be installed from a supported browser over HTTPS (or on
 `localhost`). Its offline support is limited to the application shell:
 libraries, book text, and notes still require a connection to the server.

@@ -6,8 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.models import Book, Chapter, Entity, EntityAlias, Fact, Paragraph, Relationship
 
+# A PNG of 3 x 2 pixels, cut off after its header, which is all the parser reads.
+TEST_PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x03\x00\x00\x00\x02"
 
-def build_test_epub(identifier: str = "api-test") -> bytes:
+
+def build_test_epub(identifier: str = "api-test", *, with_image: bool = False) -> bytes:
+    """A book of three paragraphs; `with_image` adds a fourth that shows only an image."""
     files = {
         "mimetype": b"application/epub+zip",
         "META-INF/container.xml": b"""<?xml version="1.0"?>
@@ -43,6 +47,15 @@ def build_test_epub(identifier: str = "api-test") -> bytes:
           </body>
           </html>""",
     }
+    if with_image:
+        files["OEBPS/images/karte.png"] = TEST_PNG
+        files["OEBPS/content.opf"] = files["OEBPS/content.opf"].replace(
+            b"</manifest>",
+            b'<item id="map" href="images/karte.png" media-type="image/png"/></manifest>',
+        )
+        files["OEBPS/chapter.xhtml"] = files["OEBPS/chapter.xhtml"].replace(
+            b"</body>", b'<p><img src="images/karte.png"/></p></body>'
+        )
     output = BytesIO()
     with ZipFile(output, "w") as archive:
         # A fixed date (ZipInfo's default): with the current time, the same book uploaded twice

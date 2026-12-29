@@ -123,7 +123,10 @@ Monorepo structure:
   whole_book_lookup (default false): the notes of a non-fiction book cover the
   whole book; a CHECK keeps it false for fiction.
 - `chapters`: id, book_id, index, title, start_position, end_position
-- `paragraphs`: id, book_id, chapter_id, position, text
+- `paragraphs`: id, book_id, chapter_id, position, text (empty only for an image
+  without alt text or caption), rich_text
+- `book_images`: id, book_id, path (within the EPUB, unique per book), media_type,
+  content; only images the text shows, deleted with their book
 - `entities`: id, book_id, type
   (`person|place|group|object|concept|term|tool|work`), canonical_name,
   first_position. Each kind of book allows its own types: a novel
@@ -505,7 +508,10 @@ with up to five key takeaways, stored as a list in
   segments for approved inline formatting, never executable HTML; code
   is recognized by its tags or a monospace font in the book's stylesheet, and
   code listings keep their line breaks and indentation, and the segments of a
-  table name their row and column)
+  table name their row and column; an image names its `image_id` and, if known,
+  its `width` and `height`)
+- `GET /books/{id}/images/{image_id}` (the bytes of an image of this book with its
+  stored media type). Errors: `book_not_found`, `image_not_found` (404).
 - `GET /books/{id}/progress` (saved position or `null`)
 - `PUT /books/{id}/progress` (persist a position belonging to a stored
   paragraph)
@@ -595,7 +601,8 @@ Views:
    action is disabled while an extraction job is pending or running. A settings
    page holds language, theme, and backup.
 2. **Reader:** render stored chapter paragraphs with safe plain-text fallback
-   and approved inline formatting, navigate chapters (including previous and
+   and approved inline formatting, show images in the width of the text with their
+   caption and in their own size after a tap, navigate chapters (including previous and
    next below the text), track the current paragraph while the page scrolls,
    and persist/restore reading progress. The current paragraph is the topmost
    one visible below the sticky header. A sticky header offers the

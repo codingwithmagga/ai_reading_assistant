@@ -700,18 +700,20 @@ def _process_chapters(
             preceding_paragraphs = _preceding_paragraphs(
                 paragraph_map[chapter.id], block, settings
             )
+            model_paragraphs = _model_paragraphs(block)
             try:
-                response = extractor.extract_with_usage(
-                    kind=BookKind(book.kind),
-                    subject=BookSubject(book.subject) if book.subject else None,
-                    author=book.author,
-                    chapter_title=chapter.title,
-                    paragraphs=[
-                        ChapterParagraph(reference=f"p{index}", text=paragraph.text)
-                        for index, paragraph in enumerate(block)
-                    ],
-                    known_entities=known_entities,
-                    preceding_paragraphs=preceding_paragraphs,
+                response = (
+                    extractor.extract_with_usage(
+                        kind=BookKind(book.kind),
+                        subject=BookSubject(book.subject) if book.subject else None,
+                        author=book.author,
+                        chapter_title=chapter.title,
+                        paragraphs=model_paragraphs,
+                        known_entities=known_entities,
+                        preceding_paragraphs=preceding_paragraphs,
+                    )
+                    if model_paragraphs
+                    else ExtractionResponse(_EMPTY_EXTRACTION, input_tokens=0, output_tokens=0)
                 )
             except InvalidExtractionOutputError as error:
                 # The answer stays unusable; the block yields no notes and the job goes on.
@@ -864,7 +866,7 @@ def _extract_second_pass(
     uncovered_positions = {
         paragraph.position
         for paragraph in block
-        if paragraph.position not in covered_positions
+        if paragraph.text and paragraph.position not in covered_positions
     }
     if not uncovered_positions:
         return _SecondPass(ExtractionYield(), False, 0, 0, 0)
@@ -886,10 +888,7 @@ def _extract_second_pass(
             session, book_id=book.id, position=block[0].position - 1
         )
     }
-    paragraphs = [
-        ChapterParagraph(reference=f"p{index}", text=paragraph.text)
-        for index, paragraph in enumerate(block)
-    ]
+    paragraphs = _model_paragraphs(block)
     second_pass = SecondPassContext(
         already_extracted_facts=[
             ExtractedFact(
@@ -898,8 +897,8 @@ def _extract_second_pass(
             for row in stored_rows
         ],
         uncovered_references=frozenset(
-            chapter_paragraph.reference
-            for chapter_paragraph, paragraph in zip(paragraphs, block, strict=True)
+            _reference(index)
+            for index, paragraph in enumerate(block)
             if paragraph.position in uncovered_positions
         ),
     )
@@ -1048,6 +1047,20 @@ def _make_blocks(paragraphs: Sequence[Paragraph], settings: Settings) -> list[li
     return blocks
 
 
+def _reference(block_index: int) -> str:
+    return f"p{block_index}"
+
+
+def _model_paragraphs(block: Sequence[Paragraph]) -> list[ChapterParagraph]:
+    """The block for the model, without images that have no text. References count every
+    paragraph of the block, because stored positions are derived from them."""
+    return [
+        ChapterParagraph(reference=_reference(index), text=paragraph.text)
+        for index, paragraph in enumerate(block)
+        if paragraph.text
+    ]
+
+
 def _preceding_paragraphs(
     chapter_paragraphs: Sequence[Paragraph], block: Sequence[Paragraph], settings: Settings
 ) -> list[str]:
@@ -1059,7 +1072,7 @@ def _preceding_paragraphs(
     before = [
         paragraph.text
         for paragraph in chapter_paragraphs
-        if paragraph.position < block[0].position
+        if paragraph.position < block[0].position and paragraph.text
     ]
     texts: list[str] = []
     characters = 0
