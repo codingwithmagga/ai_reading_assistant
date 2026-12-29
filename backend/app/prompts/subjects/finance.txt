@@ -26,8 +26,13 @@ Subject: finance
 - Record a sample calculation as one example with its assumptions and its result,
   not as a fact per step. Take the result from the book; do not calculate one, and
   do not correct one that looks wrong.
-- Some paragraphs are tables whose cells have run together. Use a number from one
-  only when it is clear which row and column it belongs to; otherwise leave it out.
+- Some paragraphs are tables: one line per row, " | " between the cells, usually
+  with the column names in the first row. Record what the table shows as a whole and
+  the rows a reader would look up, each number with what its row and column stand for
+  and with the conditions the text around the table gives. Quote whole cells as they
+  are written. In some books the cells of a table have run together or are separate
+  paragraphs; use a number from one only when it is clear which row and column it
+  belongs to, otherwise leave it out.
 - A recommendation, a rule of thumb, a forecast, or a judgment of what is safe,
   cheap, or worthwhile is a claim of the author or of the person or source the
   book names, together with the conditions and the kind of investor it is meant

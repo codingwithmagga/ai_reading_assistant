@@ -102,6 +102,12 @@ existing boundaries; extract a layer only when it solves a concrete problem.
 The upload retry option atomically claims only empty failed-parsing records;
 it never re-parses books with existing text, progress, or extraction data.
 Text separated by HTML line breaks is also parsed in reading order.
+A data table (`epub_tables.py`: at least two rows and columns, no nested table,
+listing, or heading) is one paragraph: its text has one line per row with ` | `
+between the cells, and each rich-text segment names its row and column, header
+flag, and spans, from which the reader builds the table. A table over 6,000
+characters becomes several paragraphs that repeat the header rows. Other tables
+only arrange the page and are read as text. This applies when a book is imported.
 A `pre` block is one paragraph that keeps its line breaks and indentation, also
 inside a list item or quote; all its rich-text segments are marked as code. The
 reader shows such a paragraph as a monospace block that scrolls sideways; code

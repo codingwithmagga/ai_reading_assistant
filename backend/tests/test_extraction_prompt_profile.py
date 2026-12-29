@@ -126,7 +126,7 @@ def test_finance_prompt_keeps_numbers_exact_and_advice_the_authors() -> None:
         "do not write down the one you know",
         "never add advice, a warning, or a disclaimer of your own",
         "never as what an investment yields or will yield",
-        "tables whose cells have run together",
+        "each number with what its row and column stand for",
     ):
         assert rule in prompt
 

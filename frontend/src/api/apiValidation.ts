@@ -55,7 +55,15 @@ function isRichTextSegment(value: unknown): value is RichTextSegment {
     isOptionalBoolean(value.strike) &&
     isOptionalBoolean(value.code) &&
     isOptionalBoolean(value.sub) &&
-    isOptionalBoolean(value.sup);
+    isOptionalBoolean(value.sup) &&
+    isOptionalCount(value.row) &&
+    isOptionalCount(value.column) &&
+    isOptionalBoolean(value.header) &&
+    isOptionalCount(value.colspan) &&
+    isOptionalCount(value.rowspan);
+}
+function isOptionalCount(value: unknown): boolean {
+  return value === undefined || isNullableNonNegativeInteger(value);
 }
 function isNullableString(value: unknown): value is string | null {
   return value === null || isString(value);

@@ -102,6 +102,12 @@ class RichTextSegment(BaseModel):
     code: bool = False
     sub: bool = False
     sup: bool = False
+    # Set on every segment of a table: the cell it belongs to, counted within its row.
+    row: int | None = None
+    column: int | None = None
+    header: bool = False
+    colspan: int = 1
+    rowspan: int = 1
 
 
 class ParagraphResponse(BaseModel):

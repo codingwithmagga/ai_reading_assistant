@@ -269,7 +269,7 @@ Each step is a separate pull request with tests, following the TDD rules in
    user and the synthetic reference book; `programming` is tuned the same way
    (done).
 10. **Images and tables in the reader** (see "Images and tables"; may be split
-    into images first, tables second).
+    into images first, tables second). Tables are implemented; images are open.
 11. **Images in notes:** image references in extraction input and facts, the
     "Abbildungen" section on detail pages, then the markers in summaries (see
     "Images in notes"; the markers may follow as their own pull request).

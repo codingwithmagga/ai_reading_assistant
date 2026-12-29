@@ -499,7 +499,8 @@ with up to five key takeaways, stored as a list in
   paragraphs; paragraphs include plain text plus bounded safe rich-text
   segments for approved inline formatting, never executable HTML; code
   is recognized by its tags or a monospace font in the book's stylesheet, and
-  code listings keep their line breaks and indentation)
+  code listings keep their line breaks and indentation, and the segments of a
+  table name their row and column)
 - `GET /books/{id}/progress` (saved position or `null`)
 - `PUT /books/{id}/progress` (persist a position belonging to a stored
   paragraph)

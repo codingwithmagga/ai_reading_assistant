@@ -14,6 +14,7 @@ from ebooklib import ITEM_DOCUMENT, ITEM_STYLE, epub
 from ebooklib.exceptions import EpubException
 
 from app.epub_code_markup import CODE_TAGS, CssRule, mark_styled_code, parse_code_rules
+from app.epub_tables import is_data_table, table_paragraphs
 
 logger = logging.getLogger(__name__)
 
@@ -633,6 +634,19 @@ def _extract_paragraphs_and_anchors(
             paragraphs.append(text)
             rich_text.append(inline_segments)
 
+    def add_table(table: Tag) -> None:
+        caption = table.find("caption")
+        if caption is not None:
+            add_paragraph(caption)
+        paragraph_index = len(paragraphs)
+        record_anchors(table)
+        for descendant in table.find_all(True):
+            if caption is None or caption not in (descendant, *descendant.parents):
+                record_anchors(descendant, paragraph_index)
+        for text, segments in table_paragraphs(table, _extract_cell_segments):
+            paragraphs.append(text)
+            rich_text.append(segments)
+
     def visit(element: Tag | NavigableString) -> None:
         if isinstance(element, Comment):
             return
@@ -644,6 +658,10 @@ def _extract_paragraphs_and_anchors(
         if element.name == "br":
             flush()
             record_anchors(element)
+            return
+        if element.name == "table" and is_data_table(element):
+            flush()
+            add_table(element)
             return
         # A listing inside a list item or quote needs its own paragraph to keep its layout.
         if element.name in _BLOCK_TAGS:
@@ -692,6 +710,17 @@ def _is_inline(node: PageElement) -> bool:
         return True
     block_tags = _BLOCK_TAGS | {"div"}
     return node.name not in block_tags and node.find(list(block_tags)) is None
+
+
+def _extract_cell_segments(cell: Tag) -> list[dict[str, object]]:
+    """The segments of a table cell; formatting is kept when the cell is one run of text."""
+    blocks = cell.find_all([*_BLOCK_TAGS, "div", "br"])
+    if len(blocks) <= 1 and all(block.name != "br" for block in blocks):
+        segments = _extract_inline_segments(cell)
+        if segments is not None:
+            return segments
+    text = _normalize_text(cell.get_text(" ", strip=True) if blocks else cell.get_text())
+    return [{"text": text}] if text else []
 
 
 def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:

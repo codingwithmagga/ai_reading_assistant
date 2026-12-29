@@ -565,6 +565,68 @@ def test_parser_keeps_table_cells_apart_next_to_formatted_text() -> None:
     assert chapter.paragraphs == ("Eins Zwei",)
 
 
+RISK_TABLE = """<p>Davor.</p><table id="t"><caption>Tabelle 1</caption>
+<thead><tr><th>Alter</th><th>Betrag</th></tr></thead>
+<tbody><tr><td><p>50 <b>Jahre</b></p></td><td><p>1 Mio.</p><p>Euro</p></td></tr>
+<tr><td>60</td><td></td></tr></tbody></table><p>Danach.</p>"""
+
+
+def test_parser_keeps_a_table_as_one_paragraph_with_rows() -> None:
+    chapter = parse_body(RISK_TABLE)
+
+    assert chapter.paragraphs == (
+        "Davor.",
+        "Tabelle 1",
+        "Alter | Betrag\n50 Jahre | 1 Mio. Euro\n60 | ",
+        "Danach.",
+    )
+    assert chapter.rich_text[2] == [
+        {"text": "Alter", "row": 0, "column": 0, "header": True},
+        {"text": "Betrag", "row": 0, "column": 1, "header": True},
+        {"text": "50 ", "row": 1, "column": 0},
+        {"text": "Jahre", "bold": True, "row": 1, "column": 0},
+        {"text": "1 Mio. Euro", "row": 1, "column": 1},
+        {"text": "60", "row": 2, "column": 0},
+        {"text": "", "row": 2, "column": 1},
+    ]
+
+
+def test_parser_keeps_the_spans_of_table_cells() -> None:
+    chapter = parse_body(
+        "<table><tr><td colspan='2'>A</td><td rowspan='x'>B</td></tr>"
+        "<tr><td>C</td><td>D</td></tr></table>"
+    )
+
+    assert chapter.rich_text[0][:2] == [
+        {"text": "A", "row": 0, "column": 0, "colspan": 2},
+        {"text": "B", "row": 0, "column": 1},
+    ]
+
+
+def test_parser_splits_a_long_table_and_repeats_its_header() -> None:
+    row = f"<tr><td>{'x' * 2_500}</td><td>1</td></tr>"
+    chapter = parse_body(f"<table><tr><th>Name</th><th>Wert</th></tr>{row * 5}</table>")
+
+    assert [text.count("\n") for text in chapter.paragraphs] == [2, 2, 1]
+    assert all(text.startswith("Name | Wert\n") for text in chapter.paragraphs)
+
+
+@pytest.mark.parametrize(
+    ("body", "paragraphs"),
+    [
+        ("<table><tr><td><p>Links.</p></td><td><p>Rechts.</p></td></tr></table>",
+         ("Links.", "Rechts.")),
+        ("<table><tr><td><p>Eins.</p></td></tr><tr><td><p>Zwei.</p></td></tr></table>",
+         ("Eins.", "Zwei.")),
+        ("<table><tr><td>1</td><td><pre>a()</pre></td></tr>"
+         "<tr><td>2</td><td><pre>b()</pre></td></tr></table>",
+         ("1", "a()", "2", "b()")),
+    ],
+)
+def test_parser_reads_a_layout_table_as_text(body: str, paragraphs: tuple[str, ...]) -> None:
+    assert parse_body(body).paragraphs == paragraphs
+
+
 def test_parser_rejects_non_epub_and_empty_input() -> None:
     with pytest.raises(EpubParsingError, match="leer"):
         parse_epub(b"")
