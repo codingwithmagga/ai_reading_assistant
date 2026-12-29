@@ -1,6 +1,7 @@
 """Data tables of a book: one paragraph per table, with its rows kept apart.
 
-The text has one line per row with `|` between the cells, for the model and for quotes. The
+The text has one line per row with `|` between the cells, for the model and for quotes; a cell
+that spans columns or rows is repeated there, so that every line has the same columns. The
 rich text holds one or more segments per cell with its row and column, for the reader.
 """
 
@@ -99,11 +100,31 @@ def _parts(rows: list[_Row], header_length: int) -> list[list[_Row]]:
 
 
 def _length(rows: list[_Row]) -> int:
-    return sum(len(_line(row)) + 1 for row in rows)
+    return sum(len(line) + 1 for line in _lines(rows))
 
 
-def _line(row: _Row) -> str:
-    return CELL_SEPARATOR.join(cell.text for cell in row)
+def _lines(rows: list[_Row]) -> list[str]:
+    lines = []
+    # Column -> text and number of further rows of a cell that reaches down into the next row.
+    reaching_down: dict[int, tuple[str, int]] = {}
+    for row in rows:
+        # A title across the whole table names no column and is not repeated.
+        own = [
+            (cell.text, cell.rowspan - 1)
+            for cell in row
+            for _ in range(cell.colspan if len(row) > 1 else 1)
+        ]
+        columns: list[tuple[str, int]] = []
+        while own or len(columns) in reaching_down:
+            above = reaching_down.get(len(columns))
+            columns.append(own.pop(0) if above is None else (above[0], above[1] - 1))
+        reaching_down = {
+            column: (text, further_rows)
+            for column, (text, further_rows) in enumerate(columns)
+            if further_rows > 0
+        }
+        lines.append(CELL_SEPARATOR.join(text for text, _ in columns))
+    return lines
 
 
 def _paragraph(rows: list[_Row]) -> tuple[str, list[Segment]]:
@@ -113,4 +134,4 @@ def _paragraph(rows: list[_Row]) -> tuple[str, list[Segment]]:
         for column_index, cell in enumerate(row)
         for segment in cell.placed_at(row_index, column_index)
     ]
-    return "\n".join(map(_line, rows)), segments
+    return "\n".join(_lines(rows)), segments

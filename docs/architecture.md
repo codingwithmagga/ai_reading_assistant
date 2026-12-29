@@ -104,7 +104,7 @@ it never re-parses books with existing text, progress, or extraction data.
 Text separated by HTML line breaks is also parsed in reading order.
 A data table (`epub_tables.py`: at least two rows and columns, no nested table,
 listing, or heading) is one paragraph: its text has one line per row with ` | `
-between the cells, and each rich-text segment names its row and column, header
+between the cells (a cell that spans columns or rows is repeated), and each rich-text segment names its row and column, header
 flag, and spans, from which the reader builds the table. A table over 6,000
 characters becomes several paragraphs that repeat the header rows. Other tables
 only arrange the page and are read as text. This applies when a book is imported.

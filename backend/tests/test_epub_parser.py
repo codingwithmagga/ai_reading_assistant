@@ -603,6 +603,19 @@ def test_parser_keeps_the_spans_of_table_cells() -> None:
     ]
 
 
+def test_table_text_repeats_a_cell_for_every_column_and_row_it_spans() -> None:
+    chapter = parse_body(
+        "<table><tr><td colspan='3'>Titel</td></tr>"
+        "<tr><td rowspan='2'>Alter</td><td colspan='2'>Betrag</td></tr>"
+        "<tr><td>brutto</td><td>netto</td></tr>"
+        "<tr><td>50</td><td>2</td><td>1</td></tr></table>"
+    )
+
+    assert chapter.paragraphs == (
+        "Titel\nAlter | Betrag | Betrag\nAlter | brutto | netto\n50 | 2 | 1",
+    )
+
+
 def test_parser_splits_a_long_table_and_repeats_its_header() -> None:
     row = f"<tr><td>{'x' * 2_500}</td><td>1</td></tr>"
     chapter = parse_body(f"<table><tr><th>Name</th><th>Wert</th></tr>{row * 5}</table>")
