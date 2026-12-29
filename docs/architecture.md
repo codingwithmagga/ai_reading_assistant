@@ -242,7 +242,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
   `src/useTextSelection.ts` follows selections (also by touch) for
   `src/SelectionLookupAction.tsx`.
   `src/LookupSearchField.tsx` is its search field, which suggests the names
-  known at the notes position.
+  known at the notes position, those of minor entries last. The backend decides
+  what is minor (`backend/app/entry_importance.py`).
 - `src/readingSettings.ts` defines, validates, and stores the reading settings
   in the browser (`useReadingSettings.ts` holds the state). They reach
   `style.css` as CSS variables and a background attribute on the text. A change

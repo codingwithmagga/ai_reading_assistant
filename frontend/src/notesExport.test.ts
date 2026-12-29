@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { Book, NotesExportResponse } from "./api";
+import { Book, NotesExportEntity, NotesExportResponse } from "./api";
 import { translations } from "./i18n";
 import { downloadNotesExport } from "./notesExport";
 
@@ -92,6 +92,7 @@ afterEach(() => {
 async function exportedText(
   format: "json" | "markdown",
   book: Pick<Book, "kind" | "subject"> = { kind: "fiction", subject: null },
+  notes: NotesExportResponse = data,
 ): Promise<string> {
   let blob: Blob | undefined;
   URL.createObjectURL = vi.fn((value: Blob | MediaSource) => {
@@ -101,7 +102,7 @@ async function exportedText(
   URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
-  downloadNotesExport(data, book, format, translations.de);
+  downloadNotesExport(notes, book, format, translations.de);
 
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -120,6 +121,35 @@ describe("notes export", () => {
     expect(markdown).toContain("Lia [Band 1 \\(Eins\\)]");
     const currentFact = markdown.split("\n").find((line) => line.includes("Reist ab"))!;
     expect(currentFact).not.toContain("Band 1");
+  });
+
+  it("sets minor entries aside in their own section after the others", async () => {
+    const clock: NotesExportEntity = {
+      id: "e0",
+      type: "object",
+      canonical_name: "Wecker",
+      first_position: 0,
+      aliases: [],
+      summaries: [],
+      facts: [],
+      minor: true,
+    };
+    const lines = (
+      await exportedText("markdown", undefined, {
+        ...data,
+        entities: [clock, ...data.entities],
+      })
+    ).split("\n");
+    const order = [
+      "## Bekannte Einträge",
+      "### Liora (Person) [Band 1 \\(Eins\\)]",
+      "## Weitere Einträge",
+      "### Wecker (Gegenstand)",
+      "## Beziehungen",
+    ].map((line) => lines.indexOf(line));
+
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it("puts the overview and the chapters before the entries and their facts", async () => {

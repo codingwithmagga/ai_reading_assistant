@@ -533,6 +533,12 @@ body {
   flex-shrink: 0;
 }
 
+.lookup-suggestion-group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .lookup-actions {
   display: flex;
   flex-wrap: wrap;

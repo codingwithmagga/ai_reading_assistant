@@ -252,6 +252,8 @@ class EntityListItemResponse(VolumeLabel):
     summaries: list[SummaryResponse]
     # Every linked entity, earlier volumes first; a single entity is its own member.
     members: list[LookupEntitySummaryResponse]
+    # The visible notes say little about this place or object; lists set it aside.
+    minor: bool
 
 
 class LookupFactResponse(VolumeLabel):
@@ -347,6 +349,8 @@ class NotesExportEntityResponse(LookupEntitySummaryResponse):
     # The latest visible summary of each linked entry, earlier volumes first.
     summaries: list[SummaryResponse]
     facts: list[LookupFactResponse]
+    # As in `EntityListItemResponse`.
+    minor: bool
 
 
 class NotesExportChapterResponse(VolumeLabel):
