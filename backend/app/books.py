@@ -3,6 +3,7 @@ import threading
 import traceback
 from hashlib import sha256
 from pathlib import Path, PurePath
+from uuid import uuid4
 
 from fastapi import (
     APIRouter,
@@ -53,7 +54,7 @@ from app.extraction_jobs import (
 )
 from app.extraction_prompt import UnsupportedBookKindError, require_extraction_supported
 from app.extraction_reset import discard_extraction_range
-from app.models import Book, Chapter, Job, Paragraph
+from app.models import Book, BookImage, Chapter, Job, Paragraph
 from app.schemas import (
     BookKind,
     BookKindUpdate,
@@ -74,6 +75,14 @@ from app.schemas import (
 logger = logging.getLogger(__name__)
 _extraction_queue_lock = threading.Lock()
 router = APIRouter(prefix="/books", tags=["books"])
+
+_IMAGE_HEADERS = {
+    # An image never changes under its id.
+    "Cache-Control": "private, max-age=31536000, immutable",
+    # An SVG of a book opened by its address must not run scripts or load anything.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 @router.get("", response_model=list[BookResponse])
@@ -215,6 +224,16 @@ def upload_book(
             kind=book_kind.value,
             subject=book_subject.value if book_subject else None,
         )
+    image_ids = {image.path: str(uuid4()) for image in parsed.images}
+    book.images.extend(
+        BookImage(
+            id=image_ids[image.path],
+            path=image.path,
+            media_type=image.media_type,
+            content=image.content,
+        )
+        for image in parsed.images
+    )
     for parsed_chapter in parsed.chapters:
         chapter = Chapter(
             book=book,
@@ -229,7 +248,7 @@ def upload_book(
                     chapter=chapter,
                     position=parsed_chapter.start_position + offset,
                     text=text,
-                    rich_text=parsed_chapter.rich_text[offset]
+                    rich_text=_with_image_ids(parsed_chapter.rich_text[offset], image_ids)
                     if parsed_chapter.rich_text is not None
                     else None,
                 )
@@ -257,6 +276,23 @@ def upload_book(
         return _upload_response(existing_book, session, reused=True)
 
     return _upload_response(book, session, reused=False)
+
+
+def _with_image_ids(
+    segments: list[dict[str, object]] | None, image_ids: dict[str, str]
+) -> list[dict[str, object]] | None:
+    """Refer to the stored images by id instead of by their path within the EPUB."""
+    if segments is None:
+        return None
+    return [
+        {
+            **{key: value for key, value in segment.items() if key != "image"},
+            "image_id": image_ids[str(segment["image"])],
+        }
+        if "image" in segment
+        else segment
+        for segment in segments
+    ]
 
 
 @router.get("/{book_id}", response_model=BookResponse)
@@ -373,6 +409,24 @@ def get_chapter_content(
         end_position=chapter.end_position,
         paragraphs=list(paragraphs),
     )
+
+
+@router.get("/{book_id}/images/{image_id}", response_class=Response)
+def get_book_image(
+    book_id: str,
+    image_id: str,
+    session: Session = Depends(get_session),
+) -> Response:
+    _require_book(session, book_id)
+    image = session.scalar(
+        select(BookImage).where(BookImage.id == image_id, BookImage.book_id == book_id)
+    )
+    if image is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "image_not_found", "message": "Bild nicht gefunden."},
+        )
+    return Response(content=image.content, media_type=image.media_type, headers=_IMAGE_HEADERS)
 
 
 @router.get("/{book_id}/progress", response_model=ReadingProgressResponse)

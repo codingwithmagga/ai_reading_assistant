@@ -70,6 +70,9 @@ export const readingTypography = {
   },
 };
 
+/** Book images with a transparent background are drawn for white paper. */
+const imagePaper = "#ffffff";
+
 export const spacingUnit = 8;
 
 /** Spacing steps available to style.css, as multiples of the spacing unit. */
@@ -94,6 +97,7 @@ export function cssVariables(mode: ThemeMode): Record<string, string> {
     "--color-border": palette.border,
     "--color-control-border": palette.controlBorder,
     "--color-focus": palette.focus,
+    "--image-paper": imagePaper,
     // The reader sets the measured header height on the lookup sidebar.
     "--lookup-top": "0px",
     ...Object.fromEntries(

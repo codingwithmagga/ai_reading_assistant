@@ -29,6 +29,10 @@ class _Cell:
     colspan: int
     rowspan: int
 
+    @property
+    def has_image(self) -> bool:
+        return any("image" in segment for segment in self.segments)
+
     def placed_at(self, row: int, column: int) -> list[Segment]:
         place: Segment = {"row": row, "column": column}
         if self.is_header:
@@ -56,7 +60,7 @@ def table_paragraphs(
 ) -> list[tuple[str, list[Segment]]]:
     """The text and rich text of each paragraph the table becomes."""
     rows = [row for row in (_cells(tr, cell_segments) for tr in table.find_all("tr")) if row]
-    if not any(cell.text for row in rows for cell in row):
+    if not any(cell.text or cell.has_image for row in rows for cell in row):
         return []
     header_count = next(
         (index for index, row in enumerate(rows) if not all(cell.is_header for cell in row)), 0

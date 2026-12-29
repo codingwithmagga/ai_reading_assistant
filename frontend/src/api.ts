@@ -20,7 +20,12 @@ export {
   rewriteSummaries,
   cancelExtractionJob,
 } from "./api/extraction";
-export { getChapterContent, getReadingProgress, saveReadingProgress } from "./api/reader";
+export {
+  bookImageUrl,
+  getChapterContent,
+  getReadingProgress,
+  saveReadingProgress,
+} from "./api/reader";
 export {
   getBookEntities,
   lookupBookEntity,

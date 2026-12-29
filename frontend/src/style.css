@@ -343,6 +343,52 @@ body {
   white-space: pre;
 }
 
+.reader-text article figure {
+  margin: 0 0 1em;
+}
+
+.reader-text article figcaption {
+  margin-top: 0.4em;
+  font-family: var(--reader-font-family);
+  font-size: calc(var(--reader-font-size) * 0.9);
+  line-height: 1.4;
+}
+
+.book-image {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  vertical-align: middle;
+  cursor: zoom-in;
+}
+
+.book-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.book-image img,
+.book-image-large img {
+  background: var(--image-paper);
+}
+
+/* Shows the image in its own size and scrolls when it is larger than the screen. */
+.book-image-large {
+  display: flex;
+  flex: 1;
+  overflow: auto;
+}
+
+.book-image-large img {
+  flex: none;
+  margin: auto;
+}
+
 .reader-text article .book-table {
   margin: 0 0 1em;
   overflow-x: auto;

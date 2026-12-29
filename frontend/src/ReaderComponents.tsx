@@ -9,6 +9,7 @@ import {
   RichTextSegment,
 } from "./api";
 import { Copy, getEntityTypeLabel } from "./i18n";
+import { BookImage } from "./BookImage";
 import { ErrorNotice } from "./ErrorNotice";
 import { LookupSearchField } from "./LookupSearchField";
 import { EntryLinks } from "./EntryLinks";
@@ -20,7 +21,27 @@ import { notesSinceSummary } from "./summaries";
 import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
 import { visibleAliases } from "./aliasDisplay";
 
-function RichTextSegmentView({ segment }: { segment: RichTextSegment }) {
+/** What the images in a text need besides their segment. */
+interface ImageContext {
+  bookId: string;
+  copy: Copy;
+}
+
+function RichTextSegmentView({
+  segment,
+  bookId,
+  copy,
+}: ImageContext & { segment: RichTextSegment }) {
+  if (segment.image_id) {
+    return (
+      <BookImage
+        bookId={bookId}
+        imageId={segment.image_id}
+        segment={segment}
+        copy={copy}
+      />
+    );
+  }
   let content: ReactNode = segment.text;
   if (segment.sup) {
     content = <sup>{content}</sup>;
@@ -44,6 +65,19 @@ function RichTextSegmentView({ segment }: { segment: RichTextSegment }) {
     content = <strong>{content}</strong>;
   }
   return <>{content}</>;
+}
+
+function RichText({
+  segments,
+  ...images
+}: ImageContext & { segments: RichTextSegment[] }) {
+  return (
+    <>
+      {segments.map((segment, index) => (
+        <RichTextSegmentView key={index} segment={segment} {...images} />
+      ))}
+    </>
+  );
 }
 
 /**
@@ -79,7 +113,10 @@ function groupBy(
   return [...groups.values()];
 }
 
-function BookTable({ segments }: { segments: TableSegment[] }) {
+function BookTable({
+  segments,
+  ...images
+}: ImageContext & { segments: TableSegment[] }) {
   return (
     <table>
       <tbody>
@@ -90,9 +127,7 @@ function BookTable({ segments }: { segments: TableSegment[] }) {
               const CellTag = header ? "th" : "td";
               return (
                 <CellTag key={column} colSpan={colspan} rowSpan={rowspan}>
-                  {cell.map((segment, index) => (
-                    <RichTextSegmentView key={index} segment={segment} />
-                  ))}
+                  <RichText segments={cell} {...images} />
                 </CellTag>
               );
             })}
@@ -128,6 +163,7 @@ export function ReaderContent({
         {chapterContent.title || `${copy.chapter} ${chapterContent.index + 1}`}
       </Typography>
       {chapterContent.paragraphs.map((paragraph) => {
+        const images = { bookId: chapterContent.book_id, copy };
         const paragraphProps = {
           id: `paragraph-${paragraph.position}`,
           "data-reading-position": paragraph.position,
@@ -140,21 +176,32 @@ export function ReaderContent({
         if (table) {
           return (
             <div key={paragraph.id} className="book-table" {...paragraphProps}>
-              <BookTable segments={table} />
+              <BookTable segments={table} {...images} />
             </div>
+          );
+        }
+        const caption = paragraph.rich_text?.filter((segment) => segment.caption);
+        if (caption?.length) {
+          return (
+            <figure key={paragraph.id} {...paragraphProps}>
+              <RichText
+                segments={paragraph.rich_text!.filter((segment) => !segment.caption)}
+                {...images}
+              />
+              <figcaption>
+                <RichText segments={caption} {...images} />
+              </figcaption>
+            </figure>
           );
         }
         const ParagraphTag = isCodeListing(paragraph) ? "pre" : "p";
         return (
           <ParagraphTag key={paragraph.id} {...paragraphProps}>
-            {paragraph.rich_text?.length
-              ? paragraph.rich_text.map((segment, index) => (
-                  <RichTextSegmentView
-                    key={`${paragraph.id}-${index}`}
-                    segment={segment}
-                  />
-                ))
-              : paragraph.text}
+            {paragraph.rich_text?.length ? (
+              <RichText segments={paragraph.rich_text} {...images} />
+            ) : (
+              paragraph.text
+            )}
           </ParagraphTag>
         );
       })}

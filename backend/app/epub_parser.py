@@ -2,6 +2,7 @@ import logging
 import posixpath
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from copy import copy
 from dataclasses import dataclass
 from io import BytesIO
@@ -14,6 +15,14 @@ from ebooklib import ITEM_DOCUMENT, ITEM_STYLE, epub
 from ebooklib.exceptions import EpubException
 
 from app.epub_code_markup import CODE_TAGS, CssRule, mark_styled_code, parse_code_rules
+from app.epub_images import (
+    IMAGE_MEDIA_TYPES,
+    ParsedImage,
+    book_images,
+    image_segment,
+    is_book_image,
+    mark_images,
+)
 from app.epub_tables import is_data_table, table_paragraphs
 
 logger = logging.getLogger(__name__)
@@ -26,9 +35,11 @@ _FONT_OBFUSCATION_ALGORITHMS = {
     "http://ns.adobe.com/pdf/enc#RC",
 }
 _BLOCK_TAGS = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "li"}
+# These start and end a paragraph for the text directly in them.
+_SECTION_TAGS = {"div", "figure", "figcaption"}
 # Text in these tags belongs to the sentence around it.
 _INLINE_TAGS = CODE_TAGS | {
-    "a", "abbr", "b", "big", "cite", "del", "dfn", "em", "font", "i", "ins", "mark", "q",
+    "a", "abbr", "b", "big", "cite", "del", "dfn", "em", "font", "i", "img", "ins", "mark", "q",
     "s", "small", "span", "strike", "strong", "sub", "sup", "u", "var",
 }  # fmt: skip
 _WHITESPACE = re.compile(r"\s+")
@@ -55,6 +66,8 @@ class ParsedBook:
     author: str | None
     language: str | None
     chapters: tuple[ParsedChapter, ...]
+    # Only those the paragraphs show; a segment names its image by path.
+    images: tuple[ParsedImage, ...] = ()
 
     @property
     def paragraph_count(self) -> int:
@@ -149,6 +162,12 @@ def parse_epub(
         )
         for item in book.get_items_of_type(ITEM_STYLE)
     }
+    images = {
+        path: ParsedImage(path, item.media_type, item.get_content())
+        for item in book.get_items()
+        if item.media_type in IMAGE_MEDIA_TYPES and item.get_content()
+        for path in [posixpath.normpath(unquote(item.get_name()))]
+    }
 
     for idref, _linear in book.spine:
         item = book.get_item_with_id(idref)
@@ -157,8 +176,9 @@ def parse_epub(
 
         soup = BeautifulSoup(item.content, "lxml")
         mark_styled_code(soup, _document_rules(soup, item.get_name(), stylesheets))
+        _mark_document_images(soup, item.get_name(), images)
         body = soup.body or soup
-        paragraphs, rich_text, anchors = _extract_paragraphs_and_anchors(body)
+        paragraphs, rich_text, anchors = _extract_paragraphs_and_anchors(body, images)
         if not paragraphs:
             continue
 
@@ -203,7 +223,31 @@ def parse_epub(
         author=author,
         language=_bounded_metadata(language, 32),
         chapters=tuple(parsed_chapters),
+        images=_shown_images(parsed_chapters, images),
     )
+
+
+def _mark_document_images(
+    soup: BeautifulSoup, document_name: str, images: Mapping[str, ParsedImage]
+) -> None:
+    def resolve_path(source: str) -> str | None:
+        reference = _resolve_epub_reference(unquote(document_name), source)
+        return reference[0] if reference is not None else None
+
+    mark_images(soup, images, resolve_path)
+
+
+def _shown_images(
+    chapters: list[ParsedChapter], images: Mapping[str, ParsedImage]
+) -> tuple[ParsedImage, ...]:
+    shown = {
+        segment["image"]
+        for chapter in chapters
+        for segments in chapter.rich_text or ()
+        for segment in segments or ()
+        if "image" in segment
+    }
+    return tuple(image for path, image in images.items() if path in shown)
 
 
 def _document_rules(
@@ -596,6 +640,7 @@ def _bounded_metadata(value: str | None, limit: int) -> str | None:
 
 def _extract_paragraphs_and_anchors(
     body: Tag | BeautifulSoup,
+    images: Mapping[str, ParsedImage],
 ) -> tuple[list[str], list[list[dict[str, object]] | None], dict[str, list[int]]]:
     paragraphs: list[str] = []
     rich_text: list[list[dict[str, object]] | None] = []
@@ -623,16 +668,30 @@ def _extract_paragraphs_and_anchors(
         record_anchors(element)
         for descendant in element.find_all(True):
             record_anchors(descendant, paragraph_index)
-        inline_segments = _extract_inline_segments(element)
+        inline_segments = _extract_inline_segments(element, images)
         if inline_segments is not None:
-            text = "".join(str(segment["text"]) for segment in inline_segments)
+            text = _joined_text(inline_segments)
             if element.name != "pre":
                 text = _normalize_text(text)
         else:
             text = _normalize_text(element.get_text(" ", strip=True))
-        if text:
+        # An image counts without any text, so that it is shown at its own position.
+        if text or any("image" in segment for segment in inline_segments or ()):
             paragraphs.append(text)
             rich_text.append(inline_segments)
+
+    def add_figure(figure: Tag, caption: Tag) -> None:
+        paragraph_index = len(paragraphs)
+        record_anchors(figure)
+        for descendant in figure.find_all(True):
+            record_anchors(descendant, paragraph_index)
+        shown = [image_segment(image, images) for image in book_images(figure)]
+        caption_segments = _extract_block_segments(caption, images)
+        caption_text = _normalize_text(_joined_text(caption_segments))
+        # An alt text often repeats the caption.
+        alt_texts = [alt for image in shown if (alt := str(image["text"])) not in caption_text]
+        paragraphs.append("\n".join([*alt_texts, caption_text]))
+        rich_text.append([*shown, *({**segment, "caption": True} for segment in caption_segments)])
 
     def add_table(table: Tag) -> None:
         caption = table.find("caption")
@@ -643,7 +702,9 @@ def _extract_paragraphs_and_anchors(
         for descendant in table.find_all(True):
             if caption is None or caption not in (descendant, *descendant.parents):
                 record_anchors(descendant, paragraph_index)
-        for text, segments in table_paragraphs(table, _extract_cell_segments):
+        for text, segments in table_paragraphs(
+            table, lambda cell: _extract_block_segments(cell, images)
+        ):
             paragraphs.append(text)
             rich_text.append(segments)
 
@@ -663,6 +724,10 @@ def _extract_paragraphs_and_anchors(
             flush()
             add_table(element)
             return
+        if element.name == "figure" and (caption := _image_caption(element)) is not None:
+            flush()
+            add_figure(element, caption)
+            return
         # A listing inside a list item or quote needs its own paragraph to keep its layout.
         if element.name in _BLOCK_TAGS:
             flush()
@@ -677,7 +742,7 @@ def _extract_paragraphs_and_anchors(
         ):
             inline_run.append(copy(element))
             return
-        if element.name == "div":
+        if element.name in _SECTION_TAGS:
             flush()
         elif element.name not in _INLINE_TAGS:
             inline_run.append(" ")
@@ -685,7 +750,7 @@ def _extract_paragraphs_and_anchors(
         for child in element.children:
             if isinstance(child, (Tag, NavigableString)):
                 visit(child)
-        if element.name == "div":
+        if element.name in _SECTION_TAGS:
             flush()
         elif element.name not in _INLINE_TAGS:
             inline_run.append(" ")
@@ -708,22 +773,49 @@ def _extract_paragraphs_and_anchors(
 def _is_inline(node: PageElement) -> bool:
     if not isinstance(node, Tag):
         return True
-    block_tags = _BLOCK_TAGS | {"div"}
+    block_tags = _BLOCK_TAGS | _SECTION_TAGS
     return node.name not in block_tags and node.find(list(block_tags)) is None
 
 
-def _extract_cell_segments(cell: Tag) -> list[dict[str, object]]:
-    """The segments of a table cell; formatting is kept when the cell is one run of text."""
+def _image_caption(figure: Tag) -> Tag | None:
+    """The caption of a figure that holds nothing else but images, which become one paragraph."""
+    caption = figure.find("figcaption")
+    if caption is None or not caption.get_text(strip=True) or book_images(caption):
+        return None
+    has_other_text = any(
+        string.strip() and not isinstance(string, Comment) and caption not in string.parents
+        for string in figure.find_all(string=True)
+    )
+    return caption if book_images(figure) and not has_other_text else None
+
+
+def _joined_text(segments: list[dict[str, object]]) -> str:
+    """The plain text of the segments; the alt texts of neighboring images stay apart."""
+    text = ""
+    for index, segment in enumerate(segments):
+        if index and "image" in segment and "image" in segments[index - 1]:
+            text += " "
+        text += str(segment["text"])
+    return text
+
+
+def _extract_block_segments(
+    cell: Tag, images: Mapping[str, ParsedImage]
+) -> list[dict[str, object]]:
+    """The segments of a table cell or caption; formatting is kept when it is one run of text."""
     blocks = cell.find_all([*_BLOCK_TAGS, "div", "br"])
     if len(blocks) <= 1 and all(block.name != "br" for block in blocks):
-        segments = _extract_inline_segments(cell)
+        segments = _extract_inline_segments(cell, images)
         if segments is not None:
             return segments
     text = _normalize_text(cell.get_text(" ", strip=True) if blocks else cell.get_text())
-    return [{"text": text}] if text else []
+    shown = [image_segment(image, images) for image in book_images(cell)]
+    return [*([{"text": text}] if text else []), *shown]
 
 
-def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
+def _extract_inline_segments(
+    element: Tag, images: Mapping[str, ParsedImage]
+) -> list[dict[str, object]] | None:
     """Return the formatted segments, or None for text without formatting.
 
     Every segment of a `pre` block is marked as code and keeps its line breaks and
@@ -762,6 +854,9 @@ def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
             if text:
                 append_segment(text, styles)
             return
+        if is_book_image(node):
+            segments.append({**image_segment(node, images), **styles})
+            return
         if node.name in {"script", "style", "img", "svg", "iframe", "object", "form"}:
             return
         if node.name == "br":
@@ -797,13 +892,16 @@ def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
     any_formatting = False
     for segment in segments:
         text = _WHITESPACE.sub(" ", str(segment["text"]))
-        if not text:
+        if not text and "image" not in segment:
             continue
         rich_segment: dict[str, object] = {"text": text}
         for key in ("bold", "italic", "underline", "strike", "code", "sub", "sup"):
             if segment.get(key) is True:
                 rich_segment[key] = True
                 any_formatting = True
+        for key in ("image", "width", "height"):
+            if key in segment:
+                rich_segment[key] = segment[key]
         normalized.append(rich_segment)
 
     if normalized:
@@ -812,10 +910,11 @@ def _extract_inline_segments(element: Tag) -> list[dict[str, object]] | None:
         normalized = [
             segment
             for segment in normalized
-            if str(segment["text"])
+            if str(segment["text"]) or "image" in segment
         ]
 
-    return normalized if any_formatting else None
+    has_image = any("image" in segment for segment in normalized)
+    return normalized if any_formatting or has_image else None
 
 
 def _trim_listing(segments: list[dict[str, object]]) -> list[dict[str, object]]:
@@ -831,7 +930,7 @@ def _trim_listing(segments: list[dict[str, object]]) -> list[dict[str, object]]:
         segment_text = str(segment["text"])
         kept = segment_text[max(start - offset, 0) : max(end - offset, 0)]
         offset += len(segment_text)
-        if kept:
+        if kept or "image" in segment:
             trimmed.append(segment | {"text": kept})
     return trimmed
 

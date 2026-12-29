@@ -105,6 +105,12 @@ export interface RichTextSegment {
   header?: boolean;
   colspan?: number;
   rowspan?: number;
+  /** Set on an image, whose text is its alt text; the size is known for most images. */
+  image_id?: string | null;
+  width?: number | null;
+  height?: number | null;
+  /** The text belongs to the caption below the images of its paragraph. */
+  caption?: boolean;
 }
 
 export interface ChapterContent extends Chapter {

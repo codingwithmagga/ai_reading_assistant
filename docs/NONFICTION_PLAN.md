@@ -170,14 +170,16 @@ UI, and a later switch would have to touch real data.
 
 ## Images and tables
 
-Today no image reaches the app (see Findings). Showing them needs:
+Implemented (#176). Before, no image reached the app (see Findings). Showing them needs:
 
 1. **Keep image data at upload.** Store the images the spine references (only
    image media types from the manifest, within the existing archive limits) in
    a new table `book_images` (book id, manifest path, media type, bytes); the
-   EPUB itself is still not kept. Deleting a book deletes its images; backups
-   include them.
-2. **Image paragraphs.** An `img`, an SVG `image`, or a `figure` becomes its own
+   EPUB itself is still not kept. Deleting a book deletes its images. Automatic
+   backups copy the database with them; the downloaded backup leaves them out like
+   the book text, because its restore needs the EPUB uploaded again.
+2. **Image paragraphs.** An `img`, an SVG `image`, or a `figure` that stands alone
+   (an image within a sentence, listing, or table cell stays there) becomes its own
    paragraph with a position, its text being the `alt` text or the
    `figcaption` (empty text allowed for images only), and a reference to the
    stored image in `rich_text`. Positions shift for books with images, so this
@@ -271,7 +273,7 @@ Each step is a separate pull request with tests, following the TDD rules in
    (done). `parenting` has a section and a synthetic reference book too; it has
    not yet been run with a model or tuned against a real book.
 10. **Images and tables in the reader** (see "Images and tables"; may be split
-    into images first, tables second). Tables are implemented; images are open.
+    into images first, tables second). Implemented, #176.
 11. **Images in notes:** image references in extraction input and facts, the
     "Abbildungen" section on detail pages, then the markers in summaries (see
     "Images in notes"; the markers may follow as their own pull request).

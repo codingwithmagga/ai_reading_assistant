@@ -62,7 +62,11 @@ function isRichTextSegment(value: unknown): value is RichTextSegment {
     isOptionalCount(value.column) &&
     isOptionalBoolean(value.header) &&
     isOptionalCount(value.colspan) &&
-    isOptionalCount(value.rowspan);
+    isOptionalCount(value.rowspan) &&
+    (value.image_id === undefined || isNullableString(value.image_id)) &&
+    isOptionalCount(value.width) &&
+    isOptionalCount(value.height) &&
+    isOptionalBoolean(value.caption);
 }
 function isOptionalCount(value: unknown): boolean {
   return value === undefined || isNullableNonNegativeInteger(value);
