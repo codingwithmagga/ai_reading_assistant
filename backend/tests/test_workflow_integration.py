@@ -32,6 +32,7 @@ class FakeExtractor:
         paragraphs: list[ChapterParagraph],
         known_entities: list[KnownEntity],
         preceding_paragraphs: Sequence[str],
+        author: str | None = None,
     ) -> ExtractionResponse:
         assert chapter_title == "Kapitel Eins"
         assert [paragraph.reference for paragraph in paragraphs] == ["p0", "p1", "p2"]

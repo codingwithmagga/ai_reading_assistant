@@ -79,6 +79,7 @@ def _summarize(
 ):
     return summarizer.summarize_with_usage(
         kind=kind,
+        author="Olaf Eins, Gerd Zwei",
         chapter_title="Zwei",
         chapters=CHAPTERS,
         entities=[ENTITY],
@@ -240,6 +241,7 @@ def test_summary_input_of_a_novel_equals_the_frozen_input() -> None:
 
     request = build_summary_input(
         kind=BookKind.FICTION,
+        author="Olaf Eins",
         chapter_title="Zwei",
         chapters=CHAPTERS,
         entities=[ENTITY],
@@ -306,7 +308,7 @@ def test_nonfiction_entries_keep_the_whole_term_and_the_direction_of_statements(
     assert "Facts of an early chapter" in prompt and "count as much" in prompt
     assert "advises against never joins a list of what the author recommends" in prompt
     assert "not by how recent they are" in prompt
-    assert 'Never switch between "der Autor" and "die Autorin"' in prompt
+    assert '"die Autoren" when book_author names several people' in prompt
 
 
 def test_escaped_paragraph_breaks_become_real_ones() -> None:
@@ -376,3 +378,20 @@ def test_key_points_must_be_null_without_a_chapter_summary() -> None:
 
     assert result.key_points is None
     assert len(responses.requests) == 2
+
+
+@pytest.mark.parametrize(
+    ("kind", "author"),
+    [(BookKind.NONFICTION, "Olaf Eins, Gerd Zwei"), (BookKind.FICTION, None)],
+)
+def test_only_nonfiction_summaries_are_told_the_authors(
+    kind: BookKind, author: str | None
+) -> None:
+    responses = FakeResponses(
+        [VALID if author is None else _nonfiction_answer(key_points=None, chapter_summary=None)]
+    )
+
+    _summarize(_summarizer(responses), kind=kind)
+
+    payload = json.loads(responses.requests[0]["input"][1]["content"])
+    assert payload.get("book_author") == author

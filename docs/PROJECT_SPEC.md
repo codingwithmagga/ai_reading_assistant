@@ -278,7 +278,8 @@ books, what the book says about itself, and people named only as a source get no
 entry, and introductions and conclusions add only what is not yet noted. Names are written as in running text,
 and a term explained by means of another gets a relationship to it. Its first
 fact is its definition in the book's sense; claims and recommendations are
-reported as the author's; and `block_summary` states what the passage explains.
+reported as the author's, or the authors' when the book's metadata names several
+(`book_author`, sent only for non-fiction, also to the summaries); and `block_summary` states what the passage explains.
 The section of `finance` asks for numbers exactly as the book gives them, with
 the period and basis they refer to, for formulas only as the book states them,
 and for recommendations and forecasts as those of the author or the cited

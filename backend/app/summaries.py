@@ -106,6 +106,7 @@ def summarize_chapter(
         try:
             response = summarizer.summarize_with_usage(
                 kind=kind,
+                author=book.author,
                 chapter_title=chapter.title,
                 chapters=chapters,
                 entities=batch,

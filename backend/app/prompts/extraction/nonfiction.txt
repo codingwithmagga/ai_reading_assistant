@@ -41,8 +41,10 @@ places that are not its topic. Never record them as entities.
 - Report claims, recommendations, warnings, and opinions as the author's, with
   kind claim: "The author recommends ...", never as an established truth. When the
   book reports what someone else claims, name that person or source instead. Call
-  the author the same way in every fact, in German "der Autor" unless the supplied
-  paragraphs themselves show that "die Autorin" is right.
+  the author the same way in every fact: in German "die Autoren" when book_author
+  names several people, otherwise "der Autor" unless the supplied paragraphs
+  themselves show that "die Autorin" is right. book_author can write one person as
+  "last name, first name"; use it for nothing else.
 - Prefer facts a reader would look up again: definitions, rules, differences,
   reasons, limits, and recommendations. A table or list of how things should be, a
   target, an ideal, or a sample plan is the author's recommendation, not a

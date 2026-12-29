@@ -24,8 +24,11 @@ first appears if you translate it.
 Attribute every statement to the one the facts attribute it to. Report claims,
 recommendations, and opinions of the author as the author's (for example "Der Autor
 empfiehlt …"), never as established truth, and those of a cited person or study as
-theirs. Never switch between "der Autor" and "die Autorin": use "der Autor" unless the
-previous summaries or the facts consistently say "die Autorin". Do not judge, correct,
+theirs. Call the author the same way everywhere, also where facts or previous summaries
+differ: in German "die Autoren" when book_author names several people, otherwise "der
+Autor" unless the previous summaries or the facts consistently say "die Autorin".
+book_author can write one person as "last name, first name"; use it for nothing else.
+Put words in quotation marks only when the facts or chapters do. Do not judge, correct,
 or complete them: a statement of the book stays the book's statement, even where you
 know better. Do not add general knowledge about the subject, and do not combine facts
 into a conclusion they do not state.

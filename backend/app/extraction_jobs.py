@@ -111,6 +111,7 @@ class ChapterExtractor(Protocol):
         known_entities: list[KnownEntity],
         second_pass: SecondPassContext | None = None,
         preceding_paragraphs: Sequence[str] = (),
+        author: str | None = None,
     ) -> ExtractionResponse: ...
 
 
@@ -703,6 +704,7 @@ def _process_chapters(
                 response = extractor.extract_with_usage(
                     kind=BookKind(book.kind),
                     subject=BookSubject(book.subject) if book.subject else None,
+                    author=book.author,
                     chapter_title=chapter.title,
                     paragraphs=[
                         ChapterParagraph(reference=f"p{index}", text=paragraph.text)
@@ -905,6 +907,7 @@ def _extract_second_pass(
         response = extractor.extract_with_usage(
             kind=BookKind(book.kind),
             subject=BookSubject(book.subject) if book.subject else None,
+            author=book.author,
             chapter_title=chapter.title,
             paragraphs=paragraphs,
             known_entities=known_entities,

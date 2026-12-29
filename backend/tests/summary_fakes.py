@@ -33,6 +33,7 @@ class RecordingSummarizer:
         self,
         *,
         kind: BookKind,
+        author: str | None,
         chapter_title: str | None,
         chapters: list[ChapterContext],
         entities: list[EntitySummaryInput],
@@ -42,6 +43,7 @@ class RecordingSummarizer:
         self.calls.append(
             {
                 "kind": kind,
+                "author": author,
                 "chapter_title": chapter_title,
                 "chapters": chapters,
                 "entities": entities,

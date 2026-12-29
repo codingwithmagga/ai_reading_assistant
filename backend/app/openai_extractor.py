@@ -106,6 +106,7 @@ class OpenAIChapterExtractor:
         known_entities: list[KnownEntity],
         second_pass: SecondPassContext | None = None,
         preceding_paragraphs: Sequence[str] = (),
+        author: str | None = None,
     ) -> ExtractionResponse:
         """Extract a block; with `second_pass` it is the block's second pass.
 
@@ -127,6 +128,7 @@ class OpenAIChapterExtractor:
             output_language=self._settings.app_output_language,
             second_pass=second_pass,
             preceding_paragraphs=preceding_paragraphs,
+            author=author,
         )
         base_input: ResponseInputParam = [
             {"role": "system", "content": system_prompt},
