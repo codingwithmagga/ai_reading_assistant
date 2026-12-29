@@ -216,6 +216,14 @@ navigation boundaries is rejected instead of silently remapping saved data.
   without changing the reading position; tracking stays off until the reader
   returns, continues there (`src/SourceVisitNotice.tsx`), or selects a chapter.
   Selecting a chapter moves the reading position.
+- `src/VolumeVisit.tsx` shows a source passage of an earlier volume. `Reader.tsx`
+  renders it in place of its own page while its `volumeVisit` state is set, so
+  the reader's hooks stay mounted and keep reading position, notes position, and
+  lookup. `src/useVolumePassage.ts` loads the visited volume and never reads or
+  saves its progress. Lookup requests go to the visited book at its last
+  position (selected text: at its own), so the backend scope excludes all later
+  volumes, including the one being read. A note leads to another volume exactly
+  when it carries a `book_id`.
 - `src/useReadingProgress.ts` owns restore scrolling, intersection tracking,
   save debouncing, and queued progress persistence. Only a slow save shows a
   notice, below the text, so reading does not flicker. The page itself scrolls:

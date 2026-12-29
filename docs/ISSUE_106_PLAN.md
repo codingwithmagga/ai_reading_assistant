@@ -33,10 +33,12 @@ the earlier volumes as context. Books without a series behave as before.
 6. **No switch for "include earlier volumes".** Series books always include
    them. Revisit only if reading with the notes of the current volume alone
    turns out to be needed.
-7. **No jump into another volume.** A fact from an earlier volume shows its
-   source excerpt and volume, but "Zur Stelle im Buch" is not offered for it.
-   The reader shows one book, and jumping would have to open another one
-   without changing its saved reading position. Tracked in #108.
+7. **No jump into another volume in the first version.** Added later with #108:
+   "Zur Stelle im Buch" shows the passage of an earlier volume in place of the
+   book being read, without changing any reading position. There is no route for
+   it; the visit is state of the reader (`VolumeVisit.tsx`), which stays mounted
+   and is shown again on return. Lookup during a visit has the scope of the
+   visited volume, completely read.
 
 ## Spoiler rule
 
@@ -132,8 +134,8 @@ labelled with its volume.
   volume show on the card, and books of one series are listed together.
 - Reader: notes of earlier volumes are labelled with the volume (title or number);
   position labels of such entries name the volume, so a position of volume 1 is
-  never mistaken for one of the current book. The source jump is not offered
-  for them. The Markdown and JSON export label the volume.
+  never mistaken for one of the current book. The source jump was not offered
+  for them until #108. The Markdown and JSON export label the volume.
 - Runtime validation of the new optional fields in `src/api/`, UI text in
   German and English.
 
@@ -183,8 +185,6 @@ with a real series is done after step 5.
 - Different characters with the same name in different volumes are merged;
   one character with different names and no shared alias is not. Both can be
   corrected manually since #107.
-- The source passage of an earlier volume cannot be opened from a later one
-  (#108).
 - Changing a volume number after extraction does not rewrite stored notes. Names
   that only came from a volume that is now later can remain in the notes of a
   book (names, never facts). Extracting an earlier volume later does not change

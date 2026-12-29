@@ -274,7 +274,10 @@ API-only so far. While reading volume N, the lookup and the person list also
 show what is known from volumes 1 to N-1, labelled with the volume; an earlier
 volume counts as completely read, later volumes stay hidden. Entries of
 different volumes that share an unambiguous name or alias appear as one entry.
-The source passage of an earlier volume cannot be opened from the current book.
+"Zur Stelle im Buch" / "Jump to passage" also opens the passage of an earlier
+volume. No reading position changes; while you visit it, lookup searches that
+volume and the ones before it, and "Zurück zur Leseposition" / "Back to reading
+position" returns to the book you are reading.
 Chapter overview, events, recap, and the Markdown and JSON export include
 earlier volumes in the same way, labelled with the volume. When a book in a series is
 extracted, the entities of its earlier volumes are offered to the model as

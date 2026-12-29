@@ -40,7 +40,7 @@ export function findFirstVisiblePosition(container: HTMLElement): number | null 
   return Number.isInteger(position) ? position : null;
 }
 
-function scrollToParagraph(position: number, isChapterStart: boolean) {
+export function scrollToParagraph(position: number, isChapterStart: boolean) {
   const target = document.getElementById(`paragraph-${position}`);
   if (target) {
     target.style.scrollMarginTop = `${getHeaderBottom() + RESTORE_GAP_PX}px`;

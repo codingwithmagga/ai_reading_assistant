@@ -21,7 +21,6 @@ export function positionText(
   return volume ? `${volume} · ${text}` : text;
 }
 
-/** The source passage of an earlier volume cannot be opened from the current book. */
 export function isFromEarlierVolume(label: VolumeLabel): boolean {
   return label.series_volume != null;
 }
@@ -33,3 +32,10 @@ export function entryName(copy: Copy, entity: LookupEntitySummary, inSeries: boo
   }
   return `${entity.canonical_name} (${volumeText(copy, entity) ?? copy.currentVolume})`;
 }
+
+/** Opens the passage of a note; its label tells which volume the passage is in. */
+export type JumpToSource = (
+  chapterId: string,
+  position: number,
+  volume: VolumeLabel,
+) => void;

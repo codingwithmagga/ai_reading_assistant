@@ -12,11 +12,11 @@ import {
   MenuItem,
   Tab,
   Tabs,
-  TextField,
   Typography,
 } from "@mui/material";
 
 import { Book, Chapter } from "./api";
+import { ChapterSelect } from "./ChapterSelect";
 import { Copy } from "./i18n";
 import {
   LOOKUP_TOGGLE_ID,
@@ -141,26 +141,12 @@ export function ReaderHeader({
         >
           {book.title}
         </Typography>
-        <TextField
-          select
-          size="small"
-          className="reader-chapter"
-          label={copy.selectChapter}
-          value={selectedChapterId ?? ""}
-          onChange={(event) => {
-            const chapter = chapters.find((item) => item.id === event.target.value);
-            if (chapter) {
-              onChapterChange(chapter);
-            }
-          }}
-          SelectProps={{ native: true }}
-        >
-          {chapters.map((chapter) => (
-            <option key={chapter.id} value={chapter.id}>
-              {chapter.title || `${copy.chapter} ${chapter.index + 1}`}
-            </option>
-          ))}
-        </TextField>
+        <ChapterSelect
+          copy={copy}
+          chapters={chapters}
+          selectedChapterId={selectedChapterId}
+          onSelect={onChapterChange}
+        />
         <ReadingSettingsMenu
           copy={copy}
           settings={readingSettings}

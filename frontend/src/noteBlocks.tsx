@@ -12,7 +12,7 @@ import { Copy } from "./i18n";
 import { NoteFigure } from "./NoteImages";
 import { illustratedParagraphs } from "./summaries";
 import { ExpandedSections } from "./useExpandedSections";
-import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
+import { JumpToSource, positionText, volumeText } from "./volumeLabels";
 
 /** Building blocks shared by the chapter, persons, and events views. */
 
@@ -133,7 +133,7 @@ export function NoteFact({
   /** Omitted where all facts are of the same kind. */
   kind?: FactKind;
   position: number;
-  /** Set for notes of an earlier volume, which cannot be opened from this book. */
+  /** Set for notes of an earlier volume. */
   volume?: VolumeLabel;
   sourceExcerpt: string;
   onJumpToSource: () => void;
@@ -151,11 +151,9 @@ export function NoteFact({
       <details className="source-excerpt">
         <summary>{copy.source}</summary>
         <blockquote>{sourceExcerpt}</blockquote>
-        {!isFromEarlierVolume(volume) && (
-          <Button size="small" variant="outlined" onClick={onJumpToSource}>
-            {copy.jumpToSource}
-          </Button>
-        )}
+        <Button size="small" variant="outlined" onClick={onJumpToSource}>
+          {copy.jumpToSource}
+        </Button>
       </details>
     </li>
   );
@@ -175,7 +173,7 @@ export function RelationshipList({
     start_position: number;
     end_position: number;
   })[];
-  onJumpToSource: (chapterId: string, position: number) => void;
+  onJumpToSource: JumpToSource;
 }) {
   return (
     <ul className="note-list">
@@ -196,12 +194,12 @@ export function RelationshipList({
             <Typography component="span" variant="body2" color="text.secondary">
               · {positionText(copy, relationship, relationship.position)}
             </Typography>
-            {chapter && !isFromEarlierVolume(relationship) && (
+            {chapter && (
               <Button
                 size="small"
                 variant="text"
                 onClick={() =>
-                  onJumpToSource(chapter.id, relationship.position)
+                  onJumpToSource(chapter.id, relationship.position, relationship)
                 }
               >
                 {copy.jumpToSource}

@@ -17,7 +17,7 @@ import { mergeCandidates } from "./mergeCandidates";
 import { ErrorNotice } from "./ErrorNotice";
 import { EntityLinksState } from "./useEntityLinks";
 import { ExpandedSections } from "./useExpandedSections";
-import { positionText, volumeText } from "./volumeLabels";
+import { JumpToSource, positionText, volumeText } from "./volumeLabels";
 import { visibleAliases } from "./aliasDisplay";
 
 /** What the views that list entries share; the notes are filtered by the backend. */
@@ -34,7 +34,7 @@ export interface EntryViewProps {
   entityLinks?: EntityLinksState;
   onRetry: () => void;
   onErrorDismiss: () => void;
-  onJumpToSource: (chapterId: string, position: number) => void;
+  onJumpToSource: JumpToSource;
 }
 
 /** One collapsible section per entry: summary first, facts and corrections behind it. */
@@ -109,7 +109,7 @@ export function EntryList({
                 position={fact.position}
                 volume={fact}
                 sourceExcerpt={fact.source_excerpt}
-                onJumpToSource={() => onJumpToSource(chapter.id, fact.position)}
+                onJumpToSource={() => onJumpToSource(chapter.id, fact.position, fact)}
               />
             ))}
           </ul>

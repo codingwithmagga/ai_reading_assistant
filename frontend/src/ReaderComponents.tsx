@@ -20,7 +20,7 @@ import { EvidenceDetails, SinceSummary, SummaryList } from "./noteBlocks";
 import { EntityLinksState } from "./useEntityLinks";
 import { WholeBookLookupState } from "./useWholeBookLookup";
 import { notesSinceSummary } from "./summaries";
-import { isFromEarlierVolume, positionText, volumeText } from "./volumeLabels";
+import { JumpToSource, positionText, volumeText } from "./volumeLabels";
 import { visibleAliases } from "./aliasDisplay";
 
 /**
@@ -166,10 +166,11 @@ interface NotesPanelProps {
   onLookupClear: () => void;
   onLookupRetry: () => void;
   onLookupSuggestionChosen: (name: string) => void;
-  onJumpToSource: (chapterId: string, position: number) => void;
+  onJumpToSource: JumpToSource;
   /** Manual merge and split; only for a series book and a lookup at the notes position. */
   entityLinks?: EntityLinksState;
-  wholeBook: WholeBookLookupState;
+  /** Omitted while another volume than the book being read is shown. */
+  wholeBook?: WholeBookLookupState;
 }
 
 export function NotesPanel({
@@ -192,7 +193,7 @@ export function NotesPanel({
 }: NotesPanelProps) {
   return (
     <div className="notes-panel">
-      {wholeBook.available && (
+      {wholeBook?.available && (
         <WholeBookLookupSwitch copy={copy} wholeBook={wholeBook} />
       )}
       <form className="lookup-form" onSubmit={onLookupSubmit}>
@@ -407,7 +408,7 @@ function LookupFactList({
 }: {
   copy: Copy;
   facts: LookupFact[];
-  onJumpToSource: (chapterId: string, position: number) => void;
+  onJumpToSource: JumpToSource;
 }) {
   return (
     <ul className="fact-list">
@@ -422,15 +423,13 @@ function LookupFactList({
           <details className="source-excerpt">
             <summary>{copy.source}</summary>
             <blockquote>{fact.source_excerpt}</blockquote>
-            {!isFromEarlierVolume(fact) && (
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => onJumpToSource(fact.chapter_id, fact.position)}
-              >
-                {copy.jumpToSource}
-              </Button>
-            )}
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => onJumpToSource(fact.chapter_id, fact.position, fact)}
+            >
+              {copy.jumpToSource}
+            </Button>
           </details>
         </li>
       ))}
