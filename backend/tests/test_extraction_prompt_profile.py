@@ -126,6 +126,19 @@ def test_finance_prompt_keeps_numbers_exact_and_advice_the_authors() -> None:
         assert rule in prompt
 
 
+def test_parenting_prompt_keeps_ages_and_leaves_advice_to_the_book() -> None:
+    prompt = " ".join(extraction_system_prompt(BookKind.NONFICTION, BookSubject.PARENTING).split())
+
+    for rule in (
+        "Name the age or stage of development a statement applies to",
+        "in the order the book gives them",
+        "A child, parent, or family that only serves as an example is no entity",
+        "Never turn a connection the book reports into a cause",
+        "never add advice, a warning, a diagnosis, or a reassurance of your own",
+    ):
+        assert rule in prompt
+
+
 def test_output_shape_of_nonfiction_asks_for_no_story() -> None:
     shape = json.loads(_programming_input())["required_output_shape"]
 

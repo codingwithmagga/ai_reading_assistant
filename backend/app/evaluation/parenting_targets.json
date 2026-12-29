@@ -1,0 +1,28 @@
+{
+  "description": "Target notes for the synthetic book about raising children, with invented terms. Positions are 0-based paragraph positions of the uploaded book; each chapter's title is its first paragraph. The child Jonte, stuffed animals, and night lights are left out on purpose: they only illustrate or are assumed to be known, so they count as entities not in the targets.",
+  "entities": [
+    {"key": "nebelphase", "names": [{"name": "Nebelphase", "at": {"position": 1}}]},
+    {"key": "winkelstein", "names": [{"name": "Winkelstein", "at": {"position": 2}}]},
+    {"key": "zwei_laternen_gespraech", "names": [{"name": "Zwei-Laternen-Gespräch", "at": {"position": 8}}]},
+    {"key": "esbeck", "names": [{"name": "Runa Esbeck", "at": {"position": 14}}, {"name": "Esbeck", "at": {"position": 14}}]},
+    {"key": "langer_flur", "names": [{"name": "Der lange Flur", "at": {"position": 14}}]},
+    {"key": "brandvik", "names": [{"name": "Ole Brandvik", "at": {"position": 17}}, {"name": "Brandvik", "at": {"position": 17}}]}
+  ],
+  "facts": [
+    {"entity": "nebelphase", "at": {"position": 1}, "keywords": ["endgültig"]},
+    {"entity": "nebelphase", "at": {"position": 1}, "keywords": ["14.", "18. Monat"]},
+    {"entity": "winkelstein", "at": {"position": 2}, "keywords": ["Abschied"]},
+    {"entity": "winkelstein", "at": {"position": 3}, "keywords": ["Minuten"]},
+    {"entity": "winkelstein", "at": {"position": 4}, "keywords": ["drei Jahren"]},
+    {"entity": "nebelphase", "at": {"position": 5}, "keywords": ["davon"]},
+    {"entity": "zwei_laternen_gespraech", "at": {"position": 8}, "keywords": ["Gefühl", "Grenze", "Lösung"]},
+    {"entity": "zwei_laternen_gespraech", "at": {"position": 9}, "keywords": ["Turm"]},
+    {"entity": "zwei_laternen_gespraech", "at": {"position": 10}, "keywords": ["ruhig"]},
+    {"entity": "zwei_laternen_gespraech", "at": {"position": 11}, "keywords": ["unter drei Jahren"]},
+    {"entity": "zwei_laternen_gespraech", "at": {"position": 12}, "keywords": ["Belohnung"]},
+    {"entity": "nebelphase", "at": {"position": 15}, "keywords": ["64", "41"]},
+    {"entity": "nebelphase", "at": {"position": 16}, "keywords": ["Arbeitszeiten"]},
+    {"entity": "nebelphase", "at": {"position": 17}, "keywords": ["Brandvik", "Temperament"]},
+    {"entity": "nebelphase", "at": {"position": 18}, "keywords": ["Satz"]}
+  ]
+}

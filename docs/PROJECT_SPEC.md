@@ -116,7 +116,7 @@ Monorepo structure:
 
 - `books`: id, title, author, language, created_at, status
   (`uploaded|parsing|extracting|ready|error`), source_hash, kind
-  (`fiction|nonfiction`, default `fiction`), subject (`programming|finance`;
+  (`fiction|nonfiction`, default `fiction`), subject (`programming|finance|parenting`;
   required for non-fiction, `null` for fiction; the list lives in the
   `BookSubject` enum). Both are plain added columns, so existing books are
   fiction; a CHECK keeps kind and subject consistent. See `NONFICTION_PLAN.md`.
@@ -280,9 +280,13 @@ reported as the author's; and `block_summary` states what the passage explains.
 The section of `finance` asks for numbers exactly as the book gives them, with
 the period and basis they refer to, for formulas only as the book states them,
 and for recommendations and forecasts as those of the author or the cited
-source, without any advice of its own.
-Both subjects, `programming` and `finance`, have a section. For a subject added
-without one, extraction work for its books is refused: `POST
+source, without any advice of its own. The section of `parenting` asks for the
+age or stage of development a statement applies to, for methods with their steps
+in the book's order, for findings of a study kept apart from the author's own
+experience, and for no entries of children who only serve as examples; it adds no
+advice, warning, or diagnosis either.
+All subjects, `programming`, `finance`, and `parenting`, have a section. For a
+subject added without one, extraction work for its books is refused: `POST
 /books/{id}/extraction-jobs`, `/re-extraction` (also with a new `kind` and
 `subject`, before anything is discarded), `.../resume`, and `.../retry-skipped`
 answer HTTP 409 `book_kind_not_supported`, and a worker that meets such a book

@@ -1,0 +1,39 @@
+{
+  "identifier": "reading-assistant-reference-parenting-book",
+  "title": "Zwei Laternen am Abend",
+  "author": "AI Reading Assistant (synthetisches Referenzbuch)",
+  "language": "de",
+  "chapters": [
+    {
+      "title": "Abschied am Morgen",
+      "paragraphs": [
+        "Die Nebelphase ist die Zeit, in der ein Kind jeden Abschied für endgültig hält. Sie beginnt meist zwischen dem 14. und dem 18. Monat und dauert etwa ein halbes Jahr.",
+        "Der Winkelstein ist ein glatter Stein, den das Kind beim Abschied in die Hand bekommt und beim Wiedersehen zurückgibt.",
+        "Der dreijährige Jonte weinte jeden Morgen an der Tür. Seit er einen Winkelstein in der Tasche trug, beruhigte er sich nach wenigen Minuten.",
+        "Einen Winkelstein sollten Kinder erst ab drei Jahren bekommen, denn jüngere stecken ihn in den Mund.",
+        "Ich rate davon ab, sich während der Nebelphase heimlich davonzuschleichen, weil das Kind danach noch genauer aufpasst, ob jemand geht.",
+        "Ein Kuscheltier oder ein Nachtlicht kennt ohnehin fast jede Familie."
+      ]
+    },
+    {
+      "title": "Wenn die Wut kommt",
+      "paragraphs": [
+        "Das Zwei-Laternen-Gespräch hilft nach einem Wutanfall. Zuerst benennt der Erwachsene das Gefühl des Kindes, danach die Grenze, und erst zum Schluss suchen beide eine Lösung.",
+        "„Du bist wütend, weil der Turm umgefallen ist. Hauen lasse ich nicht zu. Was brauchst du jetzt?“",
+        "Das Gespräch wirkt nur, wenn das Kind schon wieder ruhig atmet. Mitten im Wutanfall hört es nicht zu.",
+        "Für Kinder unter drei Jahren ist es nicht gedacht; ihnen genügt der erste Schritt.",
+        "Das Zwei-Laternen-Gespräch ist keine Belohnung: Das Kind bekommt am Ende nicht, worum es gestritten hat."
+      ]
+    },
+    {
+      "title": "Was die Forschung sagt",
+      "paragraphs": [
+        "Die Psychologin Runa Esbeck beschrieb die Nebelphase 1987 in ihrem Buch „Der lange Flur“.",
+        "Esbeck beobachtete 64 Kinder über zwei Jahre. Bei 41 von ihnen endete die Nebelphase früher, wenn der Abschied jeden Tag gleich ablief.",
+        "Ob der gleiche Ablauf die Ursache war, ließ Esbeck offen, denn diese Familien hatten auch regelmäßigere Arbeitszeiten.",
+        "Der Kinderarzt Ole Brandvik widerspricht ihr: Er hält die Nebelphase für eine Frage des Temperaments und nicht des Alters.",
+        "Ich empfehle, ein Kind in der Nebelphase immer mit demselben Satz zu verabschieden."
+      ]
+    }
+  ]
+}

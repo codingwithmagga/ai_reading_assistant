@@ -13,12 +13,14 @@ class ReferenceName(StrEnum):
     NOVEL = "novel"
     PROGRAMMING = "programming"
     FINANCE = "finance"
+    PARENTING = "parenting"
 
 
 _FILES = {
     ReferenceName.NOVEL: ("reference_book.json", "reference_targets.json"),
     ReferenceName.PROGRAMMING: ("programming_book.json", "programming_targets.json"),
     ReferenceName.FINANCE: ("finance_book.json", "finance_targets.json"),
+    ReferenceName.PARENTING: ("parenting_book.json", "parenting_targets.json"),
 }
 
 
