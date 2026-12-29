@@ -1,10 +1,11 @@
-"""A non-fiction book states definitions and connections again; the notes should not."""
+"""A book states connections, and non-fiction also definitions, again; the notes should not."""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.entity_resolution import known_entities_at_position
-from app.models import Book, Relationship
+from app.entity_resolution import known_entities_at_position, persist_block_extraction
+from app.extraction_schemas import ChapterExtraction
+from app.models import Book, Chapter, Paragraph, Relationship
 from tests.test_preceding_text import EMPTY_ANSWER, _create_book, _run
 
 TEXTS = [
@@ -100,11 +101,39 @@ def test_a_repeated_relationship_of_nonfiction_is_stored_once(session: Session) 
     assert ("ergänzt", 3) in stored
 
 
-def test_a_novel_keeps_its_relationships_and_context(session: Session) -> None:
+def test_a_repeated_relationship_of_a_novel_is_stored_once(session: Session) -> None:
     book = _create_book(session, [TEXTS])
-    later = [_relationship("Risikoschutz", "Vorsorge", "Teil von")]
+    later = [
+        _relationship("Risikoschutz", "Vorsorge", "teil von"),
+        _relationship("Risikoschutz", "Vorsorge", "Gegner von"),
+        _relationship("Vorsorge", "Risikoschutz", "Teil von"),
+    ]
 
     _first, second = _run(session, book, _answers("group", "description", later))
 
-    assert _stored(session, book) == [("Teil von", 1), ("Teil von", 3)]
+    assert _stored(session, book) == [("Teil von", 1), ("Gegner von", 3), ("Teil von", 3)]
     assert all("definitions" not in entry for entry in second["known_entities"])
+
+
+def test_a_relationship_found_earlier_than_the_stored_one_is_kept(session: Session) -> None:
+    book = _create_book(session, [TEXTS])
+    _run(session, book, _answers("group", "description", []))
+    stored = session.scalars(select(Relationship)).one()
+    stored.position = 3
+    session.commit()
+    chapter = session.scalars(select(Chapter)).one()
+    paragraphs = list(session.scalars(select(Paragraph).order_by(Paragraph.position)))[:1]
+    answer = {
+        **EMPTY_ANSWER,
+        "relationships": [_relationship("Risikoschutz", "Vorsorge", "Teil von")],
+    }
+
+    persist_block_extraction(
+        session,
+        book=book,
+        chapter=chapter,
+        paragraphs=paragraphs,
+        extraction=ChapterExtraction.model_validate(answer),
+    )
+
+    assert _stored(session, book) == [("Teil von", 0), ("Teil von", 3)]
