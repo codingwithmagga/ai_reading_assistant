@@ -53,11 +53,14 @@ def build_epub() -> bytes:
 
 def rewrite_epub(content: bytes, replacements: dict[str, bytes]) -> bytes:
     output = BytesIO()
-    with ZipFile(BytesIO(content)) as source, ZipFile(
-        output,
-        mode="w",
-        compression=ZIP_DEFLATED,
-    ) as target:
+    with (
+        ZipFile(BytesIO(content)) as source,
+        ZipFile(
+            output,
+            mode="w",
+            compression=ZIP_DEFLATED,
+        ) as target,
+    ):
         for item in source.infolist():
             target.writestr(
                 item.filename,
@@ -92,11 +95,14 @@ def build_navigation_epub(
 
 def add_encryption_metadata(content: bytes) -> bytes:
     output = BytesIO()
-    with ZipFile(BytesIO(content)) as source, ZipFile(
-        output,
-        mode="w",
-        compression=ZIP_DEFLATED,
-    ) as target:
+    with (
+        ZipFile(BytesIO(content)) as source,
+        ZipFile(
+            output,
+            mode="w",
+            compression=ZIP_DEFLATED,
+        ) as target,
+    ):
         for item in source.infolist():
             target.writestr(item.filename, source.read(item.filename))
         target.writestr(
@@ -124,9 +130,7 @@ def test_parser_follows_spine_and_assigns_contiguous_positions() -> None:
         (3, 4),
     ]
     paragraphs = [
-        (chapter.index, text)
-        for chapter in parsed.chapters
-        for text in chapter.paragraphs
+        (chapter.index, text) for chapter in parsed.chapters for text in chapter.paragraphs
     ]
     assert paragraphs == [
         (0, "Zweites Kapitel"),
@@ -167,8 +171,7 @@ def test_parser_uses_nested_epub_navigation_and_splits_spine_documents() -> None
     parsed = parse_epub(build_navigation_epub(navigation=navigation))
 
     assert [
-        (chapter.title, chapter.start_position, chapter.end_position)
-        for chapter in parsed.chapters
+        (chapter.title, chapter.start_position, chapter.end_position) for chapter in parsed.chapters
     ] == [
         ("Erster Teil", 0, 1),
         ("Abschnitt Eins", 2, 3),
@@ -207,8 +210,7 @@ def test_parser_reads_epub2_ncx_when_epub3_navigation_is_unavailable() -> None:
     parsed = parse_epub(content)
 
     assert [
-        (chapter.title, chapter.start_position, chapter.end_position)
-        for chapter in parsed.chapters
+        (chapter.title, chapter.start_position, chapter.end_position) for chapter in parsed.chapters
     ] == [
         ("Teil Eins", 0, 1),
         ("Kapitel Eins", 2, 5),
@@ -407,8 +409,7 @@ def test_parser_keeps_a_code_listing_nested_in_another_block(wrapper: str) -> No
 
 def test_parser_keeps_formatted_text_around_a_nested_code_listing() -> None:
     chapter = parse_body(
-        '<ol><li>Nutze <code>print</code>:<pre>a:\n    b</pre>'
-        'und <b>f</b>oo.<br/>Ende.</li></ol>'
+        "<ol><li>Nutze <code>print</code>:<pre>a:\n    b</pre>und <b>f</b>oo.<br/>Ende.</li></ol>"
     )
 
     assert chapter.paragraphs == ("Nutze print:", "a:\n    b", "und foo. Ende.")
@@ -627,13 +628,19 @@ def test_parser_splits_a_long_table_and_repeats_its_header() -> None:
 @pytest.mark.parametrize(
     ("body", "paragraphs"),
     [
-        ("<table><tr><td><p>Links.</p></td><td><p>Rechts.</p></td></tr></table>",
-         ("Links.", "Rechts.")),
-        ("<table><tr><td><p>Eins.</p></td></tr><tr><td><p>Zwei.</p></td></tr></table>",
-         ("Eins.", "Zwei.")),
-        ("<table><tr><td>1</td><td><pre>a()</pre></td></tr>"
-         "<tr><td>2</td><td><pre>b()</pre></td></tr></table>",
-         ("1", "a()", "2", "b()")),
+        (
+            "<table><tr><td><p>Links.</p></td><td><p>Rechts.</p></td></tr></table>",
+            ("Links.", "Rechts."),
+        ),
+        (
+            "<table><tr><td><p>Eins.</p></td></tr><tr><td><p>Zwei.</p></td></tr></table>",
+            ("Eins.", "Zwei."),
+        ),
+        (
+            "<table><tr><td>1</td><td><pre>a()</pre></td></tr>"
+            "<tr><td>2</td><td><pre>b()</pre></td></tr></table>",
+            ("1", "a()", "2", "b()"),
+        ),
     ],
 )
 def test_parser_reads_a_layout_table_as_text(body: str, paragraphs: tuple[str, ...]) -> None:

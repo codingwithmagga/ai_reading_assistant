@@ -50,18 +50,24 @@ def _book_with_explained_chapter(session: Session, kind: BookKind) -> Book:
     session.flush()
     session.add(
         Fact(
-            book_id=book.id, entity_id=term.id, chapter_id=chapter.id, position=0,
-            text="Ein Hebel ist ein drehbarer Stab.", source_excerpt="Marta", kind=fact_kind,
+            book_id=book.id,
+            entity_id=term.id,
+            chapter_id=chapter.id,
+            position=0,
+            text="Ein Hebel ist ein drehbarer Stab.",
+            source_excerpt="Marta",
+            kind=fact_kind,
         )
     )
     for block_index, narration in enumerate(KEY_POINTS):
         session.add(
             ExtractionCheckpoint(
-                job_id=job.id, chapter_index=0, block_index=block_index,
-                first_paragraph_position=block_index, paragraph_count=1,
-                result_json=EMPTY.model_copy(
-                    update={"block_summary": narration}
-                ).model_dump_json(),
+                job_id=job.id,
+                chapter_index=0,
+                block_index=block_index,
+                first_paragraph_position=block_index,
+                paragraph_count=1,
+                result_json=EMPTY.model_copy(update={"block_summary": narration}).model_dump_json(),
             )
         )
     session.commit()
@@ -100,9 +106,9 @@ def test_novel_chapter_stores_no_key_points(session: Session) -> None:
     assert summarizer.calls[0]["kind"] is BookKind.FICTION
     assert session.scalars(select(ChapterSummary)).one().key_points is None
     # SQL NULL, not the JSON value null.
-    assert session.scalar(
-        text("SELECT count(*) FROM chapter_summaries WHERE key_points IS NULL")
-    ) == 1
+    assert (
+        session.scalar(text("SELECT count(*) FROM chapter_summaries WHERE key_points IS NULL")) == 1
+    )
 
 
 def _uploaded_book(
@@ -113,13 +119,18 @@ def _uploaded_book(
         chapter = session.scalars(
             select(Chapter).where(Chapter.book_id == book_id).order_by(Chapter.index)
         ).first()
-        session.add_all([
-            ChapterSummary(
-                book_id=book_id, chapter_id=chapter.id, position=chapter.end_position,
-                text="Das Kapitel erklärt Hebel.", key_points=key_points,
-            ),
-            SummaryCheckpoint(book_id=book_id, chapter_id=chapter.id),
-        ])
+        session.add_all(
+            [
+                ChapterSummary(
+                    book_id=book_id,
+                    chapter_id=chapter.id,
+                    position=chapter.end_position,
+                    text="Das Kapitel erklärt Hebel.",
+                    key_points=key_points,
+                ),
+                SummaryCheckpoint(book_id=book_id, chapter_id=chapter.id),
+            ]
+        )
         session.commit()
 
 
@@ -184,18 +195,25 @@ def test_migration_keeps_existing_chapter_summaries(
     command.upgrade(config, "0022_second_extraction_pass")
     engine = create_database_engine(get_settings().database_url)
     with engine.begin() as connection:
-        connection.execute(text(
-            "INSERT INTO books (id, title, source_hash, status, created_at) "
-            f"VALUES ('book', 'Buch', '{'a' * 64}', 'ready', '2026-01-01')"
-        ))
-        connection.execute(text(
-            'INSERT INTO chapters (id, book_id, "index", start_position, end_position) '
-            "VALUES ('chapter', 'book', 0, 0, 1)"
-        ))
-        connection.execute(text(
-            "INSERT INTO chapter_summaries (id, book_id, chapter_id, position, text, created_at) "
-            "VALUES ('summary', 'book', 'chapter', 1, 'Kapitel.', '2026-01-01')"
-        ))
+        connection.execute(
+            text(
+                "INSERT INTO books (id, title, source_hash, status, created_at) "
+                f"VALUES ('book', 'Buch', '{'a' * 64}', 'ready', '2026-01-01')"
+            )
+        )
+        connection.execute(
+            text(
+                'INSERT INTO chapters (id, book_id, "index", start_position, end_position) '
+                "VALUES ('chapter', 'book', 0, 0, 1)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO chapter_summaries "
+                "(id, book_id, chapter_id, position, text, created_at) "
+                "VALUES ('summary', 'book', 'chapter', 1, 'Kapitel.', '2026-01-01')"
+            )
+        )
 
     command.upgrade(config, "0023_chapter_key_points")
 

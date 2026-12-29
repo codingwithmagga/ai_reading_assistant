@@ -115,9 +115,7 @@ def _stored_positions(session: Session) -> list[int]:
 
 
 def _references(*texts: str) -> list[ChapterParagraph]:
-    return [
-        ChapterParagraph(reference=f"p{index}", text=text) for index, text in enumerate(texts)
-    ]
+    return [ChapterParagraph(reference=f"p{index}", text=text) for index, text in enumerate(texts)]
 
 
 @pytest.mark.parametrize(
@@ -129,9 +127,7 @@ def _references(*texts: str) -> list[ChapterParagraph]:
     ],
 )
 def test_reference_check_finds_known_aliases(texts: tuple[str, ...], reference: str) -> None:
-    checked = validate_chapter_references(
-        _answer(), _references(*texts), known_entities=KNOWN
-    )
+    checked = validate_chapter_references(_answer(), _references(*texts), known_entities=KNOWN)
 
     assert [item.paragraph_ref for item in checked.relationships] == [reference]
 
@@ -153,8 +149,10 @@ def test_reference_check_finds_an_alias_of_the_same_answer() -> None:
         # A name two entities share is evidence for neither.
         (
             "Jonas winkte.",
-            [*KNOWN, KnownEntity(canonical_name="Jonas Weber", entity_type="person",
-                                 aliases=["Jonas"])],
+            [
+                *KNOWN,
+                KnownEntity(canonical_name="Jonas Weber", entity_type="person", aliases=["Jonas"]),
+            ],
         ),
     ],
 )

@@ -17,9 +17,7 @@ LONG_TEXT = "Marta kommt herein. " * 30
 EMPTY = {"entities": [], "aliases": [], "facts": [], "relationships": []}
 WITH_FACT = {
     **EMPTY,
-    "entities": [
-        {"canonical_name": "Marta", "entity_type": "person", "first_mention_ref": "p0"}
-    ],
+    "entities": [{"canonical_name": "Marta", "entity_type": "person", "first_mention_ref": "p0"}],
     "facts": [
         {
             "entity_name": "Marta",
@@ -38,9 +36,7 @@ def enabled_logger(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(logging.getLogger("app.openai_extractor"), "disabled", False)
 
 
-def _extract(
-    outputs: list[dict | str], *, text: str = LONG_TEXT, second_pass: bool = False
-):
+def _extract(outputs: list[dict | str], *, text: str = LONG_TEXT, second_pass: bool = False):
     responses = FakeResponses(
         [output if isinstance(output, str) else json.dumps(output) for output in outputs]
     )
@@ -54,9 +50,7 @@ def _extract(
         paragraphs=[ChapterParagraph(reference="p0", text=text)],
         known_entities=[],
         second_pass=(
-            SecondPassContext(
-                already_extracted_facts=[], uncovered_references=frozenset({"p0"})
-            )
+            SecondPassContext(already_extracted_facts=[], uncovered_references=frozenset({"p0"}))
             if second_pass
             else None
         ),

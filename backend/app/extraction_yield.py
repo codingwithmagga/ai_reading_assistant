@@ -82,9 +82,7 @@ class KindYield(BaseModel):
 
     @model_validator(mode="after")
     def _misses_are_missing_evidence_drops(self) -> Self:
-        if sum(self.evidence_missing.values()) > self.dropped.get(
-            DropReason.EVIDENCE_MISSING, 0
-        ):
+        if sum(self.evidence_missing.values()) > self.dropped.get(DropReason.EVIDENCE_MISSING, 0):
             raise ValueError("More classified misses than evidence_missing drops.")
         return self
 
@@ -151,10 +149,7 @@ class ExtractionYield(BaseModel):
 
     def __add__(self, other: "ExtractionYield") -> "ExtractionYield":
         return ExtractionYield(
-            **{
-                kind.value: mine + other.kinds()[kind]
-                for kind, mine in self.kinds().items()
-            }
+            **{kind.value: mine + other.kinds()[kind] for kind, mine in self.kinds().items()}
         )
 
 
@@ -207,9 +202,7 @@ def _is_near_match(needle: str, text: str) -> bool:
         return False
     min_run = min(NEAR_MATCH_MIN_RUN, len(needle_words))
     matcher = SequenceMatcher(None, needle_words, re.findall(r"\w+", text), autojunk=False)
-    matched = sum(
-        block.size for block in matcher.get_matching_blocks() if block.size >= min_run
-    )
+    matched = sum(block.size for block in matcher.get_matching_blocks() if block.size >= min_run)
     return matched >= NEAR_MATCH_SHARE * len(needle_words)
 
 

@@ -19,9 +19,7 @@ def upgrade() -> None:
     )
     op.add_column(
         "extraction_checkpoints",
-        sa.Column(
-            "second_pass_skipped", sa.Boolean(), nullable=False, server_default=sa.false()
-        ),
+        sa.Column("second_pass_skipped", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
 
 

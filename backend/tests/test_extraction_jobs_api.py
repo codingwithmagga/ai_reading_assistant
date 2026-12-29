@@ -22,9 +22,7 @@ def test_background_error_logs_safe_diagnostic_location(
     def fail_with_sensitive_details(session: Session, job_id: str) -> None:
         raise ValueError("private source text and fake-secret")
 
-    monkeypatch.setattr(
-        "app.books.SessionLocal", lambda: Session(client.app.state.test_engine)
-    )
+    monkeypatch.setattr("app.books.SessionLocal", lambda: Session(client.app.state.test_engine))
     monkeypatch.setattr("app.books.process_extraction_job", fail_with_sensitive_details)
     monkeypatch.setattr("app.books.logger.disabled", False)
     with caplog.at_level(logging.ERROR, logger="app.books"):
@@ -224,18 +222,29 @@ def test_starting_over_extracted_chapters_is_refused(client: TestClient) -> None
         )
         session.add(
             Chapter(
-                book_id=book_id, index=first_index + 1, title="Second",
-                start_position=3, end_position=3,
+                book_id=book_id,
+                index=first_index + 1,
+                title="Second",
+                start_position=3,
+                end_position=3,
             )
         )
         job = Job(
-            book_id=book_id, type="extraction", status="completed",
-            min_chapter_index=first_index, max_chapter_index=None,
+            book_id=book_id,
+            type="extraction",
+            status="completed",
+            min_chapter_index=first_index,
+            max_chapter_index=None,
         )
         job.extraction_checkpoints.append(
             ExtractionCheckpoint(
-                chapter_index=first_index + 1, block_index=0, first_paragraph_position=3,
-                paragraph_count=1, result_json="{}", input_tokens=0, output_tokens=0,
+                chapter_index=first_index + 1,
+                block_index=0,
+                first_paragraph_position=3,
+                paragraph_count=1,
+                result_json="{}",
+                input_tokens=0,
+                output_tokens=0,
             )
         )
         session.add(job)

@@ -308,9 +308,7 @@ def export_book_notes(
                 **linked_summary(group[0]).model_dump(),
                 aliases=_linked_aliases(group),
                 summaries=_group_summaries(group, summaries),
-                facts=[
-                    fact for member in group for fact in facts_by_entity[member.entity.id]
-                ],
+                facts=[fact for member in group for fact in facts_by_entity[member.entity.id]],
             )
             for group in groups
         ],
@@ -375,9 +373,7 @@ def _summary_response(
     )
 
 
-def _entity_summaries(
-    session: Session, scopes: list[VolumeScope]
-) -> dict[str, SummaryResponse]:
+def _entity_summaries(session: Session, scopes: list[VolumeScope]) -> dict[str, SummaryResponse]:
     """The latest summary at each scope's position limit, keyed by entity id."""
     responses = {}
     for scope in scopes:
@@ -408,9 +404,7 @@ def _entity_summaries(
 def _story_summaries(session: Session, scopes: list[VolumeScope]) -> list[SummaryResponse]:
     responses = []
     for scope in scopes:
-        latest = latest_story_summary(
-            session, book_id=scope.book_id, position=scope.max_position
-        )
+        latest = latest_story_summary(session, book_id=scope.book_id, position=scope.max_position)
         if latest is not None:
             responses.append(_summary_response(*latest, scope))
     return responses
@@ -544,20 +538,14 @@ def _primary_summaries(
     groups: list[list[ScopedEntity]],
 ) -> dict[str, LookupEntitySummaryResponse]:
     """Every entity id mapped to the summary of the entry it is linked into."""
-    return {
-        member.entity.id: linked_summary(group[0]) for group in groups for member in group
-    }
+    return {member.entity.id: linked_summary(group[0]) for group in groups for member in group}
 
 
-def _fact_images(
-    session: Session, scopes: list[VolumeScope]
-) -> dict[str, NoteImageResponse]:
+def _fact_images(session: Session, scopes: list[VolumeScope]) -> dict[str, NoteImageResponse]:
     """The image of each fact that has one within its scope's position limit."""
     images = {}
     for scope in scopes:
-        paragraphs = get_fact_images(
-            session, book_id=scope.book_id, position=scope.max_position
-        )
+        paragraphs = get_fact_images(session, book_id=scope.book_id, position=scope.max_position)
         segments = get_image_segments(
             session,
             book_id=scope.book_id,

@@ -5,6 +5,7 @@ Revises: 0019_book_kind_and_subject
 Create Date: 2026-12-17
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

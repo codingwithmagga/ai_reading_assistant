@@ -235,9 +235,7 @@ def test_second_pass_counts_its_tokens_and_items_separately(session: Session) ->
     # The fake client reports 12 input and 5 output tokens per request.
     assert (checkpoint.input_tokens, checkpoint.output_tokens) == (24, 10)
     first = ExtractionYield.model_validate_json(cast(str, checkpoint.item_yield_json))
-    second = ExtractionYield.model_validate_json(
-        cast(str, checkpoint.second_pass_item_yield_json)
-    )
+    second = ExtractionYield.model_validate_json(cast(str, checkpoint.second_pass_item_yield_json))
     assert first.kinds()[ItemKind.FACT].kept == 1
     assert second.kinds()[ItemKind.FACT].kept == 1
     report = format_book_yield(book_extraction_yield(session, book.id))

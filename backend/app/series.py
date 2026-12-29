@@ -37,9 +37,7 @@ def _require_book(session: Session, book_id: str) -> Book:
 
 def _require_free_name(session: Session, name: str, *, own_id: str | None = None) -> None:
     taken = {
-        series.name.casefold()
-        for series in session.scalars(select(Series))
-        if series.id != own_id
+        series.name.casefold() for series in session.scalars(select(Series)) if series.id != own_id
     }
     if name.casefold() in taken:
         raise _error(409, "series_name_taken", "Eine Reihe mit diesem Namen existiert bereits.")
@@ -59,9 +57,7 @@ def list_series(session: Session = Depends(get_session)) -> list[Series]:
 
 
 @router.post("/series", response_model=SeriesResponse, status_code=201)
-def create_series(
-    payload: SeriesCreate, session: Session = Depends(get_session)
-) -> Series:
+def create_series(payload: SeriesCreate, session: Session = Depends(get_session)) -> Series:
     _require_free_name(session, payload.name)
     series = Series(name=payload.name)
     session.add(series)
@@ -129,9 +125,7 @@ def set_book_series(
 
 
 @router.delete("/books/{book_id}/series", response_model=BookResponse)
-def remove_book_from_series(
-    book_id: str, session: Session = Depends(get_session)
-) -> Book:
+def remove_book_from_series(book_id: str, session: Session = Depends(get_session)) -> Book:
     book = _require_book(session, book_id)
     book.series_membership = None
     session.commit()

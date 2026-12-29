@@ -5,6 +5,7 @@ Revises: 0004_extraction_checkpoints
 Create Date: 2026-11-10
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

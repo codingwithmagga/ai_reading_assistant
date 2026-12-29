@@ -12,9 +12,7 @@ from tests.test_backup_api import restore
 NONFICTION = {"kind": "nonfiction", "subject": "programming"}
 
 
-def upload(
-    client: TestClient, identifier: str = "kind", data: dict[str, str] | None = None
-):
+def upload(client: TestClient, identifier: str = "kind", data: dict[str, str] | None = None):
     return client.post(
         "/books",
         files={"file": (f"{identifier}.epub", build_test_epub(identifier), "application/epub+zip")},
@@ -49,9 +47,7 @@ def add_job(client: TestClient, book_id: str, *, status: str, checkpoint: bool =
 
 
 def put_in_series(client: TestClient, book_id: str, series_id: str, volume: int):
-    return client.put(
-        f"/books/{book_id}/series", json={"series_id": series_id, "volume": volume}
-    )
+    return client.put(f"/books/{book_id}/series", json={"series_id": series_id, "volume": volume})
 
 
 def create_series(client: TestClient) -> str:
@@ -179,8 +175,13 @@ def test_patch_is_refused_while_an_extraction_job_is_paused(client: TestClient) 
     book_id = uploaded_id(client, "paused")
     with Session(client.app.state.test_engine) as session:
         session.add(
-            Job(book_id=book_id, type="extraction", status="pending", min_chapter_index=0,
-                paused=True)
+            Job(
+                book_id=book_id,
+                type="extraction",
+                status="pending",
+                min_chapter_index=0,
+                paused=True,
+            )
         )
         session.commit()
 

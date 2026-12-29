@@ -226,9 +226,7 @@ class OpenAIChapterSummarizer:
                 output_tokens += response.usage.output_tokens
             try:
                 result = output_model.model_validate_json(response.output_text)
-                result = validate_summary_references(
-                    result, entities, story, write_chapter_summary
-                )
+                result = validate_summary_references(result, entities, story, write_chapter_summary)
                 return SummaryResponse(result, input_tokens, output_tokens)
             except ValidationError as error:
                 last_error = error

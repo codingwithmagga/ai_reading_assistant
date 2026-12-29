@@ -5,6 +5,7 @@ Revises: 0020_entity_merge_proposals
 Create Date: 2026-12-18
 
 """
+
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 

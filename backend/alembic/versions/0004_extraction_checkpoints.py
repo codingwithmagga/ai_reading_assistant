@@ -5,6 +5,7 @@ Revises: 0003_extraction_entities_and_facts
 Create Date: 2026-11-09
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

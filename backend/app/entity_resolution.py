@@ -318,9 +318,7 @@ def _mentions_part(block_text: str, name: str) -> bool:
     distinctive = [
         re.escape(part)
         for part in parts
-        if len(part) >= _MIN_NAME_PART
-        and part[0].isupper()
-        and part.casefold() not in _TITLE_WORDS
+        if len(part) >= _MIN_NAME_PART and part[0].isupper() and part.casefold() not in _TITLE_WORDS
     ]
     if not distinctive:
         return False
@@ -468,9 +466,7 @@ def persist_block_extraction(
         if entity is None:
             # Another grammatical form of a stored name ("im Goldenen Hirsch") is that
             # entry, not a new one; the type must agree, so a group keeps apart.
-            entity = resolver.find_inflected(
-                item.canonical_name, entity_position, item.entity_type
-            )
+            entity = resolver.find_inflected(item.canonical_name, entity_position, item.entity_type)
         counts.keep(ItemKind.ENTITY)
         if entity is not None:
             if entity.type != item.entity_type.value:
@@ -523,9 +519,7 @@ def persist_block_extraction(
             other = session.get(Entity, existing_alias.entity_id)
         if other is not None and other.id != entity.id:
             # The block names a stored entry as another one: the model links the two.
-            reason = _merge_from(
-                session, entity, other, alias_position, block_start=block_start
-            )
+            reason = _merge_from(session, entity, other, alias_position, block_start=block_start)
             if reason is None:
                 counts.keep(ItemKind.ALIAS)
                 continue
@@ -581,16 +575,12 @@ def persist_block_extraction(
             (item.source_excerpt, item.text, item.entity_name),
         )
         if fact_position is None:
-            counts.drop_unlocated(
-                ItemKind.FACT, (item.source_excerpt, item.text), paragraph_texts
-            )
+            counts.drop_unlocated(ItemKind.FACT, (item.source_excerpt, item.text), paragraph_texts)
             continue
         if fact_positions is not None and fact_position not in fact_positions:
             counts.drop(ItemKind.FACT, DropReason.ALREADY_COVERED)
             continue
-        if book.kind == BookKind.NONFICTION and not resolver.knows(
-            item.entity_name, fact_position
-        ):
+        if book.kind == BookKind.NONFICTION and not resolver.knows(item.entity_name, fact_position):
             # Non-fiction may explain a term before it names it, as in a table with the name
             # below. Such a fact is shown from the name on. A novel does so to hide who someone
             # is, so there the fact is dropped.
@@ -630,8 +620,7 @@ def persist_block_extraction(
         # The text must name both entities. Which paragraph states the bond is unknown, so it
         # is shown from the last one naming either: an earlier one could give it away.
         evidence = {
-            name: last_evidence_position(name)
-            for name in (item.entity_a_name, item.entity_b_name)
+            name: last_evidence_position(name) for name in (item.entity_a_name, item.entity_b_name)
         }
         unnamed = [name for name, last_position in evidence.items() if last_position is None]
         if unnamed:
@@ -653,8 +642,7 @@ def persist_block_extraction(
         )
         # A later chapter of a non-fiction book often states the same connection again.
         repeated = book.kind == BookKind.NONFICTION and any(
-            key[:3] == relationship_key[:3] and key[3] <= position
-            for key in existing_relationships
+            key[:3] == relationship_key[:3] and key[3] <= position for key in existing_relationships
         )
         if repeated or relationship_key in existing_relationships:
             counts.drop(ItemKind.RELATIONSHIP, DropReason.DUPLICATE)

@@ -74,33 +74,82 @@ def fill_every_table(engine: Engine) -> None:
         )
         session.add(Series(id="series", name="Series"))
         session.flush()
-        session.add_all([
-            SeriesVolume(book_id="book", series_id="series", volume=1),
-            Chapter(id="chapter", book_id="book", index=0, title="One",
-                    start_position=0, end_position=1),
-            Paragraph(id="p0", book_id="book", chapter_id="chapter", position=0, text="Marta."),
-            Paragraph(id="p1", book_id="book", chapter_id="chapter", position=1, text="Kessel."),
-        ])
+        session.add_all(
+            [
+                SeriesVolume(book_id="book", series_id="series", volume=1),
+                Chapter(
+                    id="chapter",
+                    book_id="book",
+                    index=0,
+                    title="One",
+                    start_position=0,
+                    end_position=1,
+                ),
+                Paragraph(id="p0", book_id="book", chapter_id="chapter", position=0, text="Marta."),
+                Paragraph(
+                    id="p1", book_id="book", chapter_id="chapter", position=1, text="Kessel."
+                ),
+            ]
+        )
         session.flush()
-        session.add_all([
-            Entity(id="marta", book_id="book", type="person", canonical_name="Marta",
-                   first_position=0),
-            Entity(id="kessel", book_id="book", type="object", canonical_name="Kessel",
-                   first_position=1),
-        ])
+        session.add_all(
+            [
+                Entity(
+                    id="marta",
+                    book_id="book",
+                    type="person",
+                    canonical_name="Marta",
+                    first_position=0,
+                ),
+                Entity(
+                    id="kessel",
+                    book_id="book",
+                    type="object",
+                    canonical_name="Kessel",
+                    first_position=1,
+                ),
+            ]
+        )
         session.flush()
-        session.add_all([
-            Relationship(id="relation", book_id="book", entity_a_id="marta",
-                         entity_b_id="kessel", label="owns", position=1),
-            Event(id="event", book_id="book", position=1, chapter_id="chapter",
-                  paragraph_id="p1", title="Boil", description="It boils.",
-                  entities=["marta"]),
-            EntitySummary(id="summary", book_id="book", entity_id="marta",
-                          chapter_id="chapter", position=1, text="Marta."),
-            EntitySummary(id="story", book_id="book", entity_id=None,
-                          chapter_id="chapter", position=1, text="Story."),
-            SummaryCheckpoint(id="summary-checkpoint", book_id="book", chapter_id="chapter"),
-        ])
+        session.add_all(
+            [
+                Relationship(
+                    id="relation",
+                    book_id="book",
+                    entity_a_id="marta",
+                    entity_b_id="kessel",
+                    label="owns",
+                    position=1,
+                ),
+                Event(
+                    id="event",
+                    book_id="book",
+                    position=1,
+                    chapter_id="chapter",
+                    paragraph_id="p1",
+                    title="Boil",
+                    description="It boils.",
+                    entities=["marta"],
+                ),
+                EntitySummary(
+                    id="summary",
+                    book_id="book",
+                    entity_id="marta",
+                    chapter_id="chapter",
+                    position=1,
+                    text="Marta.",
+                ),
+                EntitySummary(
+                    id="story",
+                    book_id="book",
+                    entity_id=None,
+                    chapter_id="chapter",
+                    position=1,
+                    text="Story.",
+                ),
+                SummaryCheckpoint(id="summary-checkpoint", book_id="book", chapter_id="chapter"),
+            ]
+        )
         session.flush()
         # Later migrations add columns to these tables that this revision lacks, so the rows
         # are written without the current models.
@@ -145,22 +194,42 @@ def fill_every_table(engine: Engine) -> None:
             ),
             {"created_at": NOW},
         )
-        session.add_all([
-            EntityLink.between(kind="merge", entity_type="person", first=("book", "Marta"),
-                               second=("book", "Martha"), position=1),
-            EntityLink.between(kind="split", entity_type="object", first=("book", "Kessel"),
-                               second=("other", "Kessel")),
-            EntityMergeProposal(id="proposal", book_id="book", entity_type="person",
-                                name_a="Marta", name_b="Martha", position=1, created_at=NOW),
-        ])
+        session.add_all(
+            [
+                EntityLink.between(
+                    kind="merge",
+                    entity_type="person",
+                    first=("book", "Marta"),
+                    second=("book", "Martha"),
+                    position=1,
+                ),
+                EntityLink.between(
+                    kind="split",
+                    entity_type="object",
+                    first=("book", "Kessel"),
+                    second=("other", "Kessel"),
+                ),
+                EntityMergeProposal(
+                    id="proposal",
+                    book_id="book",
+                    entity_type="person",
+                    name_a="Marta",
+                    name_b="Martha",
+                    position=1,
+                    created_at=NOW,
+                ),
+            ]
+        )
         session.commit()
 
 
 def table_names(engine: Engine) -> list[str]:
     with engine.connect() as connection:
-        return list(connection.execute(text(
-            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
-        )).scalars())
+        return list(
+            connection.execute(
+                text("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+            ).scalars()
+        )
 
 
 def snapshot(engine: Engine) -> dict[str, list[tuple[object, ...]]]:
@@ -210,9 +279,7 @@ def schema(engine: Engine) -> dict[tuple[str, str], object]:
     return result
 
 
-def test_rebuild_keeps_every_row_of_every_table(
-    alembic_config: Config, engine: Engine
-) -> None:
+def test_rebuild_keeps_every_row_of_every_table(alembic_config: Config, engine: Engine) -> None:
     command.upgrade(alembic_config, BEFORE)
     fill_every_table(engine)
     before_rows = snapshot(engine)

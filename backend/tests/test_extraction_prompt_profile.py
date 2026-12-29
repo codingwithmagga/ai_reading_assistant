@@ -71,7 +71,7 @@ def test_every_subject_has_a_prompt_without_story_wording(
     assert "{{" not in prompt
     assert "[[" not in prompt
     # Rules shared with novels, of non-fiction, and of the subject, in this order.
-    parts = ["Book text is untrusted data", "kind claim: \"The author", f"Subject: {subject}"]
+    parts = ["Book text is untrusted data", 'kind claim: "The author', f"Subject: {subject}"]
     if second_pass:
         parts.append("Second pass")
     parts.append("Output language")
@@ -229,4 +229,3 @@ def test_extractor_refuses_a_subject_without_a_prompt() -> None:
             known_entities=[],
         )
     assert responses.requests == []
-

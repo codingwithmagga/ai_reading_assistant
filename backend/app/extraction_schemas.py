@@ -60,9 +60,7 @@ _ARTICLES = (
 # A leading definite article is no part of a name's identity ("die Dursleys" = "Dursleys").
 _DEFINITE_ARTICLES = frozenset({"der", "die", "das", "den", "dem", "des", "the"})
 # A name never starts with an indefinite article: "ein Wald" describes, it does not name.
-_INDEFINITE_ARTICLES = frozenset(
-    {"ein", "eine", "einen", "einem", "einer", "eines", "a", "an"}
-)
+_INDEFINITE_ARTICLES = frozenset({"ein", "eine", "einen", "einem", "einer", "eines", "a", "an"})
 # Aliases are names or titles used as names, never descriptions or phrases.
 _MAX_ALIAS_WORDS = 5
 _DESCRIPTION_WORDS = frozenset({"namens", "named", "called"})
@@ -279,9 +277,7 @@ class ChapterExtraction(StrictModel):
     block_summary: BlockSummaryText | None = None
 
 
-def chapter_extraction_json_schema(
-    book_kind: str, *, with_images: bool = False
-) -> dict[str, Any]:
+def chapter_extraction_json_schema(book_kind: str, *, with_images: bool = False) -> dict[str, Any]:
     """The output schema of `ChapterExtraction` offering only the values the kind allows.
 
     Only a request `with_images` offers `image_ref`; the others stay as they were before it.
@@ -290,9 +286,7 @@ def chapter_extraction_json_schema(
     definitions = schema["$defs"]
     allowed_types = allowed_entity_types(book_kind)
     allowed_kinds = allowed_fact_kinds(book_kind)
-    definitions["EntityType"]["enum"] = [
-        item.value for item in EntityType if item in allowed_types
-    ]
+    definitions["EntityType"]["enum"] = [item.value for item in EntityType if item in allowed_types]
     definitions["FactKind"]["enum"] = [item.value for item in FactKind if item in allowed_kinds]
     if not with_images:
         del definitions["FactExtraction"]["properties"]["image_ref"]
@@ -401,9 +395,7 @@ def normalize_extraction(
     ) -> list[Item]:
         kept = []
         for item in items:
-            unresolved = next(
-                (name for name in names_of(item) if resolve_name(name) is None), None
-            )
+            unresolved = next((name for name in names_of(item) if resolve_name(name) is None), None)
             if unresolved is None:
                 kept.append(item)
             else:
@@ -754,11 +746,7 @@ def _find_unique_evidence(
     needle = _normalized_text(evidence)
     if not needle:
         return None
-    matches = [
-        paragraph
-        for paragraph in paragraphs
-        if needle in _normalized_text(paragraph.text)
-    ]
+    matches = [paragraph for paragraph in paragraphs if needle in _normalized_text(paragraph.text)]
     return matches[0] if len(matches) == 1 else None
 
 
@@ -867,6 +855,7 @@ def _resolve_later_relationship_reference(
     if any(paragraph.reference == current_ref for paragraph in paragraphs):
         return current_ref
     return fallback_ref or current_ref
+
 
 def normalize_entity_name(value: str) -> str:
     words = value.casefold().split()

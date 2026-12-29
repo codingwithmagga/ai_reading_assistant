@@ -108,9 +108,7 @@ def _create_book(session: Session) -> Book:
 def _checker(
     responses: object, *, max_attempts: int = 1, model: str | None = None
 ) -> OpenAIExtractionChecker:
-    settings = Settings(
-        _env_file=None, openai_model="gpt-test", openai_max_attempts=max_attempts
-    )
+    settings = Settings(_env_file=None, openai_model="gpt-test", openai_max_attempts=max_attempts)
     return OpenAIExtractionChecker(settings, model=model, client=cast(ResponsesAPI, responses))
 
 
@@ -362,9 +360,11 @@ def test_the_command_keeps_the_partial_report_when_openai_fails(
         book_id = _create_book(session).id
     checker = _checker(
         _FailsAfterFirstBlock(
-            [json.dumps(NOTHING_DOUBTFUL | {"doubtful_names": [
-                {"number": 1, "reason": "wrong_alias"}
-            ]})]
+            [
+                json.dumps(
+                    NOTHING_DOUBTFUL | {"doubtful_names": [{"number": 1, "reason": "wrong_alias"}]}
+                )
+            ]
         )
     )
 

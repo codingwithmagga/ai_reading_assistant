@@ -5,6 +5,7 @@ Revises: 0005_reading_progress
 Create Date: 2026-11-11
 
 """
+
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
@@ -32,9 +33,7 @@ def preserve_sqlite_checkpoints() -> Iterator[None]:
             "AS SELECT * FROM extraction_checkpoints"
         )
         yield
-        op.execute(
-            "INSERT INTO extraction_checkpoints SELECT * FROM _migration_0006_checkpoints"
-        )
+        op.execute("INSERT INTO extraction_checkpoints SELECT * FROM _migration_0006_checkpoints")
         op.execute("DROP TABLE _migration_0006_checkpoints")
 
 

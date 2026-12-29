@@ -5,6 +5,7 @@ Revises: 0014_rolling_summaries
 Create Date: 2026-12-09
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

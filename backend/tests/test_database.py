@@ -50,9 +50,7 @@ def test_migration_creates_schema_on_empty_database(
             "uq_entity_summaries_story_chapter",
             "ix_entity_summaries_book_position",
         }
-        assert "current_position" in {
-            column["name"] for column in inspector.get_columns("books")
-        }
+        assert "current_position" in {column["name"] for column in inspector.get_columns("books")}
         assert inspector.get_foreign_keys("chapters")[0]["options"]["ondelete"] == "CASCADE"
         assert inspector.get_foreign_keys("paragraphs")
         assert inspector.get_foreign_keys("entity_aliases")[0]["options"]["ondelete"] == "CASCADE"
@@ -98,94 +96,92 @@ def test_create_database_engine_creates_sqlite_parent_directory(
 
 
 def test_extraction_schema_constraints_and_relationships(
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-        database_url = f"sqlite:///{(tmp_path / 'extraction.db').as_posix()}"
-        migrate_database(database_url, monkeypatch)
-        engine = create_database_engine(database_url)
+    database_url = f"sqlite:///{(tmp_path / 'extraction.db').as_posix()}"
+    migrate_database(database_url, monkeypatch)
+    engine = create_database_engine(database_url)
 
-        with Session(engine) as session:
-            book = Book(title="Testbuch", source_hash="b" * 64, status="parsed")
-            chapter = Chapter(
+    with Session(engine) as session:
+        book = Book(title="Testbuch", source_hash="b" * 64, status="parsed")
+        chapter = Chapter(
+            book=book,
+            index=0,
+            start_position=0,
+            end_position=1,
+        )
+        person = Entity(
+            book=book,
+            type="person",
+            canonical_name="Marta",
+            first_position=0,
+        )
+        place = Entity(
+            book=book,
+            type="place",
+            canonical_name="Dorf",
+            first_position=1,
+        )
+        person.aliases.append(EntityAlias(alias="die Wirtin", first_position=1))
+        fact = Fact(
+            book=book,
+            entity=person,
+            chapter=chapter,
+            text="Marta ist Wirtin.",
+            position=1,
+            source_excerpt="Die Wirtin bringt den Tee.",
+            kind="description",
+        )
+        relationship = Relationship(
+            book=book,
+            entity_a=person,
+            entity_b=place,
+            label="lebt in",
+            position=1,
+        )
+        session.add_all([fact, relationship])
+        session.commit()
+
+        assert person.book_id == book.id
+        assert person.aliases[0].first_position == 1
+        assert fact.chapter_id == chapter.id
+        assert relationship.entity_a_id == person.id
+        assert relationship.entity_b_id == place.id
+
+        session.add(
+            Entity(
                 book=book,
-                index=0,
-                start_position=0,
-                end_position=1,
-            )
-            person = Entity(
-                book=book,
-                type="person",
-                canonical_name="Marta",
+                type="unknown",
+                canonical_name="Ungültig",
                 first_position=0,
             )
-            place = Entity(
-                book=book,
-                type="place",
-                canonical_name="Dorf",
-                first_position=1,
-            )
-            person.aliases.append(EntityAlias(alias="die Wirtin", first_position=1))
-            fact = Fact(
+        )
+        with pytest.raises(IntegrityError):
+            session.commit()
+        session.rollback()
+
+        session.add(EntityAlias(entity=person, alias="die Wirtin", first_position=2))
+        with pytest.raises(IntegrityError):
+            session.commit()
+        session.rollback()
+
+        session.add(
+            Fact(
                 book=book,
                 entity=person,
                 chapter=chapter,
-                text="Marta ist Wirtin.",
-                position=1,
-                source_excerpt="Die Wirtin bringt den Tee.",
-                kind="description",
+                text="Zu langer Quellauszug.",
+                position=0,
+                source_excerpt="x" * 201,
+                kind="event",
             )
-            relationship = Relationship(
-                book=book,
-                entity_a=person,
-                entity_b=place,
-                label="lebt in",
-                position=1,
-            )
-            session.add_all([fact, relationship])
+        )
+        with pytest.raises(IntegrityError):
             session.commit()
+        session.rollback()
 
-            assert person.book_id == book.id
-            assert person.aliases[0].first_position == 1
-            assert fact.chapter_id == chapter.id
-            assert relationship.entity_a_id == person.id
-            assert relationship.entity_b_id == place.id
-
-            session.add(
-                Entity(
-                    book=book,
-                    type="unknown",
-                    canonical_name="Ungültig",
-                    first_position=0,
-                )
-            )
-            with pytest.raises(IntegrityError):
-                session.commit()
-            session.rollback()
-
-            session.add(
-                EntityAlias(entity=person, alias="die Wirtin", first_position=2)
-            )
-            with pytest.raises(IntegrityError):
-                session.commit()
-            session.rollback()
-
-            session.add(
-                Fact(
-                    book=book,
-                    entity=person,
-                    chapter=chapter,
-                    text="Zu langer Quellauszug.",
-                    position=0,
-                    source_excerpt="x" * 201,
-                    kind="event",
-                )
-            )
-            with pytest.raises(IntegrityError):
-                session.commit()
-            session.rollback()
-
-        engine.dispose()
+    engine.dispose()
 
 
 def test_extraction_migration_can_be_downgraded_and_reapplied(
@@ -257,23 +253,27 @@ def test_chapter_limit_migration_preserves_checkpoints(
     try:
         with engine.begin() as connection:
             assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
-            connection.execute(text(
-                "INSERT INTO books (id, title, created_at, status, source_hash) "
-                "VALUES ('book', 'Test', '2026-01-01', 'parsed', 'hash')"
-            ))
-            connection.execute(text(
-                "INSERT INTO jobs (id, book_id, type, status, progress, created_at) "
-                "VALUES ('job', 'book', 'extraction', 'error', 50, '2026-01-01')"
-            ))
-            connection.execute(text(
-                "INSERT INTO extraction_checkpoints "
-                "(id, job_id, chapter_index, block_index, first_paragraph_position, "
-                "paragraph_count, result_json, input_tokens, output_tokens, created_at) "
-                "VALUES ('checkpoint', 'job', 2, 1, 10, 3, '{}', 100, 20, '2026-01-01')"
-            ))
-            before = connection.exec_driver_sql(
-                _CHECKPOINT_COLUMNS_SINCE_0004
-            ).all()
+            connection.execute(
+                text(
+                    "INSERT INTO books (id, title, created_at, status, source_hash) "
+                    "VALUES ('book', 'Test', '2026-01-01', 'parsed', 'hash')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO jobs (id, book_id, type, status, progress, created_at) "
+                    "VALUES ('job', 'book', 'extraction', 'error', 50, '2026-01-01')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO extraction_checkpoints "
+                    "(id, job_id, chapter_index, block_index, first_paragraph_position, "
+                    "paragraph_count, result_json, input_tokens, output_tokens, created_at) "
+                    "VALUES ('checkpoint', 'job', 2, 1, 10, 3, '{}', 100, 20, '2026-01-01')"
+                )
+            )
+            before = connection.exec_driver_sql(_CHECKPOINT_COLUMNS_SINCE_0004).all()
             if fail_restore:
                 connection.exec_driver_sql(
                     "CREATE TRIGGER reject_checkpoint_restore "
@@ -294,20 +294,20 @@ def test_chapter_limit_migration_preserves_checkpoints(
             migrate()
 
         with engine.begin() as connection:
-            after = connection.exec_driver_sql(
-                _CHECKPOINT_COLUMNS_SINCE_0004
-            ).all()
+            after = connection.exec_driver_sql(_CHECKPOINT_COLUMNS_SINCE_0004).all()
             assert after == before
             assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
             assert connection.exec_driver_sql("SELECT id FROM jobs").scalar_one() == "job"
             has_limit = (direction == "upgrade") != fail_restore
-            assert ("max_chapter_index" in {
-                column["name"] for column in inspect(connection).get_columns("jobs")
-            }) == has_limit
+            assert (
+                "max_chapter_index"
+                in {column["name"] for column in inspect(connection).get_columns("jobs")}
+            ) == has_limit
             if has_limit:
-                assert connection.exec_driver_sql(
-                    "SELECT max_chapter_index FROM jobs"
-                ).scalar_one() is None
+                assert (
+                    connection.exec_driver_sql("SELECT max_chapter_index FROM jobs").scalar_one()
+                    is None
+                )
                 with pytest.raises(IntegrityError):
                     connection.exec_driver_sql("UPDATE jobs SET max_chapter_index = -1")
                 connection.exec_driver_sql("UPDATE jobs SET max_chapter_index = 0")
@@ -382,14 +382,18 @@ def test_series_migration_keeps_books_and_their_notes(
     engine = create_database_engine(database_url)
     try:
         with engine.begin() as connection:
-            connection.execute(text(
-                "INSERT INTO books (id, title, created_at, status, source_hash) "
-                "VALUES ('book', 'Test', '2026-01-01', 'parsed', 'hash')"
-            ))
-            connection.execute(text(
-                "INSERT INTO entities (id, book_id, type, canonical_name, first_position) "
-                "VALUES ('entity', 'book', 'person', 'Marta', 0)"
-            ))
+            connection.execute(
+                text(
+                    "INSERT INTO books (id, title, created_at, status, source_hash) "
+                    "VALUES ('book', 'Test', '2026-01-01', 'parsed', 'hash')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO entities (id, book_id, type, canonical_name, first_position) "
+                    "VALUES ('entity', 'book', 'person', 'Marta', 0)"
+                )
+            )
 
         command.upgrade(config, "head")
 
@@ -415,15 +419,19 @@ def test_series_constraints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     try:
         with engine.begin() as connection:
             for book in ("a", "b"):
-                connection.execute(text(
-                    "INSERT INTO books (id, title, created_at, status, source_hash) "
-                    f"VALUES ('{book}', 'Test', '2026-01-01', 'parsed', 'hash-{book}')"
-                ))
+                connection.execute(
+                    text(
+                        "INSERT INTO books (id, title, created_at, status, source_hash) "
+                        f"VALUES ('{book}', 'Test', '2026-01-01', 'parsed', 'hash-{book}')"
+                    )
+                )
             for series in ("one", "two"):
-                connection.execute(text(
-                    "INSERT INTO series (id, name, created_at) "
-                    f"VALUES ('{series}', 'Reihe {series}', '2026-01-01')"
-                ))
+                connection.execute(
+                    text(
+                        "INSERT INTO series (id, name, created_at) "
+                        f"VALUES ('{series}', 'Reihe {series}', '2026-01-01')"
+                    )
+                )
             connection.exec_driver_sql(
                 "INSERT INTO series_volumes (book_id, series_id, volume) VALUES ('a', 'one', 1)"
             )
@@ -459,10 +467,12 @@ def test_entity_link_constraints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     try:
         with engine.begin() as connection:
             for book in ("a", "b"):
-                connection.execute(text(
-                    "INSERT INTO books (id, title, created_at, status, source_hash) "
-                    f"VALUES ('{book}', 'Test', '2026-01-01', 'parsed', 'hash-{book}')"
-                ))
+                connection.execute(
+                    text(
+                        "INSERT INTO books (id, title, created_at, status, source_hash) "
+                        f"VALUES ('{book}', 'Test', '2026-01-01', 'parsed', 'hash-{book}')"
+                    )
+                )
 
         def insert(identifier: str, kind: str, book_a: str, name_a: str, book_b: str) -> None:
             with engine.begin() as connection:
@@ -486,9 +496,9 @@ def test_entity_link_constraints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
         with engine.begin() as connection:
             connection.exec_driver_sql("DELETE FROM books WHERE id = 'b'")
-            assert connection.exec_driver_sql(
-                "SELECT id FROM entity_links"
-            ).scalars().all() == ["split-in-book"]
+            assert connection.exec_driver_sql("SELECT id FROM entity_links").scalars().all() == [
+                "split-in-book"
+            ]
     finally:
         engine.dispose()
 
@@ -507,14 +517,18 @@ def test_book_kind_migration_keeps_books_and_their_notes(
     engine = create_database_engine(database_url)
     try:
         with engine.begin() as connection:
-            connection.execute(text(
-                "INSERT INTO books (id, title, created_at, status, source_hash) "
-                "VALUES ('book', 'Test', '2026-01-01', 'parsed', 'hash')"
-            ))
-            connection.execute(text(
-                "INSERT INTO entities (id, book_id, type, canonical_name, first_position) "
-                "VALUES ('entity', 'book', 'person', 'Marta', 0)"
-            ))
+            connection.execute(
+                text(
+                    "INSERT INTO books (id, title, created_at, status, source_hash) "
+                    "VALUES ('book', 'Test', '2026-01-01', 'parsed', 'hash')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO entities (id, book_id, type, canonical_name, first_position) "
+                    "VALUES ('entity', 'book', 'person', 'Marta', 0)"
+                )
+            )
 
         command.upgrade(config, "head")
 
@@ -522,9 +536,7 @@ def test_book_kind_migration_keeps_books_and_their_notes(
             row = connection.exec_driver_sql("SELECT kind, subject FROM books").one()
             assert tuple(row) == ("fiction", None)
             assert connection.exec_driver_sql("SELECT id FROM entities").scalar_one() == "entity"
-            connection.exec_driver_sql(
-                "UPDATE books SET kind = 'nonfiction', subject = 'finance'"
-            )
+            connection.exec_driver_sql("UPDATE books SET kind = 'nonfiction', subject = 'finance'")
         for statement in (
             "UPDATE books SET kind = 'poetry'",
             "UPDATE books SET kind = 'nonfiction', subject = NULL",

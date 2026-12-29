@@ -54,9 +54,7 @@ def _summarize(session: Session, book: Book, *answers: str, chapter: int = 0) ->
     target = session.scalars(
         select(Chapter).where(Chapter.book_id == book.id, Chapter.index == chapter)
     ).one()
-    for checkpoint in session.scalars(
-        select(SummaryCheckpoint)
-    ):
+    for checkpoint in session.scalars(select(SummaryCheckpoint)):
         session.delete(checkpoint)
     session.flush()
     summarize_chapter(
@@ -207,8 +205,13 @@ def test_a_novel_keeps_the_image_of_the_previous_summary(session: Session) -> No
     _summarize(session, book, _answer(f"{TEXT} [[Bild:B1]]", novel=True))
     session.add(
         Fact(
-            book_id=book.id, entity_id=entity.id, chapter_id=later.id, position=5,
-            text="Er taucht wieder auf.", source_excerpt="Der Risikotrichter.", kind="event",
+            book_id=book.id,
+            entity_id=entity.id,
+            chapter_id=later.id,
+            position=5,
+            text="Er taucht wieder auf.",
+            source_excerpt="Der Risikotrichter.",
+            kind="event",
         )
     )
     session.flush()
@@ -304,13 +307,21 @@ def test_an_answer_of_only_markers_stays_invalid() -> None:
     )
     entity = EntitySummaryInput.model_validate(
         {
-            "reference": "e0", "canonical_name": "X", "entity_type": "term", "aliases": [],
+            "reference": "e0",
+            "canonical_name": "X",
+            "entity_type": "term",
+            "aliases": [],
             "previous_summary": None,
             "new_facts": [{"text": "X.", "kind": "claim", "chapter_index": 0}],
         }
     )
     with pytest.raises(InvalidSummaryOutputError):
         summarizer.summarize_with_usage(
-            kind=BookKind.NONFICTION, author=None, chapter_title=None, chapters=[],
-            entities=[entity], story=None, write_chapter_summary=False,
+            kind=BookKind.NONFICTION,
+            author=None,
+            chapter_title=None,
+            chapters=[],
+            entities=[entity],
+            story=None,
+            write_chapter_summary=False,
         )

@@ -130,7 +130,8 @@ def test_recap_lists_the_summary_of_each_completed_chapter(client: TestClient) -
 
 
 def test_earlier_volumes_contribute_their_final_summary_labeled(
-    client: TestClient, series_books: dict[int, str]  # noqa: F811
+    client: TestClient,
+    series_books: dict[int, str],  # noqa: F811
 ) -> None:
     _add_summary(client, series_books[1], "Liora", 0, "Liora in Band 1.")
     _add_summary(client, series_books[1], None, 0, "Handlung Band 1.")
@@ -203,7 +204,8 @@ def test_chapter_overview_lists_a_summarized_chapter_without_facts(client: TestC
 
 
 def test_chapter_overview_shows_summaries_of_earlier_volumes(
-    client: TestClient, series_books: dict[int, str]  # noqa: F811
+    client: TestClient,
+    series_books: dict[int, str],  # noqa: F811
 ) -> None:
     _add_chapter_summary(client, series_books[1], 0, "Kapitel aus Band 1.")
     _add_chapter_summary(client, series_books[3], 0, "Kapitel aus Band 3.")
@@ -267,7 +269,8 @@ def test_notes_export_contains_only_the_summaries_visible_at_the_position(
 
 
 def test_notes_export_labels_summaries_of_earlier_volumes(
-    client: TestClient, series_books: dict[int, str]  # noqa: F811
+    client: TestClient,
+    series_books: dict[int, str],  # noqa: F811
 ) -> None:
     for volume in (1, 2, 4):
         _add_summary(client, series_books[volume], "Liora", 0, f"Liora in Band {volume}.")

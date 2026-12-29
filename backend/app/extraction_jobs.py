@@ -331,7 +331,8 @@ def create_extraction_job(
         book.status = "parsed"
 
     if (
-        latest_job is not None and latest_job.status == "completed"
+        latest_job is not None
+        and latest_job.status == "completed"
         and latest_job.min_chapter_index == min_chapter_index
         and _is_expanded_limit(latest_job.max_chapter_index, max_chapter_index)
     ):
@@ -539,9 +540,8 @@ def process_extraction_job(
             job.worker_id = None
             book.status = (
                 "ready"
-                if job.min_chapter_index == 0 and (
-                    job.max_chapter_index is None or job.max_chapter_index >= last_chapter_index
-                )
+                if job.min_chapter_index == 0
+                and (job.max_chapter_index is None or job.max_chapter_index >= last_chapter_index)
                 else "parsed"
             )
             session.commit()
@@ -698,9 +698,7 @@ def _process_chapters(
                 entity_limit=settings.extraction_context_entity_limit,
                 main_entity_limit=settings.extraction_context_main_entity_limit,
             )
-            preceding_paragraphs = _preceding_paragraphs(
-                paragraph_map[chapter.id], block, settings
-            )
+            preceding_paragraphs = _preceding_paragraphs(paragraph_map[chapter.id], block, settings)
             model_paragraphs = _model_paragraphs(block)
             try:
                 response = (
@@ -892,9 +890,7 @@ def _extract_second_pass(
     paragraphs = _model_paragraphs(block)
     second_pass = SecondPassContext(
         already_extracted_facts=[
-            ExtractedFact(
-                entity_name=names.get(row.entity_id, row.canonical_name), text=row.text
-            )
+            ExtractedFact(entity_name=names.get(row.entity_id, row.canonical_name), text=row.text)
             for row in stored_rows
         ],
         uncovered_references=frozenset(

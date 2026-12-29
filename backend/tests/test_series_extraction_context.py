@@ -130,9 +130,7 @@ def test_context_counts_the_current_book_only_up_to_the_position(
     assert "Mara" in _names(known_entities_at_position(session, saga["second"].id, 1))
 
 
-def test_context_follows_manual_merge_and_split(
-    session: Session, saga: dict[str, Book]
-) -> None:
+def test_context_follows_manual_merge_and_split(session: Session, saga: dict[str, Book]) -> None:
     _entity(saga["second"], "Liora", first_position=0)
     _entity(saga["second"], "Die Fremde", first_position=0)
     session.add_all(

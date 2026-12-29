@@ -268,9 +268,7 @@ def test_entity_named_in_several_paragraphs_starts_at_the_first_of_them() -> Non
     assert [entity.first_mention_ref for entity in repaired.entities] == ["p1"]
 
 
-@pytest.mark.parametrize(
-    "excerpt", ["if name:\n        print(name)", "if name: print(name)"]
-)
+@pytest.mark.parametrize("excerpt", ["if name:\n        print(name)", "if name: print(name)"])
 def test_excerpt_of_a_code_listing_locates_its_paragraph(excerpt: str) -> None:
     result = ChapterExtraction.model_validate(
         {
@@ -564,17 +562,24 @@ def test_entity_references_follow_supplied_order_and_alias_positions() -> None:
         ChapterParagraph(reference="p10", text="Nora appears."),
         ChapterParagraph(reference="p2", text="Nora is called N."),
     ]
-    result = ChapterExtraction.model_validate({
-        "entities": [{
-            "canonical_name": "Nora", "entity_type": "person", "first_mention_ref": "p10"
-        }],
-        "aliases": [{"entity_name": "Nora", "alias": "N", "paragraph_ref": "p2"}],
-        "facts": [{
-            "entity_name": "N", "text": "Known.", "paragraph_ref": "p2",
-            "source_excerpt": "Nora", "kind": "description",
-        }],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {"canonical_name": "Nora", "entity_type": "person", "first_mention_ref": "p10"}
+            ],
+            "aliases": [{"entity_name": "Nora", "alias": "N", "paragraph_ref": "p2"}],
+            "facts": [
+                {
+                    "entity_name": "N",
+                    "text": "Known.",
+                    "paragraph_ref": "p2",
+                    "source_excerpt": "Nora",
+                    "kind": "description",
+                }
+            ],
+            "relationships": [],
+        }
+    )
     validate_chapter_references(result, paragraphs)
     assert validate_entity_references(result, paragraphs, []) == result
     result.facts[0].paragraph_ref = "p10"
@@ -584,14 +589,22 @@ def test_entity_references_follow_supplied_order_and_alias_positions() -> None:
 
 def test_known_alias_is_available_from_start_and_ambiguity_is_rejected() -> None:
     paragraphs = [ChapterParagraph(reference="p0", text="First paragraph.")]
-    result = ChapterExtraction.model_validate({
-        "entities": [], "aliases": [],
-        "facts": [{
-            "entity_name": "N", "text": "A fact", "paragraph_ref": "p0",
-            "source_excerpt": "First", "kind": "description",
-        }],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "N",
+                    "text": "A fact",
+                    "paragraph_ref": "p0",
+                    "source_excerpt": "First",
+                    "kind": "description",
+                }
+            ],
+            "relationships": [],
+        }
+    )
     known = [KnownEntity(canonical_name="Nora", entity_type="person", aliases=["N"])]
     assert validate_entity_references(result, paragraphs, known) == result
     known.append(KnownEntity(canonical_name="N", entity_type="person"))
@@ -600,31 +613,33 @@ def test_known_alias_is_available_from_start_and_ambiguity_is_rejected() -> None
 
 
 def test_normalize_extraction_uses_known_canonical_names_and_types() -> None:
-    result = ChapterExtraction.model_validate({
-        "entities": [
-            {
-                "canonical_name": "Harry Potter",
-                "entity_type": "person",
-                "first_mention_ref": "p0",
-            },
-            {
-                "canonical_name": "Rubeus Hagrid",
-                "entity_type": "person",
-                "first_mention_ref": "p14",
-            },
-        ],
-        "aliases": [],
-        "facts": [
-            {
-                "entity_name": "Harry",
-                "text": "Harry lebt bei den Dursleys.",
-                "paragraph_ref": "p3",
-                "source_excerpt": "Harry",
-                "kind": "description",
-            }
-        ],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": "Harry Potter",
+                    "entity_type": "person",
+                    "first_mention_ref": "p0",
+                },
+                {
+                    "canonical_name": "Rubeus Hagrid",
+                    "entity_type": "person",
+                    "first_mention_ref": "p14",
+                },
+            ],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "Harry",
+                    "text": "Harry lebt bei den Dursleys.",
+                    "paragraph_ref": "p3",
+                    "source_excerpt": "Harry",
+                    "kind": "description",
+                }
+            ],
+            "relationships": [],
+        }
+    )
     paragraphs = [
         ChapterParagraph(reference="p3", text="Harry kommt zu seiner Tante."),
         ChapterParagraph(reference="p14", text="Hagrid brachte das Kind."),
@@ -649,18 +664,20 @@ def test_normalize_extraction_uses_known_canonical_names_and_types() -> None:
 
 
 def test_normalize_extraction_does_not_match_shared_single_word() -> None:
-    result = ChapterExtraction.model_validate({
-        "entities": [
-            {
-                "canonical_name": "Frau Keller",
-                "entity_type": "person",
-                "first_mention_ref": "p0",
-            }
-        ],
-        "aliases": [],
-        "facts": [],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": "Frau Keller",
+                    "entity_type": "person",
+                    "first_mention_ref": "p0",
+                }
+            ],
+            "aliases": [],
+            "facts": [],
+            "relationships": [],
+        }
+    )
     known = [
         KnownEntity(canonical_name="Marta Keller", entity_type=EntityType.PERSON),
     ]
@@ -676,18 +693,20 @@ def test_normalize_extraction_does_not_match_shared_single_word() -> None:
 
 
 def test_normalize_extraction_keeps_different_people_with_shared_surname() -> None:
-    result = ChapterExtraction.model_validate({
-        "entities": [
-            {
-                "canonical_name": "Frau Keller",
-                "entity_type": "person",
-                "first_mention_ref": "p0",
-            }
-        ],
-        "aliases": [],
-        "facts": [],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": "Frau Keller",
+                    "entity_type": "person",
+                    "first_mention_ref": "p0",
+                }
+            ],
+            "aliases": [],
+            "facts": [],
+            "relationships": [],
+        }
+    )
     known = [
         KnownEntity(canonical_name="Marta Keller", entity_type=EntityType.PERSON),
         KnownEntity(canonical_name="Lea Keller", entity_type=EntityType.PERSON),
@@ -703,18 +722,20 @@ def test_normalize_extraction_keeps_different_people_with_shared_surname() -> No
 
 
 def test_normalize_extraction_resolves_only_exact_alias() -> None:
-    result = ChapterExtraction.model_validate({
-        "entities": [
-            {
-                "canonical_name": "Marta",
-                "entity_type": "person",
-                "first_mention_ref": "p0",
-            }
-        ],
-        "aliases": [],
-        "facts": [],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": "Marta",
+                    "entity_type": "person",
+                    "first_mention_ref": "p0",
+                }
+            ],
+            "aliases": [],
+            "facts": [],
+            "relationships": [],
+        }
+    )
     known = [
         KnownEntity(
             canonical_name="Marta Keller",
@@ -733,29 +754,31 @@ def test_normalize_extraction_resolves_only_exact_alias() -> None:
 
 
 def test_normalize_extraction_drops_cross_type_alias_merge() -> None:
-    result = ChapterExtraction.model_validate({
-        "entities": [
-            {
-                "canonical_name": "Marta Keller",
-                "entity_type": "person",
-                "first_mention_ref": "p0",
-            },
-            {
-                "canonical_name": "Haus Keller",
-                "entity_type": "place",
-                "first_mention_ref": "p0",
-            },
-        ],
-        "aliases": [
-            {
-                "entity_name": "Marta Keller",
-                "alias": "Haus Keller",
-                "paragraph_ref": "p0",
-            }
-        ],
-        "facts": [],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": "Marta Keller",
+                    "entity_type": "person",
+                    "first_mention_ref": "p0",
+                },
+                {
+                    "canonical_name": "Haus Keller",
+                    "entity_type": "place",
+                    "first_mention_ref": "p0",
+                },
+            ],
+            "aliases": [
+                {
+                    "entity_name": "Marta Keller",
+                    "alias": "Haus Keller",
+                    "paragraph_ref": "p0",
+                }
+            ],
+            "facts": [],
+            "relationships": [],
+        }
+    )
     known = [
         KnownEntity(canonical_name="Marta Keller", entity_type=EntityType.PERSON),
         KnownEntity(canonical_name="Haus Keller", entity_type=EntityType.PLACE),
@@ -772,18 +795,20 @@ def test_normalize_extraction_drops_cross_type_alias_merge() -> None:
 
 
 def test_normalize_extraction_keeps_ambiguous_exact_name_unresolved() -> None:
-    result = ChapterExtraction.model_validate({
-        "entities": [
-            {
-                "canonical_name": "N",
-                "entity_type": "person",
-                "first_mention_ref": "p0",
-            }
-        ],
-        "aliases": [],
-        "facts": [],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": "N",
+                    "entity_type": "person",
+                    "first_mention_ref": "p0",
+                }
+            ],
+            "aliases": [],
+            "facts": [],
+            "relationships": [],
+        }
+    )
     known = [
         KnownEntity(canonical_name="Nora", entity_type=EntityType.PERSON, aliases=["N"]),
         KnownEntity(canonical_name="N", entity_type=EntityType.PLACE),
@@ -801,25 +826,27 @@ def test_normalize_extraction_keeps_ambiguous_exact_name_unresolved() -> None:
 
 
 def test_normalize_extraction_drops_unresolved_relationships_and_aliases() -> None:
-    result = ChapterExtraction.model_validate({
-        "entities": [],
-        "aliases": [
-            {
-                "entity_name": "Unknown Person",
-                "alias": "Mystery",
-                "paragraph_ref": "p0",
-            }
-        ],
-        "facts": [],
-        "relationships": [
-            {
-                "entity_a_name": "Unknown Person",
-                "entity_b_name": "Unknown Place",
-                "label": "bekannt",
-                "paragraph_ref": "p0",
-            }
-        ],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "aliases": [
+                {
+                    "entity_name": "Unknown Person",
+                    "alias": "Mystery",
+                    "paragraph_ref": "p0",
+                }
+            ],
+            "facts": [],
+            "relationships": [
+                {
+                    "entity_a_name": "Unknown Person",
+                    "entity_b_name": "Unknown Place",
+                    "label": "bekannt",
+                    "paragraph_ref": "p0",
+                }
+            ],
+        }
+    )
     paragraphs = [ChapterParagraph(reference="p0", text="Die Geschichte beginnt.")]
 
     normalized = normalize_extraction(result, paragraphs, [])
@@ -839,44 +866,46 @@ def test_normalize_extraction_merges_alias_shadowing_another_entity(
     canonical_name: str,
     alias_name: str,
 ) -> None:
-    result = ChapterExtraction.model_validate({
-        "entities": [
-            {
-                "canonical_name": canonical_name,
-                "entity_type": "person",
-                "first_mention_ref": "p0",
-            },
-            {
-                "canonical_name": alias_name,
-                "entity_type": "person",
-                "first_mention_ref": "p0",
-            },
-        ],
-        "aliases": [
-            {
-                "entity_name": canonical_name,
-                "alias": alias_name,
-                "paragraph_ref": "p0",
-            }
-        ],
-        "facts": [
-            {
-                "entity_name": alias_name,
-                "text": "Sie wohnt bei den Dursleys.",
-                "paragraph_ref": "p0",
-                "source_excerpt": canonical_name,
-                "kind": "description",
-            }
-        ],
-        "relationships": [
-            {
-                "entity_a_name": "Dudley",
-                "entity_b_name": alias_name,
-                "label": "Sohn",
-                "paragraph_ref": "p0",
-            }
-        ],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": canonical_name,
+                    "entity_type": "person",
+                    "first_mention_ref": "p0",
+                },
+                {
+                    "canonical_name": alias_name,
+                    "entity_type": "person",
+                    "first_mention_ref": "p0",
+                },
+            ],
+            "aliases": [
+                {
+                    "entity_name": canonical_name,
+                    "alias": alias_name,
+                    "paragraph_ref": "p0",
+                }
+            ],
+            "facts": [
+                {
+                    "entity_name": alias_name,
+                    "text": "Sie wohnt bei den Dursleys.",
+                    "paragraph_ref": "p0",
+                    "source_excerpt": canonical_name,
+                    "kind": "description",
+                }
+            ],
+            "relationships": [
+                {
+                    "entity_a_name": "Dudley",
+                    "entity_b_name": alias_name,
+                    "label": "Sohn",
+                    "paragraph_ref": "p0",
+                }
+            ],
+        }
+    )
     known = [
         KnownEntity(
             canonical_name=canonical_name,
@@ -904,23 +933,25 @@ def test_normalize_extraction_merges_alias_shadowing_another_entity(
 
 def test_multiple_entity_type_conflicts_are_reported_together() -> None:
     paragraphs = [ChapterParagraph(reference="p0", text="Nora and Marta appear.")]
-    result = ChapterExtraction.model_validate({
-        "entities": [
-            {
-                "canonical_name": "Nora",
-                "entity_type": "place",
-                "first_mention_ref": "p0",
-            },
-            {
-                "canonical_name": "Marta",
-                "entity_type": "group",
-                "first_mention_ref": "p0",
-            },
-        ],
-        "aliases": [],
-        "facts": [],
-        "relationships": [],
-    })
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {
+                    "canonical_name": "Nora",
+                    "entity_type": "place",
+                    "first_mention_ref": "p0",
+                },
+                {
+                    "canonical_name": "Marta",
+                    "entity_type": "group",
+                    "first_mention_ref": "p0",
+                },
+            ],
+            "aliases": [],
+            "facts": [],
+            "relationships": [],
+        }
+    )
     known = [
         KnownEntity(canonical_name="Nora", entity_type=EntityType.PERSON),
         KnownEntity(canonical_name="Marta", entity_type=EntityType.PERSON),
@@ -943,16 +974,26 @@ def test_reference_validation_rejects_conflicting_alias_owner_and_type() -> None
         KnownEntity(canonical_name="Nora", entity_type="person"),
         KnownEntity(canonical_name="Marta", entity_type="person"),
     ]
-    conflict = ChapterExtraction.model_validate({
-        "entities": [], "facts": [], "relationships": [],
-        "aliases": [{"entity_name": "Nora", "alias": "Marta", "paragraph_ref": "p0"}],
-    })
+    conflict = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "facts": [],
+            "relationships": [],
+            "aliases": [{"entity_name": "Nora", "alias": "Marta", "paragraph_ref": "p0"}],
+        }
+    )
     with pytest.raises(ValueError, match="different entity"):
         validate_entity_references(conflict, paragraphs, known)
-    conflict = ChapterExtraction.model_validate({
-        "entities": [{"canonical_name": "Nora", "entity_type": "place", "first_mention_ref": "p0"}],
-        "aliases": [], "facts": [], "relationships": [],
-    })
+    conflict = ChapterExtraction.model_validate(
+        {
+            "entities": [
+                {"canonical_name": "Nora", "entity_type": "place", "first_mention_ref": "p0"}
+            ],
+            "aliases": [],
+            "facts": [],
+            "relationships": [],
+        }
+    )
     with pytest.raises(ValueError, match="existing type: person"):
         validate_entity_references(conflict, paragraphs, known)
 

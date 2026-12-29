@@ -136,7 +136,10 @@ def test_resuming_a_paused_job_is_refused(client: TestClient, queued: list[str])
 
 def test_worker_fails_a_job_of_an_unsupported_subject_with_a_safe_error(session: Session) -> None:
     book = Book(
-        title="Sachbuch", source_hash="d" * 64, status="parsed", kind="nonfiction",
+        title="Sachbuch",
+        source_hash="d" * 64,
+        status="parsed",
+        kind="nonfiction",
         subject="finance",
     )
     chapter = Chapter(book=book, index=0, start_position=0, end_position=0, title="Eins")

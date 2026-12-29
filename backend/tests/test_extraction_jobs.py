@@ -235,12 +235,18 @@ def test_job_drops_unresolved_entity_facts_without_retry(session: Session) -> No
     book = _create_parsed_book(session)
     job = create_extraction_job(session, book.id, max_chapter_index=0)
     extraction = {
-        "entities": [], "aliases": [], "relationships": [],
-        "facts": [{
-            "entity_name": "Marta", "text": "Marta öffnet die Tür.",
-            "paragraph_ref": "p0", "source_excerpt": "Marta öffnet die Tür.",
-            "kind": "event",
-        }],
+        "entities": [],
+        "aliases": [],
+        "relationships": [],
+        "facts": [
+            {
+                "entity_name": "Marta",
+                "text": "Marta öffnet die Tür.",
+                "paragraph_ref": "p0",
+                "source_excerpt": "Marta öffnet die Tür.",
+                "kind": "event",
+            }
+        ],
     }
     responses = FakeResponses([json.dumps(extraction)])
     settings = Settings(
@@ -462,9 +468,7 @@ def test_recover_interrupted_extraction_jobs_requeues_stale_earlier_process_and_
         end_position=0,
         title="Pending",
     )
-    pending_book.paragraphs.append(
-        Paragraph(chapter=pending, position=0, text="Pending text.")
-    )
+    pending_book.paragraphs.append(Paragraph(chapter=pending, position=0, text="Pending text."))
     pending_job = Job(
         book_id=pending_book.id,
         type="extraction",
@@ -647,9 +651,7 @@ def test_extraction_results_are_resolved_and_saved_at_server_positions(session: 
 
 
 @pytest.mark.parametrize("first_target", ["Dorf", "Unbekannt"])
-def test_every_relationship_of_a_block_is_processed(
-    session: Session, first_target: str
-) -> None:
+def test_every_relationship_of_a_block_is_processed(session: Session, first_target: str) -> None:
     book = _create_parsed_book(session)
     job = create_extraction_job(session, book.id)
     block = ChapterExtraction(
@@ -684,9 +686,7 @@ def test_every_relationship_of_a_block_is_processed(
     assert completed.status == "completed"
     stored = {
         (relation.label, relation.position)
-        for relation in session.scalars(
-            select(Relationship).where(Relationship.book_id == book.id)
-        )
+        for relation in session.scalars(select(Relationship).where(Relationship.book_id == book.id))
     }
     expected = {("b begrüßt", 1)}
     if first_target == "Dorf":
