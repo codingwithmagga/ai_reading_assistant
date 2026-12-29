@@ -84,13 +84,12 @@ def run_extraction(session: Session, book_id: str) -> FakeExtractor:
     return extractor
 
 
-def test_the_model_gets_no_paragraph_for_an_image_without_text(client: TestClient) -> None:
+def test_a_paragraph_without_text_and_image_keeps_the_references_of_the_others(
+    client: TestClient,
+) -> None:
     book_id = upload(client)
     with Session(client.app.state.test_engine) as session:
-        # The image stands first, so that the others keep their references.
-        image = session.scalar(select(Paragraph).where(Paragraph.position == 3))
-        heading = session.scalar(select(Paragraph).where(Paragraph.position == 0))
-        image.text, heading.text = heading.text, ""
+        session.scalar(select(Paragraph).where(Paragraph.position == 0)).text = ""
         session.commit()
 
         [call] = run_extraction(session, book_id).calls

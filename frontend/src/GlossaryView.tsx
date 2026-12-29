@@ -35,6 +35,7 @@ export function GlossaryView(props: EntryViewProps) {
   return (
     <ContentView copy={copy} position={overview?.position ?? null}>
       <EntryList
+        bookId={props.bookId}
         copy={copy}
         entries={entries}
         entities={entities}

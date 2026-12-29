@@ -658,6 +658,9 @@ class Fact(Base):
     )
     source_excerpt: Mapped[str] = mapped_column(String(200), nullable=False)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # Position of the paragraph whose image illustrates the fact. It can lie after the fact's
+    # own position, so the image has to be filtered on its own.
+    image_position: Mapped[int | None] = mapped_column(Integer)
 
     book: Mapped[Book] = relationship(back_populates="facts")
     entity: Mapped[Entity] = relationship(back_populates="facts")

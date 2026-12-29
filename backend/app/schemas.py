@@ -245,6 +245,13 @@ class EntityListItemResponse(VolumeLabel):
     members: list[LookupEntitySummaryResponse]
 
 
+class NoteImageResponse(BaseModel):
+    """The images of one paragraph a note points to, followed by their caption."""
+
+    position: int
+    segments: list[RichTextSegment]
+
+
 class LookupFactResponse(VolumeLabel):
     id: str
     text: str
@@ -254,6 +261,8 @@ class LookupFactResponse(VolumeLabel):
     chapter_index: int
     chapter_title: str | None
     source_excerpt: str
+    # Only once the reading position has reached the image, which can come after the fact.
+    image: NoteImageResponse | None
 
 
 class LookupRelationshipResponse(VolumeLabel):
@@ -307,6 +316,8 @@ class ChapterOverviewFactResponse(VolumeLabel):
     position: int
     source_excerpt: str
     entity: LookupEntitySummaryResponse
+    # As in `LookupFactResponse`.
+    image: NoteImageResponse | None
 
 
 class ChapterOverviewChapterResponse(VolumeLabel):

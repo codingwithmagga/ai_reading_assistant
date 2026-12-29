@@ -202,6 +202,26 @@ def get_facts_for_entities(
     return facts_by_entity
 
 
+def get_fact_images(session: Session, *, book_id: str, position: int) -> dict[str, Paragraph]:
+    """The paragraph whose image illustrates a fact, keyed by fact id.
+
+    Fact and image are both filtered: an image can come after the fact it illustrates.
+    """
+    rows = session.execute(
+        select(Fact.id, Paragraph)
+        .join(
+            Paragraph,
+            (Paragraph.book_id == Fact.book_id) & (Paragraph.position == Fact.image_position),
+        )
+        .where(
+            Fact.book_id == book_id,
+            Fact.position <= position,
+            Paragraph.position <= position,
+        )
+    )
+    return {fact_id: paragraph for fact_id, paragraph in rows}
+
+
 def get_entity_relationships(
     session: Session,
     *,

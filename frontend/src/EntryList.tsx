@@ -11,6 +11,7 @@ import {
 } from "./noteBlocks";
 import { currentSummary, firstSentence, notesSinceSummary } from "./summaries";
 import { EntryLinks } from "./EntryLinks";
+import { NoteImages } from "./NoteImages";
 import { mergeCandidates } from "./mergeCandidates";
 import { ErrorNotice } from "./ErrorNotice";
 import { EntityLinksState } from "./useEntityLinks";
@@ -20,6 +21,7 @@ import { visibleAliases } from "./aliasDisplay";
 
 /** What the views that list entries share; the notes are filtered by the backend. */
 export interface EntryViewProps {
+  bookId: string;
   copy: Copy;
   /** All known entries; each view picks the types it lists. */
   entities: EntityListItem[];
@@ -36,6 +38,7 @@ export interface EntryViewProps {
 
 /** One collapsible section per entry: summary first, facts and corrections behind it. */
 export function EntryList({
+  bookId,
   copy,
   entries,
   entities,
@@ -47,7 +50,7 @@ export function EntryList({
   onJumpToSource,
 }: Pick<
   EntryViewProps,
-  "copy" | "entities" | "overview" | "sections" | "entityLinks" | "onJumpToSource"
+  "bookId" | "copy" | "entities" | "overview" | "sections" | "entityLinks" | "onJumpToSource"
 > & {
   /** The entries to show, in display order. */
   entries: EntityListItem[];
@@ -169,6 +172,12 @@ export function EntryList({
                 )}
               </>
             )}
+            <NoteImages
+              bookId={bookId}
+              copy={copy}
+              facts={facts.map(({ fact }) => fact)}
+              headingLevel={3}
+            />
             {showRelationships && relationships.length > 0 && (
               <>
                 <Typography component="h3" variant="subtitle1">

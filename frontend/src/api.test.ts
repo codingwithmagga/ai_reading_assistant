@@ -703,6 +703,49 @@ describe("notes API client", () => {
     await expect(lookupBookEntity("book-id", "Hebel", 2)).rejects.toThrow("invalid response");
   });
 
+  it.each([
+    [{ position: 1, segments: [{ text: "Karte", image_id: "i1" }] }, true],
+    [null, true],
+    [{ position: -1, segments: [] }, false],
+    [{ position: 1, segments: [{ image_id: "i1" }] }, false],
+    ["i1", false],
+  ])("validates the image of a fact (%j)", async (image, valid) => {
+    const entity = { id: "e1", type: "term", canonical_name: "Hebel", first_position: 0 };
+    const fact = {
+      id: "f1", text: "Ein Hebel.", kind: "definition", position: 1, source_excerpt: "Hebel.",
+      image,
+    };
+    const lookup = {
+      query: "Hebel",
+      position: 2,
+      matches: [{
+        entity, aliases: [], summaries: [], relationships: [],
+        facts: [{ ...fact, chapter_id: "c1", chapter_index: 0, chapter_title: null }],
+      }],
+    };
+    const overview = {
+      position: 2,
+      chapters: [{
+        id: "c1", index: 0, title: null, start_position: 0, end_position: 3, summary: null,
+        key_points: [], relationships: [], facts: [{ ...fact, entity }],
+      }],
+    };
+    for (const [body, request] of [
+      [lookup, () => lookupBookEntity("b", "Hebel", 2)],
+      [overview, () => getChapterOverview("b", 2)],
+    ] as const) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify(body))),
+      );
+      if (valid) {
+        await expect(request()).resolves.toEqual(body);
+      } else {
+        await expect(request()).rejects.toThrow("invalid response");
+      }
+    }
+  });
+
   it("requests recap with an explicit position", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

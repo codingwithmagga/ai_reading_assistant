@@ -13,6 +13,7 @@ from pydantic import (
     StringConstraints,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 
 from app.extraction_yield import DropReason, ExtractionYield, ItemKind, excerpt_parts
@@ -21,7 +22,6 @@ ParagraphReference = Annotated[
     str,
     StringConstraints(pattern=r"^p[0-9]{1,6}$", min_length=2, max_length=7),
 ]
-NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 # Sentence punctuation the model copies from the book text after a name ("Tante Petunia.").
 _TRAILING_NAME_PUNCTUATION = ",;:!?…"
 _NAME_QUOTES = '"«»“”„‹›'
@@ -249,6 +249,9 @@ class FactExtraction(StrictModel):
     paragraph_ref: ParagraphReference = "p0"
     source_excerpt: ExcerptText
     kind: FactKind
+    # Unchecked on purpose: a reference the block does not have is dropped when the fact is
+    # stored, and must not make the whole answer invalid.
+    image_ref: str | None = None
 
     @field_validator("kind")
     @classmethod
@@ -276,8 +279,13 @@ class ChapterExtraction(StrictModel):
     block_summary: BlockSummaryText | None = None
 
 
-def chapter_extraction_json_schema(book_kind: str) -> dict[str, Any]:
-    """The output schema of `ChapterExtraction` offering only the values the kind allows."""
+def chapter_extraction_json_schema(
+    book_kind: str, *, with_images: bool = False
+) -> dict[str, Any]:
+    """The output schema of `ChapterExtraction` offering only the values the kind allows.
+
+    Only a request `with_images` offers `image_ref`; the others stay as they were before it.
+    """
     schema = ChapterExtraction.model_json_schema()
     definitions = schema["$defs"]
     allowed_types = allowed_entity_types(book_kind)
@@ -286,12 +294,22 @@ def chapter_extraction_json_schema(book_kind: str) -> dict[str, Any]:
         item.value for item in EntityType if item in allowed_types
     ]
     definitions["FactKind"]["enum"] = [item.value for item in FactKind if item in allowed_kinds]
+    if not with_images:
+        del definitions["FactExtraction"]["properties"]["image_ref"]
     return schema
 
 
 class ChapterParagraph(StrictModel):
     reference: ParagraphReference
-    text: NonEmptyText
+    # Empty only for an image without description and caption.
+    text: str
+    image_ref: str | None = None
+
+    @model_validator(mode="after")
+    def has_text_or_image(self) -> "ChapterParagraph":
+        if not self.text and self.image_ref is None:
+            raise ValueError("A paragraph needs a text or an image.")
+        return self
 
 
 class KnownEntity(StrictModel):

@@ -489,7 +489,8 @@ def test_notes_export_fetches_facts_and_relationships_in_bulk(
         event.remove(engine, "before_cursor_execute", record_select_statement)
 
     assert response.status_code == 200
-    assert sum("from facts" in statement for statement in statements) == 2
+    # The facts, their images, and the events.
+    assert sum("from facts" in statement for statement in statements) == 3
     assert sum("from relationships" in statement for statement in statements) == 1
 
 

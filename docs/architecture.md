@@ -124,8 +124,18 @@ names it, and its alt text as text, unless that is only a file name or a word su
 "image". Standing alone it is its own paragraph, whose text may be empty; within a
 sentence, a listing, or a table cell it stays at its place in that paragraph. A `figure` with
 images and a `figcaption` is one paragraph whose caption segments are marked. The model
-gets alt text and caption but no image; paragraphs without text are left out of its
-input, and a block of only such paragraphs gets a checkpoint without a request.
+gets alt text and caption but no image; a block without any text gets a checkpoint without
+a request.
+Notes can point to an image (`note_images.py`, #177). Each paragraph of a block that shows
+one is sent with a short `image_ref` (`B1`, `B2`, …) that is valid only in this request,
+also if it has no text: a paragraph beside it may say what it shows. An image under 100
+pixels in width or height within other text is an icon or a symbol and gets none. A fact may
+name one reference. The server resolves it against the block, drops an unknown one but
+keeps the fact, and stores the position of the image's paragraph (`facts.image_position`),
+never an id, so it survives a new import of the same file. The image can come after its
+fact, so `get_fact_images` filters it by its own position. The prompt section
+(`prompts/extraction/images.txt`), the output field, and its shape hint are part of the
+request only for blocks with images; every other request stays as it was.
 `GET /books/{id}/images/{image_id}` serves an image only for its own book, with headers
 that keep an SVG from running scripts. An automatic backup contains the images,
 because they are in the database. The downloaded backup holds neither book text nor

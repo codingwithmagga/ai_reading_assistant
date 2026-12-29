@@ -19,6 +19,7 @@ import type {
   LookupEntitySummary,
   Summary,
   LookupFact,
+  NoteImage,
   LookupRelationship,
   EntityLookupMatch,
   EntityLookupResponse,
@@ -201,12 +202,19 @@ function isLookupEntitySummary(value: unknown): value is LookupEntitySummary {
     isString(value.canonical_name) && isNonNegativeInteger(value.first_position) &&
     hasValidVolumeLabel(value);
 }
+function isNoteImage(value: unknown): value is NoteImage {
+  return isRecord(value) && isNonNegativeInteger(value.position) &&
+    isArrayOf(value.segments, isRichTextSegment);
+}
+function hasValidImage(value: Record<string, unknown>): boolean {
+  return value.image === undefined || value.image === null || isNoteImage(value.image);
+}
 function isLookupFact(value: unknown): value is LookupFact {
   return isRecord(value) && isString(value.id) && isString(value.text) &&
     isFactKind(value.kind) && isNonNegativeInteger(value.position) &&
     isString(value.chapter_id) && isNonNegativeInteger(value.chapter_index) &&
     isNullableString(value.chapter_title) && isString(value.source_excerpt) &&
-    hasValidVolumeLabel(value);
+    hasValidImage(value) && hasValidVolumeLabel(value);
 }
 function isLookupRelationship(value: unknown): value is LookupRelationship {
   return isRecord(value) && isString(value.id) &&
@@ -245,7 +253,7 @@ function isChapterOverviewFact(value: unknown): value is ChapterOverviewFact {
   return isRecord(value) && isString(value.id) && isString(value.text) &&
     isFactKind(value.kind) && isNonNegativeInteger(value.position) &&
     isString(value.source_excerpt) && isLookupEntitySummary(value.entity) &&
-    hasValidVolumeLabel(value);
+    hasValidImage(value) && hasValidVolumeLabel(value);
 }
 function isChapterOverviewChapter(value: unknown): value is ChapterOverviewChapter {
   return isRecord(value) && isString(value.id) &&
