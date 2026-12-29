@@ -120,9 +120,11 @@ def parse_epub(
             )
             package_data = archive.read("META-INF/container.xml")
             package_root = ET.fromstring(package_data)
-            encryption_info = archive.read("META-INF/encryption.xml") if (
-                "META-INF/encryption.xml" in archive.namelist()
-            ) else None
+            encryption_info = (
+                archive.read("META-INF/encryption.xml")
+                if ("META-INF/encryption.xml" in archive.namelist())
+                else None
+            )
             _reject_drm_encryption(encryption_info)
             navigation_candidates, navigation_failure = _read_navigation_candidates(
                 archive,
@@ -270,11 +272,7 @@ def _read_navigation_candidates(
     container_root: ET.Element,
 ) -> tuple[tuple[_NavigationCandidate, ...], str]:
     rootfile = next(
-        (
-            element
-            for element in container_root.iter()
-            if _local_name(element.tag) == "rootfile"
-        ),
+        (element for element in container_root.iter() if _local_name(element.tag) == "rootfile"),
         None,
     )
     package_path = (
@@ -378,7 +376,8 @@ def _epub3_navigation_entries(content: bytes) -> list[_NavigationEntry] | None:
             element
             for element in root.iter()
             if _local_name(element.tag) == "nav"
-            and "toc" in element.attrib.get(
+            and "toc"
+            in element.attrib.get(
                 "{http://www.idpf.org/2007/ops}type",
                 "",
             ).split()
@@ -409,19 +408,11 @@ def _ncx_navigation_entries(content: bytes) -> list[_NavigationEntry] | None:
         if _local_name(nav_point.tag) != "navPoint":
             continue
         content_element = next(
-            (
-                child
-                for child in nav_point
-                if _local_name(child.tag) == "content"
-            ),
+            (child for child in nav_point if _local_name(child.tag) == "content"),
             None,
         )
         label = next(
-            (
-                child
-                for child in nav_point
-                if _local_name(child.tag) == "navLabel"
-            ),
+            (child for child in nav_point if _local_name(child.tag) == "navLabel"),
             None,
         )
         href = content_element.attrib.get("src", "").strip() if content_element is not None else ""
@@ -847,9 +838,7 @@ def _extract_inline_segments(
             return
         if isinstance(node, NavigableString):
             text = (
-                str(node).replace("\r\n", "\n")
-                if is_listing
-                else _WHITESPACE.sub(" ", str(node))
+                str(node).replace("\r\n", "\n") if is_listing else _WHITESPACE.sub(" ", str(node))
             )
             if text:
                 append_segment(text, styles)
@@ -872,11 +861,7 @@ def _extract_inline_segments(
         segment = {"text": text, **styles}
         if segments:
             previous = segments[-1]
-            previous_styles = {
-                key: value
-                for key, value in previous.items()
-                if key != "text"
-            }
+            previous_styles = {key: value for key, value in previous.items() if key != "text"}
             if previous_styles == styles:
                 previous["text"] = f"{previous['text']}{text}"
                 return
@@ -908,9 +893,7 @@ def _extract_inline_segments(
         normalized[0]["text"] = str(normalized[0]["text"]).lstrip()
         normalized[-1]["text"] = str(normalized[-1]["text"]).rstrip()
         normalized = [
-            segment
-            for segment in normalized
-            if str(segment["text"]) or "image" in segment
+            segment for segment in normalized if str(segment["text"]) or "image" in segment
         ]
 
     has_image = any("image" in segment for segment in normalized)

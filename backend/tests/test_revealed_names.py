@@ -306,6 +306,6 @@ def test_backup_keeps_which_alias_is_the_revealed_name(
     )
 
     assert restored.status_code in (200, 201), restored.text
-    assert session.scalars(
-        select(EntityAlias.alias).where(EntityAlias.reveals_name)
-    ).all() == ([] if written_before_the_field else ["Frau Berger"])
+    assert session.scalars(select(EntityAlias.alias).where(EntityAlias.reveals_name)).all() == (
+        [] if written_before_the_field else ["Frau Berger"]
+    )

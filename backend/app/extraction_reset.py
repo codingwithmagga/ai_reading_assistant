@@ -85,9 +85,7 @@ def discard_extraction_range(
 
     session.execute(
         delete(ExtractionCheckpoint).where(
-            ExtractionCheckpoint.job_id.in_(
-                [job.id for job in jobs if _overlaps(job, discarded)]
-            )
+            ExtractionCheckpoint.job_id.in_([job.id for job in jobs if _overlaps(job, discarded)])
         )
     )
     for job in jobs:

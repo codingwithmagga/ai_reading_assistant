@@ -111,9 +111,7 @@ def _lock_library(session: Session) -> None:
 
 
 def _check_quiescent(session: Session) -> None:
-    active = session.scalar(
-        select(Job.id).where(Job.status.in_(("pending", "running"))).limit(1)
-    )
+    active = session.scalar(select(Job.id).where(Job.status.in_(("pending", "running"))).limit(1))
     unstable = session.scalar(
         select(Book.id).where(Book.status.in_(("uploaded", "parsing", "extracting"))).limit(1)
     )
@@ -254,9 +252,8 @@ def _is_empty_parsing_failure(session: Session, data: BackupBook, book: Book) ->
             and job.output_tokens == 0
             for job in data.jobs
         )
-        and session.scalar(
-            select(Paragraph.id).where(Paragraph.book_id == book.id).limit(1)
-        ) is None
+        and session.scalar(select(Paragraph.id).where(Paragraph.book_id == book.id).limit(1))
+        is None
     )
 
 
@@ -306,9 +303,7 @@ def export_backup(session: Session = Depends(get_session)) -> Response:
         if skipped and not books:
             first_book, first_error = skipped[0]
             raise _book_error(first_error, first_book, restoring=False) from first_error
-        series_names = sorted(
-            {book.series_name for book in books if book.series_name is not None}
-        )
+        series_names = sorted({book.series_name for book in books if book.series_name is not None})
         backup = LibraryBackup(
             version=1,
             series=[BackupSeries(name=name) for name in series_names],
@@ -342,9 +337,7 @@ def _export_entity_links(session: Session, books: list[BackupBook]) -> list[Back
     )
     links = session.scalars(
         select(EntityLink)
-        .where(
-            EntityLink.book_a_id.in_(hash_by_id), EntityLink.book_b_id.in_(hash_by_id)
-        )
+        .where(EntityLink.book_a_id.in_(hash_by_id), EntityLink.book_b_id.in_(hash_by_id))
         .order_by(EntityLink.created_at, EntityLink.id)
     )
     return [
@@ -418,9 +411,7 @@ def _validate_book(session: Session, data: BackupBook, book: Book) -> None:
             or relation.position < max(first.first_position, second.first_position)
         ):
             raise BackupBookError("backup_notes_mismatch")
-    proposal_keys = [
-        (item.entity_type, item.name_a, item.name_b) for item in data.merge_proposals
-    ]
+    proposal_keys = [(item.entity_type, item.name_a, item.name_b) for item in data.merge_proposals]
     if len(set(proposal_keys)) != len(proposal_keys) or any(
         item.position not in paragraphs for item in data.merge_proposals
     ):
@@ -498,9 +489,7 @@ def _normalize(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip().casefold()
 
 
-def _excerpt_supported(
-    excerpt: str, position: int, paragraphs: dict[int, Paragraph]
-) -> bool:
+def _excerpt_supported(excerpt: str, position: int, paragraphs: dict[int, Paragraph]) -> bool:
     """Whether the fact's paragraph carries the excerpt, as extraction accepts it.
 
     Extraction also stores "a … b" or "a ..." when the parts lie in the fact's
@@ -542,7 +531,8 @@ def _validate_job(
         ):
             raise BackupBookError("backup_job_inconsistent")
         ordered_chapters = sorted(
-            index for index in chapters
+            index
+            for index in chapters
             if index >= job.min_chapter_index
             and (job.max_chapter_index is None or index <= job.max_chapter_index)
         )
@@ -647,14 +637,22 @@ def _replace_book(session: Session, data: BackupBook, book: Book) -> None:
     for item in data.facts:
         values = item.model_dump(exclude={"entity_id", "chapter_index"})
         session.add(
-            Fact(book_id=book.id, entity_id=entity_map[item.entity_id].id,
-                 chapter_id=chapter_ids[item.chapter_index], **values)
+            Fact(
+                book_id=book.id,
+                entity_id=entity_map[item.entity_id].id,
+                chapter_id=chapter_ids[item.chapter_index],
+                **values,
+            )
         )
     for item in data.relationships:
         session.add(
-            Relationship(book_id=book.id, entity_a_id=entity_map[item.entity_a_id].id,
-                         entity_b_id=entity_map[item.entity_b_id].id,
-                         label=item.label, position=item.position)
+            Relationship(
+                book_id=book.id,
+                entity_a_id=entity_map[item.entity_a_id].id,
+                entity_b_id=entity_map[item.entity_b_id].id,
+                label=item.label,
+                position=item.position,
+            )
         )
     for item in data.summaries:
         session.add(
@@ -737,9 +735,7 @@ def _check_series_conflicts(
             )
 
 
-def _restore_series(
-    session: Session, backup: LibraryBackup, targets: dict[str, Book]
-) -> None:
+def _restore_series(session: Session, backup: LibraryBackup, targets: dict[str, Book]) -> None:
     # Clearing first lets restored books exchange their volume numbers.
     for item in backup.books:
         membership = targets[item.source_hash].series_membership
@@ -748,9 +744,7 @@ def _restore_series(
             targets[item.source_hash].series_membership = None
     session.flush()
     declared = {series.name.casefold(): series.name for series in backup.series}
-    series_by_name = {
-        series.name.casefold(): series for series in session.scalars(select(Series))
-    }
+    series_by_name = {series.name.casefold(): series for series in session.scalars(select(Series))}
     for item in backup.books:
         if item.series_name is None or item.series_volume is None:
             continue

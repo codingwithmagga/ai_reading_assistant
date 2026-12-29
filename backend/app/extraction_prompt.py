@@ -110,9 +110,7 @@ _FICTION_PROFILE = ExtractionProfile(
 
 _NONFICTION_PROFILE = ExtractionProfile(
     section_name="nonfiction",
-    subjects=frozenset(
-        {BookSubject.PROGRAMMING, BookSubject.FINANCE, BookSubject.PARENTING}
-    ),
+    subjects=frozenset({BookSubject.PROGRAMMING, BookSubject.FINANCE, BookSubject.PARENTING}),
     output_shape={
         "entities": [
             {
@@ -184,9 +182,7 @@ def extraction_profile(
     return profile
 
 
-def require_extraction_supported(
-    kind: BookKind | str, subject: BookSubject | str | None
-) -> None:
+def require_extraction_supported(kind: BookKind | str, subject: BookSubject | str | None) -> None:
     extraction_profile(kind, subject)
 
 

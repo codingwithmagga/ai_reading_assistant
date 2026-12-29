@@ -5,6 +5,7 @@ Revises: 0001_initial_schema
 Create Date: 2026-11-09
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op

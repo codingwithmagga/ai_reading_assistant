@@ -97,7 +97,11 @@ def test_openai_responses_request_uses_strict_schema_and_only_supplied_text() ->
     assert text_format["strict"] is True
     output_schema = text_format["schema"]
     assert output_schema["required"] == [
-        "entities", "aliases", "facts", "relationships", "block_summary"
+        "entities",
+        "aliases",
+        "facts",
+        "relationships",
+        "block_summary",
     ]
     assert output_schema["additionalProperties"] is False
     assert "first_mention_ref" in output_schema["$defs"]["EntityExtraction"]["properties"]
@@ -292,22 +296,28 @@ def test_unknown_entity_references_are_dropped_without_retries(kind: str) -> Non
         "relationships": [],
     }
     if kind == "fact":
-        invalid["facts"] = [{
-            "entity_name": "UNKNOWN PRIVATE NAME",
-            "text": "A fact",
-            "paragraph_ref": "p0",
-            "source_excerpt": "Marta",
-            "kind": "description",
-        }]
+        invalid["facts"] = [
+            {
+                "entity_name": "UNKNOWN PRIVATE NAME",
+                "text": "A fact",
+                "paragraph_ref": "p0",
+                "source_excerpt": "Marta",
+                "kind": "description",
+            }
+        ]
     elif kind == "alias":
-        invalid["aliases"] = [{
-            "entity_name": "UNKNOWN PRIVATE NAME", "alias": "X", "paragraph_ref": "p0"
-        }]
+        invalid["aliases"] = [
+            {"entity_name": "UNKNOWN PRIVATE NAME", "alias": "X", "paragraph_ref": "p0"}
+        ]
     else:
-        invalid["relationships"] = [{
-            "entity_a_name": "Marta", "entity_b_name": "UNKNOWN PRIVATE NAME",
-            "label": "knows", "paragraph_ref": "p0",
-        }]
+        invalid["relationships"] = [
+            {
+                "entity_a_name": "Marta",
+                "entity_b_name": "UNKNOWN PRIVATE NAME",
+                "label": "knows",
+                "paragraph_ref": "p0",
+            }
+        ]
     responses = FakeResponses([json.dumps(invalid)])
 
     result = _extract(_extractor(responses))
@@ -320,14 +330,19 @@ def test_unknown_entity_references_are_dropped_without_retries(kind: str) -> Non
 
 def test_missing_reference_fields_are_not_retried() -> None:
     invalid = {
-        "entities": [{
-            "canonical_name": "Nora", "entity_type": "person", "first_mention_ref": "p1"
-        }],
+        "entities": [
+            {"canonical_name": "Nora", "entity_type": "person", "first_mention_ref": "p1"}
+        ],
         "aliases": [],
-        "facts": [{
-            "entity_name": "Nora", "text": "A fact", "paragraph_ref": "p0",
-            "source_excerpt": "Marta", "kind": "description",
-        }],
+        "facts": [
+            {
+                "entity_name": "Nora",
+                "text": "A fact",
+                "paragraph_ref": "p0",
+                "source_excerpt": "Marta",
+                "kind": "description",
+            }
+        ],
         "relationships": [],
     }
     responses = FakeResponses([json.dumps(invalid)])
@@ -346,14 +361,22 @@ def test_missing_reference_fields_are_not_retried() -> None:
 
 
 def test_unknown_entity_reference_is_dropped() -> None:
-    invalid = json.dumps({
-        "entities": [], "aliases": [],
-        "facts": [{
-            "entity_name": "Unknown", "text": "A fact", "paragraph_ref": "p0",
-            "source_excerpt": "Marta", "kind": "description",
-        }],
-        "relationships": [],
-    })
+    invalid = json.dumps(
+        {
+            "entities": [],
+            "aliases": [],
+            "facts": [
+                {
+                    "entity_name": "Unknown",
+                    "text": "A fact",
+                    "paragraph_ref": "p0",
+                    "source_excerpt": "Marta",
+                    "kind": "description",
+                }
+            ],
+            "relationships": [],
+        }
+    )
     responses = FakeResponses([invalid])
     result = _extract(_extractor(responses, max_attempts=2))
     assert result.facts == []
@@ -362,9 +385,7 @@ def test_unknown_entity_reference_is_dropped() -> None:
 
 def _rate_limit_error() -> RateLimitError:
     request = httpx.Request("POST", "https://api.openai.com/v1/responses")
-    return RateLimitError(
-        "rate limited", response=httpx.Response(429, request=request), body=None
-    )
+    return RateLimitError("rate limited", response=httpx.Response(429, request=request), body=None)
 
 
 class RateLimitedResponses:

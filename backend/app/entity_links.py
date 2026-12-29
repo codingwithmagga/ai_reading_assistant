@@ -38,9 +38,7 @@ class _ScopeState:
         self.items = list_scoped_entities(session, scopes)
         self.links = scope_links(session, scopes)
         self.groups = link_entities(self.items, self.links)
-        self._group_of = {
-            member.entity.id: group for group in self.groups for member in group
-        }
+        self._group_of = {member.entity.id: group for group in self.groups for member in group}
 
     def member(self, entity_id: str) -> tuple[ScopedEntity, list[ScopedEntity]]:
         group = self._group_of.get(entity_id)
@@ -144,9 +142,7 @@ def list_entity_links(
     return [_response(*item) for item in state.visible_links()]
 
 
-@router.post(
-    "/{book_id}/entity-links", response_model=list[EntityLinkResponse], status_code=201
-)
+@router.post("/{book_id}/entity-links", response_model=list[EntityLinkResponse], status_code=201)
 def create_entity_link(
     book_id: str,
     payload: EntityLinkCreate,

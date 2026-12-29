@@ -23,9 +23,7 @@ _facts = sa.table(
     "facts",
     *(
         sa.column(name)
-        for name in (
-            "id", "entity_id", "chapter_id", "position", "kind", "text", "source_excerpt"
-        )
+        for name in ("id", "entity_id", "chapter_id", "position", "kind", "text", "source_excerpt")
     ),
 )
 _paragraphs = sa.table(
@@ -38,9 +36,7 @@ def upgrade() -> None:
     abridged = connection.execute(
         sa.select(_facts)
         .where(
-            sa.or_(
-                _facts.c.source_excerpt.contains("…"), _facts.c.source_excerpt.contains("...")
-            )
+            sa.or_(_facts.c.source_excerpt.contains("…"), _facts.c.source_excerpt.contains("..."))
         )
         .order_by(_facts.c.chapter_id)
     ).all()
@@ -86,9 +82,7 @@ def _move(connection: sa.Connection, fact: sa.Row, position: int) -> None:
     if same_fact_there is not None:
         connection.execute(sa.delete(_facts).where(_facts.c.id == fact.id))
         return
-    connection.execute(
-        sa.update(_facts).where(_facts.c.id == fact.id).values(position=position)
-    )
+    connection.execute(sa.update(_facts).where(_facts.c.id == fact.id).values(position=position))
 
 
 def _normalized(value: str) -> str:

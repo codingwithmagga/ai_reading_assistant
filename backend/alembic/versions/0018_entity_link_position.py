@@ -5,6 +5,7 @@ Revises: 0017_extraction_item_yield
 Create Date: 2026-12-13
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

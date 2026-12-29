@@ -61,9 +61,7 @@ def _replace(marker: re.Pattern[str], text: str, references: Mapping[str, str]) 
         kept.add(reference)
         return match.group("space") + image_marker(reference)
 
-    replaced = re.sub(
-        rf"(?P<space>[ \t]*){marker.pattern}", replacement, text, flags=marker.flags
-    )
+    replaced = re.sub(rf"(?P<space>[ \t]*){marker.pattern}", replacement, text, flags=marker.flags)
     if replaced == text:
         return text
     # A removed marker can leave an empty paragraph or a space at the start of a line.

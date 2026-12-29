@@ -106,9 +106,7 @@ def test_split_detaches_a_wrong_automatic_link_and_can_be_undone(
     assert len(lookup.json()["matches"]) == 2
     assert [item["id"] for item in _links(client, books[2], 2)] == [link["id"]]
 
-    deleted = client.delete(
-        f"/books/{books[2]}/entity-links/{link['id']}", params={"position": 2}
-    )
+    deleted = client.delete(f"/books/{books[2]}/entity-links/{link['id']}", params={"position": 2})
 
     assert deleted.status_code == 204
     assert [("Liora", 1), ("Liora", None)] in _grouping(client, books[2], 2)
@@ -191,9 +189,7 @@ def test_entries_of_every_type_can_be_merged_and_split(
     assert [("Neu", None)] in grouping
 
 
-def test_merge_replaces_a_split_of_the_same_pair(
-    client: TestClient, books: dict[int, str]
-) -> None:
+def test_merge_replaces_a_split_of_the_same_pair(client: TestClient, books: dict[int, str]) -> None:
     liora_two = _entity_id(client, books[2], "Liora")
     liora_one = _entity_id(client, books[1], "Liora")
     _post(client, books[2], {"kind": "split", "entity_id": liora_two, "position": 2})

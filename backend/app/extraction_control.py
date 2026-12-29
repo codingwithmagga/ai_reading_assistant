@@ -131,9 +131,7 @@ def resume_job(session: Session, job: Job) -> Job:
             raise ExtractionJobBusyError("Der Extraktionsjob hat sich inzwischen geändert.")
         session.refresh(job)
         return job
-    raise ExtractionJobStateError(
-        "extraction_job_not_paused", "Die Extraktion ist nicht pausiert."
-    )
+    raise ExtractionJobStateError("extraction_job_not_paused", "Die Extraktion ist nicht pausiert.")
 
 
 def retry_skipped_blocks(session: Session, job: Job) -> Job:

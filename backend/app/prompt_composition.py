@@ -31,8 +31,7 @@ def require_exact_slots(
     slots = {slot for template in templates for slot in _SLOT_PATTERN.findall(template)}
     if slots != set(sections):
         raise ValueError(
-            f"Prompt section {section_name!r} does not fill the slots of the core "
-            "prompt exactly."
+            f"Prompt section {section_name!r} does not fill the slots of the core prompt exactly."
         )
 
 

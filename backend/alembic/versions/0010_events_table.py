@@ -5,6 +5,7 @@ Revises: 0009_paragraph_rich_text
 Create Date: 2026-11-27
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

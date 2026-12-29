@@ -56,15 +56,18 @@ def parse_kind_and_subject(
 
 def has_active_extraction_job(session: Session, book_id: str) -> bool:
     """A pending (also paused) or running extraction job, as `create_extraction_job` sees it."""
-    return session.scalar(
-        select(
-            exists().where(
-                Job.book_id == book_id,
-                Job.type == "extraction",
-                Job.status.in_(("pending", "running")),
+    return (
+        session.scalar(
+            select(
+                exists().where(
+                    Job.book_id == book_id,
+                    Job.type == "extraction",
+                    Job.status.in_(("pending", "running")),
+                )
             )
         )
-    ) is True
+        is True
+    )
 
 
 def has_extraction_results(session: Session, book_id: str) -> bool:

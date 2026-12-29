@@ -36,14 +36,40 @@ def _add_notes(session: Session, book: Book) -> dict[str, Entity]:
     session.flush()
     session.add_all(
         [
-            Fact(book_id=book.id, entity_id=marta.id, text="Early", position=0,
-                 chapter_id=chapters[0].id, source_excerpt="Marta", kind="event"),
-            Fact(book_id=book.id, entity_id=marta.id, text="Late", position=3,
-                 chapter_id=chapters[1].id, source_excerpt="Marta", kind="event"),
-            Fact(book_id=book.id, entity_id=hans.id, text="Hans", position=3,
-                 chapter_id=chapters[1].id, source_excerpt="Hans", kind="event"),
-            Relationship(book_id=book.id, entity_a_id=marta.id, entity_b_id=hans.id,
-                         label="kennt", position=3),
+            Fact(
+                book_id=book.id,
+                entity_id=marta.id,
+                text="Early",
+                position=0,
+                chapter_id=chapters[0].id,
+                source_excerpt="Marta",
+                kind="event",
+            ),
+            Fact(
+                book_id=book.id,
+                entity_id=marta.id,
+                text="Late",
+                position=3,
+                chapter_id=chapters[1].id,
+                source_excerpt="Marta",
+                kind="event",
+            ),
+            Fact(
+                book_id=book.id,
+                entity_id=hans.id,
+                text="Hans",
+                position=3,
+                chapter_id=chapters[1].id,
+                source_excerpt="Hans",
+                kind="event",
+            ),
+            Relationship(
+                book_id=book.id,
+                entity_a_id=marta.id,
+                entity_b_id=hans.id,
+                label="kennt",
+                position=3,
+            ),
         ]
     )
     session.commit()
@@ -84,16 +110,12 @@ def test_discarding_partial_range_keeps_notes_and_jobs_of_other_chapters(
     second_job = _extract(session, book, 1, 1)
     entities = _add_notes(session, book)
 
-    discarded = discard_extraction_range(
-        session, book.id, min_chapter_index=1, max_chapter_index=1
-    )
+    discarded = discard_extraction_range(session, book.id, min_chapter_index=1, max_chapter_index=1)
 
     assert discarded == DiscardedRange(1, 1)
     assert session.get(Job, second_job.id) is None
     assert session.get(Job, first_job.id) is not None
-    assert session.scalar(
-        select(func.count()).where(ExtractionCheckpoint.job_id == first_job.id)
-    )
+    assert session.scalar(select(func.count()).where(ExtractionCheckpoint.job_id == first_job.id))
     assert session.get(Entity, entities["hans"].id) is None
     assert session.get(Entity, entities["marta"].id) is not None
     assert [fact.text for fact in session.scalars(select(Fact))] == ["Early"]
@@ -105,9 +127,7 @@ def test_discarded_range_grows_to_cover_overlapping_jobs(session: Session) -> No
     _extract(session, book, 0, None)
     _add_notes(session, book)
 
-    discarded = discard_extraction_range(
-        session, book.id, min_chapter_index=1, max_chapter_index=1
-    )
+    discarded = discard_extraction_range(session, book.id, min_chapter_index=1, max_chapter_index=1)
 
     assert discarded == DiscardedRange(0, None)
     assert _count(session, Fact) == 0

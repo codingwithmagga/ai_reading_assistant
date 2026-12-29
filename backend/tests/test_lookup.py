@@ -162,9 +162,12 @@ def test_find_entities_by_name_only_matches_introduced_aliases_and_preserves_amb
             position=3,
         )
     ] == []
-    assert find_entities_by_name(
-        session,
-        book_id=book.id,
-        query="  ",
-        position=5,
-    ) == []
+    assert (
+        find_entities_by_name(
+            session,
+            book_id=book.id,
+            query="  ",
+            position=5,
+        )
+        == []
+    )

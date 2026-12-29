@@ -261,9 +261,7 @@ def test_retry_skipped_blocks_extracts_only_those_with_earlier_context(
     book = _create_parsed_book(session)
     job = create_extraction_job(session, book.id)
     first = _extraction(entities=[_person("Marta")])
-    completed = _run(
-        session, job, ScriptedExtractor([first, _invalid_output(), _invalid_output()])
-    )
+    completed = _run(session, job, ScriptedExtractor([first, _invalid_output(), _invalid_output()]))
     assert completed.skipped_blocks == 2
     tokens_before = completed.input_tokens
 
@@ -340,9 +338,7 @@ def test_long_block_without_facts_is_reported_and_can_be_retried(session: Sessio
 def test_block_that_stays_without_facts_is_reported_again(session: Session) -> None:
     _, completed = _book_with_a_long_block_without_facts(session)
 
-    finished = _run(
-        session, retry_skipped_blocks(session, completed), ScriptedExtractor([EMPTY])
-    )
+    finished = _run(session, retry_skipped_blocks(session, completed), ScriptedExtractor([EMPTY]))
 
     assert finished.status == "completed"
     assert finished.blocks_without_facts == 1
@@ -462,9 +458,9 @@ def test_backup_roundtrip_keeps_skipped_blocks_and_rejects_notes_in_them(
 ) -> None:
     book_id, _ = _run_api_job(client, monkeypatch, ScriptedExtractor([_invalid_output()]))
     backup = client.get("/backup").json()
-    checkpoint = next(
-        item for item in backup["books"][0]["jobs"] if item["type"] == "extraction"
-    )["extraction_checkpoints"][0]
+    checkpoint = next(item for item in backup["books"][0]["jobs"] if item["type"] == "extraction")[
+        "extraction_checkpoints"
+    ][0]
     assert checkpoint["skipped"] is True
 
     restored = client.post(

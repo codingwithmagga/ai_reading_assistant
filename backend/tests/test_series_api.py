@@ -29,9 +29,7 @@ def create_series(client: TestClient, name: str = "Die Reihe") -> str:
 
 
 def assign(client: TestClient, book_id: str, series_id: str, volume: int):
-    return client.put(
-        f"/books/{book_id}/series", json={"series_id": series_id, "volume": volume}
-    )
+    return client.put(f"/books/{book_id}/series", json={"series_id": series_id, "volume": volume})
 
 
 def test_series_are_created_listed_renamed_and_deleted(client: TestClient) -> None:
@@ -67,9 +65,7 @@ def test_series_names_are_unique_regardless_of_case(client: TestClient) -> None:
     assert duplicate.status_code == 409
     assert duplicate.json()["detail"]["code"] == "series_name_taken"
     assert renamed.status_code == 409
-    assert client.patch(
-        f"/series/{series_id}", json={"name": "DIE REIHE"}
-    ).status_code == 200
+    assert client.patch(f"/series/{series_id}", json={"name": "DIE REIHE"}).status_code == 200
 
 
 def test_unknown_series_returns_not_found(client: TestClient) -> None:

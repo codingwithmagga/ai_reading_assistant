@@ -593,9 +593,7 @@ def _apply_kind_change(session: Session, book: Book, request: ReExtractionReques
     set_kind_and_subject(book, request.kind, request.subject)
 
 
-def _require_extraction_supported(
-    kind: BookKind | str, subject: BookSubject | str | None
-) -> None:
+def _require_extraction_supported(kind: BookKind | str, subject: BookSubject | str | None) -> None:
     try:
         require_extraction_supported(kind, subject)
     except UnsupportedBookKindError as error:
@@ -613,9 +611,7 @@ def _job_action_error(error: Exception) -> HTTPException:
 
 
 @router.post("/{book_id}/extraction-jobs/{job_id}/pause", response_model=JobResponse)
-def pause_extraction_job(
-    book_id: str, job_id: str, session: Session = Depends(get_session)
-) -> Job:
+def pause_extraction_job(book_id: str, job_id: str, session: Session = Depends(get_session)) -> Job:
     """Pause a queued job at once, or a running one after its current block."""
     if session.get_bind().dialect.name == "sqlite":
         _lock_library(session)

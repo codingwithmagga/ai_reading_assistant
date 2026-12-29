@@ -65,7 +65,9 @@ def test_block_narrations_become_context_and_the_chapter_summary(session: Sessio
         (3, "Der Abend endet."),
     ]
     assert _summaries(session, book.id)[1] == (
-        None, 2, "Ein Gast klopft.; Marta bittet ihn herein."
+        None,
+        2,
+        "Ein Gast klopft.; Marta bittet ihn herein.",
     )
 
 
@@ -114,7 +116,10 @@ def test_only_the_first_call_of_a_split_chapter_writes_story_and_chapter_summary
     )
     job = create_extraction_job(session, book.id, max_chapter_index=0)
     _run(
-        session, job, [answer, EMPTY], summarizer,
+        session,
+        job,
+        [answer, EMPTY],
+        summarizer,
         settings=_settings().model_copy(update={"summary_entity_limit": 1}),
     )
 
@@ -137,7 +142,9 @@ def test_skipped_step_leaves_no_chapter_summary_and_the_next_chapter_covers_it(
     second = summarizer.calls[1]
     assert [c.chapter_index for c in second["chapters"]] == [0, 1]
     assert story_texts(second["chapters"]) == [
-        "Ein Gast klopft.", "Marta bittet ihn herein.", "Der Abend endet."
+        "Ein Gast klopft.",
+        "Marta bittet ihn herein.",
+        "Der Abend endet.",
     ]
     assert _chapter_summaries(session, book.id) == [(3, "Der Abend endet.")]
 
@@ -163,7 +170,8 @@ def test_narration_of_a_retried_block_reaches_the_rebuilt_chapter_summary(
     _run(session, job, answers[:1], RecordingSummarizer())
 
     assert _chapter_summaries(session, book.id)[0] == (
-        2, "Ein Gast klopft. Marta bittet ihn herein."
+        2,
+        "Ein Gast klopft. Marta bittet ihn herein.",
     )
 
 
@@ -184,7 +192,8 @@ def test_re_extraction_discards_chapter_summaries_from_the_range_start(
     summarizer = RecordingSummarizer()
     again = create_extraction_job(session, book.id, max_chapter_index=0)
     _run(
-        session, again,
+        session,
+        again,
         [_narrated(EMPTY, "Neu erzählt."), EMPTY],
         summarizer,
     )

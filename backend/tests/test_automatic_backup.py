@@ -93,9 +93,7 @@ def test_a_restored_snapshot_equals_the_lost_database(
 
     assert dump(database) == before
     assert client.get(f"/books/{book_id}/progress").json()["current_position"] == 2
-    assert (
-        client.get(f"/books/{book_id}/entities", params={"position": 2}).json() == entities
-    )
+    assert client.get(f"/books/{book_id}/entities", params={"position": 2}).json() == entities
     assert "previous database" not in capsys.readouterr().out
 
 

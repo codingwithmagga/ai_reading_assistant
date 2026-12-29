@@ -86,13 +86,14 @@ def test_backup_roundtrip_preserves_resume_and_spoiler_boundary(
     assert client.get(f"/books/{book_id}/progress").json()["current_position"] == 2
     assert [
         entity["canonical_name"]
-        for entity in client.get(
-            f"/books/{book_id}/entities", params={"position": 0}
-        ).json()
+        for entity in client.get(f"/books/{book_id}/entities", params={"position": 0}).json()
     ] == []
-    assert client.get(
-        f"/books/{book_id}/lookup", params={"q": "die Wirtin", "position": 1}
-    ).json()["matches"] == []
+    assert (
+        client.get(f"/books/{book_id}/lookup", params={"q": "die Wirtin", "position": 1}).json()[
+            "matches"
+        ]
+        == []
+    )
     match = client.get(
         f"/books/{book_id}/lookup", params={"q": "die Wirtin", "position": 2}
     ).json()["matches"][0]
@@ -118,8 +119,11 @@ def test_backup_roundtrip_preserves_bounded_extraction_range(client: TestClient)
         assert book is not None
         for index in (1, 2):
             chapter = Chapter(
-                book=book, index=index, title=f"Teil {index}",
-                start_position=index + 2, end_position=index + 2,
+                book=book,
+                index=index,
+                title=f"Teil {index}",
+                start_position=index + 2,
+                end_position=index + 2,
             )
             session.add(chapter)
             book.paragraphs.append(
@@ -165,8 +169,14 @@ def test_invalid_backup_is_atomic(client: TestClient, mutation: str) -> None:
         item["current_position"] = 999
     else:
         item["facts"].append(
-            {"entity_id": "missing", "chapter_index": 0, "position": 0,
-             "text": "x", "source_excerpt": "x", "kind": "event"}
+            {
+                "entity_id": "missing",
+                "chapter_index": 0,
+                "position": 0,
+                "text": "x",
+                "source_excerpt": "x",
+                "kind": "event",
+            }
         )
     result = restore(client, backup)
     assert result.status_code in (409, 422)
@@ -223,10 +233,15 @@ def test_restore_to_reuploaded_epub_remaps_references_and_relationships(client: 
         second = Entity(book_id=old_id, type="person", canonical_name="Lea", first_position=2)
         session.add_all([first, second])
         session.flush()
-        session.add(Relationship(
-            book_id=old_id, entity_a_id=first.id, entity_b_id=second.id,
-            label="knows", position=2,
-        ))
+        session.add(
+            Relationship(
+                book_id=old_id,
+                entity_a_id=first.id,
+                entity_b_id=second.id,
+                label="knows",
+                position=2,
+            )
+        )
         session.commit()
     backup = client.get("/backup").json()
     with Session(client.app.state.test_engine) as session:
@@ -257,8 +272,7 @@ def test_missing_second_book_does_not_change_first_and_extra_books_are_untouched
     assert client.get(f"/books/{first}/progress").json()["current_position"] == 2
     extra = upload(client, build_test_epub("extra"))
     backup["books"] = [
-        item for item in backup["books"]
-        if item["source_hash"] == sha256(content).hexdigest()
+        item for item in backup["books"] if item["source_hash"] == sha256(content).hexdigest()
     ]
     assert restore(client, backup).json() == {"restored": 1}
     assert client.get(f"/books/{first}/progress").json()["current_position"] == 1
@@ -355,8 +369,9 @@ def test_unparsed_record_with_data_is_reported_as_skipped(client: TestClient, da
     bad_id = response.json()["detail"]["book_id"]
     with Session(client.app.state.test_engine) as session:
         if data == "entity":
-            session.add(Entity(book_id=bad_id, type="person", canonical_name="Marta",
-                               first_position=0))
+            session.add(
+                Entity(book_id=bad_id, type="person", canonical_name="Marta", first_position=0)
+            )
         elif data == "progress":
             session.get(Book, bad_id).current_position = 0
         elif data == "job":
@@ -403,8 +418,12 @@ def test_resume_settings_mismatch_is_rejected(client: TestClient, monkeypatch: p
         job = create_extraction_job(session, book_id)
         with pytest.raises(ValueError):
             process_extraction_job(
-                session, job.id, extractor=InterruptedExtractor(), settings=original_settings
-            , summarizer=RecordingSummarizer())
+                session,
+                job.id,
+                extractor=InterruptedExtractor(),
+                settings=original_settings,
+                summarizer=RecordingSummarizer(),
+            )
     monkeypatch.setattr("app.backup.get_settings", lambda: original_settings)
     response = client.get("/backup")
     assert response.status_code == 200
@@ -496,17 +515,23 @@ def test_rejects_tampered_backup_without_replacement(
     book["current_position"] = 2
     assert restore(client, backup).status_code == 422
     assert client.get(f"/books/{book_id}/progress").json()["current_position"] is None
-    assert len(client.get(
-        f"/books/{book_id}/lookup", params={"q": "Marta", "position": 2}
-    ).json()["matches"][0]["facts"]) == 2
+    assert (
+        len(
+            client.get(f"/books/{book_id}/lookup", params={"q": "Marta", "position": 2}).json()[
+                "matches"
+            ][0]["facts"]
+        )
+        == 2
+    )
 
 
 def series_book(client: TestClient, identifier: str, series_name: str, volume: int) -> str:
     book_id = upload(client, build_test_epub(identifier))
     series = client.get("/series").json()
-    series_id = next(
-        (item["id"] for item in series if item["name"] == series_name), None
-    ) or client.post("/series", json={"name": series_name}).json()["id"]
+    series_id = (
+        next((item["id"] for item in series if item["name"] == series_name), None)
+        or client.post("/series", json={"name": series_name}).json()["id"]
+    )
     response = client.put(
         f"/books/{book_id}/series", json={"series_id": series_id, "volume": volume}
     )
@@ -611,9 +636,7 @@ def test_restore_refuses_a_volume_held_by_a_book_outside_the_backup(
     "mutation",
     ["unknown_series", "volume_only", "name_only", "duplicate_volume", "duplicate_name"],
 )
-def test_invalid_series_data_in_a_backup_is_rejected(
-    client: TestClient, mutation: str
-) -> None:
+def test_invalid_series_data_in_a_backup_is_rejected(client: TestClient, mutation: str) -> None:
     series_book(client, "series-a", "Die Reihe", 1)
     series_book(client, "series-b", "Die Reihe", 2)
     backup = client.get("/backup").json()
@@ -669,9 +692,7 @@ def test_backup_roundtrip_preserves_entity_corrections(client: TestClient) -> No
 
     hashes = {item["source_hash"] for item in backup["books"]}
     assert len(backup["entity_links"]) == 2
-    assert all(
-        {link["book_a"], link["book_b"]} <= hashes for link in backup["entity_links"]
-    )
+    assert all({link["book_a"], link["book_b"]} <= hashes for link in backup["entity_links"])
 
     with Session(client.app.state.test_engine) as session:
         session.execute(delete(EntityLink))
@@ -804,8 +825,12 @@ def test_backup_rejects_an_excerpt_part_from_a_later_paragraph(client: TestClien
 def test_only_a_quote_first_found_later_in_the_chapter_is_refused(
     excerpt: str, supported: bool
 ) -> None:
-    texts = [("a", "Der Zins."), ("a", "Er steigt."), ("a", "Danach fällt er: der Zins."),
-             ("b", "Ende.")]
+    texts = [
+        ("a", "Der Zins."),
+        ("a", "Er steigt."),
+        ("a", "Danach fällt er: der Zins."),
+        ("b", "Ende."),
+    ]
     paragraphs = {
         position: Paragraph(chapter_id=chapter_id, position=position, text=text)
         for position, (chapter_id, text) in enumerate(texts)
@@ -829,9 +854,7 @@ def test_backup_accepts_an_excerpt_part_that_is_not_in_the_book(client: TestClie
     # Extraction keeps "a ... b" when one part matches the paragraph and the model
     # altered the other, which then appears nowhere.
     book_id = upload(client)
-    add_fact(
-        client, book_id, position=2, excerpt="Marta, die Wirtin ... und so weiter erfunden"
-    )
+    add_fact(client, book_id, position=2, excerpt="Marta, die Wirtin ... und so weiter erfunden")
 
     response = client.get("/backup")
 

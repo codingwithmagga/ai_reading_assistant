@@ -27,7 +27,11 @@ CHAPTERS = [
     ["Am Morgen regnete es.", "Clara blieb im Bett."],
 ]
 EMPTY_ANSWER = {
-    "entities": [], "aliases": [], "facts": [], "relationships": [], "block_summary": None
+    "entities": [],
+    "aliases": [],
+    "facts": [],
+    "relationships": [],
+    "block_summary": None,
 }
 
 
@@ -50,9 +54,7 @@ def _create_book(session: Session, chapters: list[list[str]] = CHAPTERS) -> Book
     return book
 
 
-def _run(
-    session: Session, book: Book, answers: list[dict], **overrides: object
-) -> list[dict]:
+def _run(session: Session, book: Book, answers: list[dict], **overrides: object) -> list[dict]:
     """The user payloads of all requests, in order."""
     values: dict[str, object] = {
         "extraction_max_paragraphs_per_block": 2,
@@ -94,7 +96,10 @@ def test_each_block_gets_the_paragraphs_right_before_it_in_reading_order(
         None,
     ]
     assert [[p["text"] for p in payload["paragraphs"]] for payload in payloads] == [
-        first[0:2], first[2:4], first[4:], second
+        first[0:2],
+        first[2:4],
+        first[4:],
+        second,
     ]
 
 
@@ -159,15 +164,18 @@ def test_a_fact_needs_a_quote_from_the_block_itself(session: Session) -> None:
     book = _create_book(session, [CHAPTERS[0][:4]])
     fact = {"entity_name": "Clara", "kind": "event"}
     from_before = {
-        **fact, "text": "Clara betritt das Gasthaus.",
+        **fact,
+        "text": "Clara betritt das Gasthaus.",
         "source_excerpt": "Clara betrat das Gasthaus am Hafen.",
     }
     across_the_boundary = {
-        **fact, "text": "Der Wirt zeigt Clara Zimmer; sie trägt den Koffer nach oben.",
+        **fact,
+        "text": "Der Wirt zeigt Clara Zimmer; sie trägt den Koffer nach oben.",
         "source_excerpt": "Der Wirt zeigte ihr zwei Zimmer. … Clara trug den Koffer nach oben.",
     }
     from_block = {
-        **fact, "text": "Clara trägt den Koffer nach oben.",
+        **fact,
+        "text": "Clara trägt den Koffer nach oben.",
         "source_excerpt": "Clara trug den Koffer nach oben.",
     }
     answer = {

@@ -172,9 +172,7 @@ def test_cancel_during_the_last_block_stops_before_the_summary_step(session: Ses
     assert (cancelled.status, cancelled.error_code) == ("error", CANCELLED_ERROR_CODE)
     assert _checkpoints(session, job.id) == 3
     continued = _run(session, create_extraction_job(session, book.id), FakeExtractor())
-    assert (continued.id, continued.status, continued.stop_request) == (
-        job.id, "completed", None
-    )
+    assert (continued.id, continued.status, continued.stop_request) == (job.id, "completed", None)
 
 
 def test_actions_are_refused_for_finished_jobs(session: Session) -> None:

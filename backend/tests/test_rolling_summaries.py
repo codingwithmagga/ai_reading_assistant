@@ -66,7 +66,9 @@ def _fact(
 
 def _answer(*facts: FactExtraction, entities: tuple[str, ...] = ("Marta",)) -> ChapterExtraction:
     return ChapterExtraction(
-        entities=[_person(name) for name in entities], aliases=[], facts=list(facts),
+        entities=[_person(name) for name in entities],
+        aliases=[],
+        facts=list(facts),
         relationships=[],
     )
 
@@ -124,7 +126,11 @@ def test_each_chapter_is_summarized_after_its_last_block_in_reading_order(
 
     assert completed.status == "completed"
     assert log == [
-        "extract:Erstes", "extract:Erstes", "summary:Erstes", "extract:Zweites", "summary:Zweites"
+        "extract:Erstes",
+        "extract:Erstes",
+        "summary:Erstes",
+        "extract:Zweites",
+        "summary:Zweites",
     ]
     first, second = summarizer.calls
     # The chapter's call holds only facts up to the end of that chapter.
@@ -222,10 +228,13 @@ def test_invalid_summary_is_skipped_and_the_next_chapter_catches_up(session: Ses
     second = summarizer.calls[1]
     assert second["entities"][0].previous_summary is None
     assert _facts(second) == [
-        "Marta öffnet die Tür.", "Marta reicht Tee.", "Marta schließt die Schenke."
+        "Marta öffnet die Tür.",
+        "Marta reicht Tee.",
+        "Marta schließt die Schenke.",
     ]
     assert story_texts(second["chapters"]) == [
-        "Marta öffnet die Tür.", "Marta schließt die Schenke."
+        "Marta öffnet die Tür.",
+        "Marta schließt die Schenke.",
     ]
     assert [row[:2] for row in _summaries(session, book.id)] == [("Marta", 3), (None, 3)]
     assert completed.input_tokens == 3 * 8 + 11 + 7
@@ -300,7 +309,9 @@ def test_retry_rebuilds_a_skipped_summary_without_extracting(session: Session) -
     book = _create_parsed_book(session)
     job = create_extraction_job(session, book.id)
     _run(
-        session, job, _book_answers(),
+        session,
+        job,
+        _book_answers(),
         RecordingSummarizer({1: InvalidSummaryOutputError("invalid")}),
     )
     later_summary_ids = set(session.scalars(select(EntitySummary.id)))
@@ -387,7 +398,8 @@ def test_re_extraction_rebuilds_summaries_of_later_chapters(session: Session) ->
     summarizer = RecordingSummarizer()
     again = create_extraction_job(session, book.id, max_chapter_index=0)
     _run(
-        session, again,
+        session,
+        again,
         [_answer(_fact("Marta", "Marta lacht.", excerpt="Marta öffnet die Tür.")), EMPTY],
         summarizer,
     )
@@ -441,9 +453,7 @@ def test_api_reports_skipped_summaries_and_retries_them(
     book_id, job_id = _run_api_job(client, monkeypatch, summarizer)
 
     job = _extraction_job(client, book_id)
-    assert (job["status"], job["skipped_blocks"], job["skipped_summaries"]) == (
-        "completed", 0, 1
-    )
+    assert (job["status"], job["skipped_blocks"], job["skipped_summaries"]) == ("completed", 0, 1)
 
     retry = client.post(f"/books/{book_id}/extraction-jobs/{job_id}/retry-skipped")
 

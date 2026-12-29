@@ -9,9 +9,7 @@ from app.extraction_schemas import EntityType, FactKind
 SERIES_NAME_MAX_LENGTH = 200
 SeriesName = Annotated[
     str,
-    StringConstraints(
-        strip_whitespace=True, min_length=1, max_length=SERIES_NAME_MAX_LENGTH
-    ),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=SERIES_NAME_MAX_LENGTH),
 ]
 
 

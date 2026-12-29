@@ -5,6 +5,7 @@ Revises: 0018_entity_link_position
 Create Date: 2026-12-17
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

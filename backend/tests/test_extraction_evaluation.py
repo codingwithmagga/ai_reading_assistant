@@ -288,9 +288,7 @@ def test_chapter_location_allows_a_name_from_the_chapter_start(client: TestClien
     _store_early_alias(client, book_id)
     targets = _targets(
         {
-            "entities": [
-                {"key": "bert", "names": [{"name": "Bert Hansen", "at": {"chapter": 2}}]}
-            ],
+            "entities": [{"key": "bert", "names": [{"name": "Bert Hansen", "at": {"chapter": 2}}]}],
             "facts": [],
         }
     )
@@ -341,9 +339,7 @@ def test_missing_split_and_unexpected_entities_are_reported(client: TestClient) 
         {"canonical_name": "Fährfrau", "entity_type": "person", "first_mention_ref": "p2"}
     )
     # Without the alias "die Fährfrau", which would make "Fährfrau" a name of Ilse.
-    first["aliases"] = [
-        alias for alias in first["aliases"] if alias["alias"] != "die Fährfrau"
-    ]
+    first["aliases"] = [alias for alias in first["aliases"] if alias["alias"] != "die Fährfrau"]
     first["entities"].append(
         {"canonical_name": "Steg", "entity_type": "place", "first_mention_ref": "p1"}
     )
@@ -436,9 +432,7 @@ def test_stored_fact_evidence_is_counted_by_form(client: TestClient) -> None:
         )
         texts = {
             paragraph.position: paragraph.text
-            for paragraph in session.scalars(
-                select(Paragraph).where(Paragraph.book_id == book_id)
-            )
+            for paragraph in session.scalars(select(Paragraph).where(Paragraph.book_id == book_id))
         }
         abridged, altered = facts[0], facts[1]
         words = texts[abridged.position].split()
@@ -485,9 +479,7 @@ def test_excerpt_quoting_an_earlier_paragraph_is_abridged_not_altered(
     with _session(client) as session:
         paragraphs = {
             paragraph.position: paragraph
-            for paragraph in session.scalars(
-                select(Paragraph).where(Paragraph.book_id == book_id)
-            )
+            for paragraph in session.scalars(select(Paragraph).where(Paragraph.book_id == book_id))
         }
         fact = next(
             fact

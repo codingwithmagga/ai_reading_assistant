@@ -176,9 +176,7 @@ class EntityMergeProposal(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    book_id: Mapped[str] = mapped_column(
-        ForeignKey("books.id", ondelete="CASCADE"), nullable=False
-    )
+    book_id: Mapped[str] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), nullable=False)
     entity_type: Mapped[str] = mapped_column(String(16), nullable=False)
     name_a: Mapped[str] = mapped_column(String(500), nullable=False)
     name_b: Mapped[str] = mapped_column(String(500), nullable=False)
@@ -311,7 +309,6 @@ class Book(Base):
         passive_deletes=True,
     )
 
-
     @property
     def series_id(self) -> str | None:
         return self.series_membership.series_id if self.series_membership else None
@@ -437,7 +434,10 @@ class Job(Base):
     error_code: Mapped[str | None] = mapped_column(String(100))
     max_chapter_index: Mapped[int | None] = mapped_column(Integer)
     min_chapter_index: Mapped[int] = mapped_column(
-        Integer, CheckConstraint("min_chapter_index >= 0"), nullable=False, default=0,
+        Integer,
+        CheckConstraint("min_chapter_index >= 0"),
+        nullable=False,
+        default=0,
         server_default="0",
     )
     last_completed_chapter_index: Mapped[int | None] = mapped_column(Integer)

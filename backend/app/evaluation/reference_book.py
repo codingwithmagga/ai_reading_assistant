@@ -94,7 +94,7 @@ def build_reference_epub(name: ReferenceName = ReferenceName.NOVEL) -> bytes:
 
 def _block(paragraph: str | ReferenceListing) -> str:
     if isinstance(paragraph, ReferenceListing):
-        return f"<pre>{_escaped("\n".join(paragraph.listing))}</pre>"
+        return f"<pre>{_escaped('\n'.join(paragraph.listing))}</pre>"
     return f"<p>{_escaped(paragraph)}</p>"
 
 

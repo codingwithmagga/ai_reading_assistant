@@ -136,9 +136,7 @@ def test_upload_extract_and_query_flow_uses_database_positions_and_spoiler_filte
     assert before_alias.status_code == at_alias.status_code == 200
     assert len(before_alias.json()["matches"]) == 0
     assert len(at_alias.json()["matches"]) == 1
-    assert [
-        fact["position"] for fact in at_alias.json()["matches"][0]["facts"]
-    ] == [1, 2]
+    assert [fact["position"] for fact in at_alias.json()["matches"][0]["facts"]] == [1, 2]
 
     before_event = client.get(
         f"/books/{book_id}/recap",
@@ -150,6 +148,4 @@ def test_upload_extract_and_query_flow_uses_database_positions_and_spoiler_filte
     )
     assert before_event.status_code == at_event.status_code == 200
     assert [event["text"] for event in before_event.json()["events"]] == []
-    assert [event["text"] for event in at_event.json()["events"]] == [
-        "Marta spricht den Gast an."
-    ]
+    assert [event["text"] for event in at_event.json()["events"]] == ["Marta spricht den Gast an."]

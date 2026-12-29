@@ -213,7 +213,9 @@ def test_a_visible_image_comes_with_its_caption(
     for image in _images(client, book_id, position):
         assert image["position"] == 2
         assert [segment["text"] for segment in image["segments"]] == [
-            "Trichter mit drei Stufen", "Abb. 1: ", "Der Risikotrichter",
+            "Trichter mit drei Stufen",
+            "Abb. 1: ",
+            "Der Risikotrichter",
         ]
         assert image["segments"][0]["image_id"] == "funnel"
         assert [segment["caption"] for segment in image["segments"]] == [False, True, True]

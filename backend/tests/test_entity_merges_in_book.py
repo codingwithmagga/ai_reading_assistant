@@ -241,9 +241,12 @@ def test_merge_proposal_in_a_backup_names_its_entries_in_order() -> None:
         BackupMergeProposal.model_validate(
             {**fields, "name_a": "Onkel Vernon", "name_b": "Mr Dursley"}
         )
-    assert BackupMergeProposal.model_validate(
-        {**fields, "name_a": "Mr Dursley", "name_b": "Onkel Vernon"}
-    ).position == 4
+    assert (
+        BackupMergeProposal.model_validate(
+            {**fields, "name_a": "Mr Dursley", "name_b": "Onkel Vernon"}
+        ).position
+        == 4
+    )
 
 
 def _api_book(client: TestClient) -> Book:
@@ -263,9 +266,7 @@ def test_api_lists_the_merge_only_from_its_position_and_can_split_it(
     assert [(link["kind"], link["position"]) for link in links] == [("merge", 6)]
 
     with Session(client.app.state.test_engine) as session:
-        uncle = session.scalars(
-            select(Entity).where(Entity.canonical_name == "Onkel Vernon")
-        ).one()
+        uncle = session.scalars(select(Entity).where(Entity.canonical_name == "Onkel Vernon")).one()
         uncle_id = uncle.id
     response = client.post(
         f"/books/{book.id}/entity-links",
@@ -284,9 +285,7 @@ def test_backup_restores_a_merge_within_a_book_and_its_proposal(client: TestClie
 
     book = _api_book(client)
     backup = client.get("/backup").json()
-    assert [(link["kind"], link["position"]) for link in backup["entity_links"]] == [
-        ("merge", 6)
-    ]
+    assert [(link["kind"], link["position"]) for link in backup["entity_links"]] == [("merge", 6)]
     assert [
         (item["name_a"], item["name_b"], item["position"])
         for item in backup["books"][0]["merge_proposals"]

@@ -154,9 +154,7 @@ def test_extraction_stores_an_inflected_name_at_its_paragraph(session: Session) 
     ("first", "second"),
     [("Die Dursleys", "Dursleys"), ("der Küchenkamin", "die Küchenkamin"), ("The Ferry", "ferry")],
 )
-def test_leading_definite_article_is_no_part_of_a_names_identity(
-    first: str, second: str
-) -> None:
+def test_leading_definite_article_is_no_part_of_a_names_identity(first: str, second: str) -> None:
     assert normalize_entity_name(first) == normalize_entity_name(second)
 
 
@@ -381,7 +379,10 @@ def test_fact_before_the_name_of_its_entry_waits_for_it_in_nonfiction(
 ) -> None:
     nonfiction = kind == "nonfiction"
     book = Book(
-        title="Sparen", source_hash="f" * 64, status="parsed", kind=kind,
+        title="Sparen",
+        source_hash="f" * 64,
+        status="parsed",
+        kind=kind,
         subject="finance" if nonfiction else None,
     )
     chapter = Chapter(book=book, index=0, start_position=0, end_position=1, title="Eins")

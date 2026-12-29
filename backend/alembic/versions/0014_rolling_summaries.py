@@ -35,9 +35,7 @@ def upgrade() -> None:
         sa.Column("text", sa.Text(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint("position >= 0", name="ck_entity_summaries_position"),
-        sa.UniqueConstraint(
-            "entity_id", "chapter_id", name="uq_entity_summaries_entity_chapter"
-        ),
+        sa.UniqueConstraint("entity_id", "chapter_id", name="uq_entity_summaries_entity_chapter"),
     )
     op.create_index(
         "uq_entity_summaries_story_chapter",

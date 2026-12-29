@@ -28,9 +28,7 @@ from tests.test_openai_extractor import FakeResponses
 NOVEL_ENTITY_TYPES = ["person", "place", "group", "object", "concept"]
 NOVEL_FACT_KINDS = ["description", "relationship", "event", "motivation"]
 NONFICTION_ENTITY_TYPES = ["person", "group", "place", "term", "tool", "work"]
-NONFICTION_FACT_KINDS = [
-    "definition", "description", "example", "claim", "relationship", "event"
-]
+NONFICTION_FACT_KINDS = ["definition", "description", "example", "claim", "relationship", "event"]
 TERM_TEXT = "Ein Hebel ist ein Werkzeug."
 
 
@@ -220,11 +218,20 @@ def nonfiction_book_with_term(client: TestClient) -> str:
         assert chapter is not None
         excerpt = "Marta betritt den Raum."
         term = Entity(book=book, type="term", canonical_name="Marta", first_position=1)
-        session.add_all([
-            term,
-            Fact(book=book, entity=term, chapter=chapter, position=1, kind="definition",
-                 text="Marta ist ein Begriff.", source_excerpt=excerpt),
-        ])
+        session.add_all(
+            [
+                term,
+                Fact(
+                    book=book,
+                    entity=term,
+                    chapter=chapter,
+                    position=1,
+                    kind="definition",
+                    text="Marta ist ein Begriff.",
+                    source_excerpt=excerpt,
+                ),
+            ]
+        )
         session.commit()
     return book_id
 

@@ -215,9 +215,7 @@ def discard_skipped_summaries(session: Session, book_id: str) -> None:
         SummaryCheckpoint.book_id == book_id, SummaryCheckpoint.skipped.is_(True)
     )
     session.execute(delete(EntitySummary).where(EntitySummary.chapter_id.in_(skipped_chapters)))
-    session.execute(
-        delete(ChapterSummary).where(ChapterSummary.chapter_id.in_(skipped_chapters))
-    )
+    session.execute(delete(ChapterSummary).where(ChapterSummary.chapter_id.in_(skipped_chapters)))
     session.execute(
         delete(SummaryCheckpoint).where(
             SummaryCheckpoint.book_id == book_id, SummaryCheckpoint.skipped.is_(True)
@@ -235,9 +233,7 @@ def fully_extracted_chapter_indexes(
     miss blocks.
     """
     indexes: set[int] = set()
-    jobs = session.scalars(
-        select(Job).where(Job.book_id == book_id, Job.type == "extraction")
-    )
+    jobs = session.scalars(select(Job).where(Job.book_id == book_id, Job.type == "extraction"))
     for job in jobs:
         job_indexes = set(
             session.scalars(
@@ -289,9 +285,7 @@ def _entity_inputs(
     facts: dict[str, list[SummaryFact]] = {}
     for fact, entity, chapter_index in rows:
         entities.setdefault(entity.id, entity)
-        facts.setdefault(entity.id, []).append(
-            _summary_fact(fact, chapter_index, images)
-        )
+        facts.setdefault(entity.id, []).append(_summary_fact(fact, chapter_index, images))
     if kind is BookKind.NONFICTION:
         facts = _facts_up_to(session, chapter, list(entities), images)
         previous: dict[str, str] = {}
@@ -398,9 +392,7 @@ def _facts_up_to(
     )
     facts: dict[str, list[SummaryFact]] = {}
     for fact, chapter_index in rows:
-        facts.setdefault(fact.entity_id, []).append(
-            _summary_fact(fact, chapter_index, images)
-        )
+        facts.setdefault(fact.entity_id, []).append(_summary_fact(fact, chapter_index, images))
     return facts
 
 
@@ -410,11 +402,13 @@ def _previous_summaries(
     if not entity_ids:
         return {}
     rows = session.execute(
-        select(EntitySummary.entity_id, EntitySummary.text).join(
+        select(EntitySummary.entity_id, EntitySummary.text)
+        .join(
             latest,
             (latest.c.entity_id == EntitySummary.entity_id)
             & (latest.c.position == EntitySummary.position),
-        ).where(EntitySummary.entity_id.in_(entity_ids))
+        )
+        .where(EntitySummary.entity_id.in_(entity_ids))
     )
     return {entity_id: text for entity_id, text in rows}
 

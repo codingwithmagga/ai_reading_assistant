@@ -265,9 +265,7 @@ def _match_entities(
     spoilers."""
     stored_by_key: dict[str, list[Entity]] = defaultdict(list)
     for entity in session.scalars(
-        select(Entity)
-        .where(Entity.book_id == book_id)
-        .order_by(Entity.first_position, Entity.id)
+        select(Entity).where(Entity.book_id == book_id).order_by(Entity.first_position, Entity.id)
     ):
         if not within(entity.first_position):
             continue

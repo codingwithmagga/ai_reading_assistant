@@ -5,6 +5,7 @@ Revises: 0010_events_table
 Create Date: 2026-12-02
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

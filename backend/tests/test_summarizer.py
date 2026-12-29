@@ -108,7 +108,8 @@ def test_request_carries_previous_summary_facts_language_and_word_limit() -> Non
     assert payload["story"] == {"previous_summary": None}
     assert payload["chapters"][0]["events"][0]["entity_name"] == "Marta"
     assert payload["chapters"][1]["narration"] == [
-        "Ein Gast kommt in die Schenke.", "Marta reicht ihm Tee."
+        "Ein Gast kommt in die Schenke.",
+        "Marta reicht ihm Tee.",
     ]
     assert payload["write_chapter_summary"] is False
 
@@ -328,9 +329,7 @@ def test_escaped_paragraph_breaks_become_real_ones() -> None:
 
 
 def _nonfiction_answer(**changes: object) -> str:
-    return json.dumps(
-        json.loads(VALID) | {"chapter_summary": "Das Kapitel erklärt Tee."} | changes
-    )
+    return json.dumps(json.loads(VALID) | {"chapter_summary": "Das Kapitel erklärt Tee."} | changes)
 
 
 @pytest.mark.parametrize("key_points", [[], ["Tee braucht Zeit."], ["Punkt."] * 5])
@@ -387,9 +386,7 @@ def test_key_points_must_be_null_without_a_chapter_summary() -> None:
     ("kind", "author"),
     [(BookKind.NONFICTION, "Olaf Eins, Gerd Zwei"), (BookKind.FICTION, None)],
 )
-def test_only_nonfiction_summaries_are_told_the_authors(
-    kind: BookKind, author: str | None
-) -> None:
+def test_only_nonfiction_summaries_are_told_the_authors(kind: BookKind, author: str | None) -> None:
     responses = FakeResponses(
         [VALID if author is None else _nonfiction_answer(key_points=None, chapter_summary=None)]
     )

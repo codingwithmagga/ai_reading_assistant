@@ -86,9 +86,7 @@ def test_turning_the_book_into_a_novel_switches_it_off(client: TestClient) -> No
     book_id = uploaded_id(client, "kind-change", NONFICTION)
     switch(client, book_id, True)
 
-    finance = client.patch(
-        f"/books/{book_id}", json={"kind": "nonfiction", "subject": "finance"}
-    )
+    finance = client.patch(f"/books/{book_id}", json={"kind": "nonfiction", "subject": "finance"})
     assert finance.json()["whole_book_lookup"] is True
 
     novel = client.patch(f"/books/{book_id}", json={"kind": "fiction"})
@@ -152,10 +150,12 @@ def test_the_migration_keeps_existing_books_with_the_switch_off(
     command.upgrade(config, "0023_chapter_key_points")
     engine = create_database_engine(get_settings().database_url)
     with engine.begin() as connection:
-        connection.execute(text(
-            "INSERT INTO books (id, title, source_hash, status, created_at) "
-            f"VALUES ('book', 'Buch', '{'a' * 64}', 'ready', '2026-01-01')"
-        ))
+        connection.execute(
+            text(
+                "INSERT INTO books (id, title, source_hash, status, created_at) "
+                f"VALUES ('book', 'Buch', '{'a' * 64}', 'ready', '2026-01-01')"
+            )
+        )
 
     command.upgrade(config, "0024_whole_book_lookup")
 

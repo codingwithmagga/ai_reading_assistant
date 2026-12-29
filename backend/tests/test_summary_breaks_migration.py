@@ -31,8 +31,12 @@ def test_stored_escaped_paragraph_breaks_are_repaired(
                         " created_at) VALUES (:id, 'b', :chapter, :position, :text,"
                         " '2026-01-01')"
                     ),
-                    {"id": str(number), "chapter": f"c{number}", "position": number,
-                     "text": stored},
+                    {
+                        "id": str(number),
+                        "chapter": f"c{number}",
+                        "position": number,
+                        "text": stored,
+                    },
                 )
 
     command.upgrade(config, "0027_summary_paragraph_breaks")

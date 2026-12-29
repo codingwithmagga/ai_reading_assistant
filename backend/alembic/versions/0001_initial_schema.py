@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-11-09
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -83,6 +84,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("book_id", "position", name="uq_paragraphs_book_position"),
     )
+
 
 def downgrade() -> None:
     op.drop_table("paragraphs")

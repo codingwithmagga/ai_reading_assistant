@@ -5,6 +5,7 @@ Revises: 0008_extraction_worker_lease_owner
 Create Date: 2026-11-25
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

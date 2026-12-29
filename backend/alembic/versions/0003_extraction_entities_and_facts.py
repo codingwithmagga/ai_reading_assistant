@@ -5,6 +5,7 @@ Revises: 0002_unique_book_source_hash
 Create Date: 2026-11-09
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

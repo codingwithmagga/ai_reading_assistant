@@ -123,9 +123,7 @@ def test_limit_during_the_summary_repeats_only_the_summary(session: Session) -> 
     extracted = _checkpoints(session, job.id)
     assert extracted == 2
 
-    completed = run_with_summaries(
-        session, job, _book_answers()[extracted:], RecordingSummarizer()
-    )
+    completed = run_with_summaries(session, job, _book_answers()[extracted:], RecordingSummarizer())
     assert completed.status == "completed"
 
 

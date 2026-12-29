@@ -7,12 +7,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-ModelName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
-]
-OptionalModelName = (
-    Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None
-)
+ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+OptionalModelName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None
 
 
 class Settings(BaseSettings):
@@ -28,9 +24,9 @@ class Settings(BaseSettings):
     # Below "high", Sonnet left whole blocks without facts.
     claude_reasoning_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     claude_timeout_seconds: float = Field(default=300, gt=0, le=1_800)
-    claude_executable: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1)
-    ] = "claude"
+    claude_executable: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = (
+        "claude"
+    )
     openai_api_key: SecretStr | None = None
     openai_model: ModelName = "gpt-6-luna"
     # Summaries read only stored facts, so a stronger model costs few tokens here.
@@ -76,9 +72,7 @@ class Settings(BaseSettings):
     @property
     def summary_model(self) -> str:
         summary_model = (
-            self.claude_summary_model
-            if self.ai_provider == "claude"
-            else self.openai_summary_model
+            self.claude_summary_model if self.ai_provider == "claude" else self.openai_summary_model
         )
         return summary_model or self.extraction_model
 
