@@ -196,6 +196,40 @@ describe("Lookup search field", () => {
     expect(suggestions()).toEqual(["the travelerPerson"]);
   });
 
+  it("lists minor entries last under their own heading and still searches them", async () => {
+    vi.mocked(api.getBookEntities).mockResolvedValue([
+      {
+        id: "entity-3",
+        type: "object",
+        canonical_name: "Alarm clock",
+        first_position: 0,
+        aliases: [],
+        summaries: [],
+        minor: true,
+      },
+      { ...liora, aliases: [], summaries: [], minor: false },
+    ]);
+    await openReader();
+    openLookup();
+    act(() => searchField().focus());
+    fireEvent.keyDown(searchField(), { key: "ArrowDown" });
+
+    const minorOption = await screen.findByRole("option", { name: /Alarm clock/ });
+    expect(suggestions()).toEqual(["LioraPerson", "Alarm clockGegenstand"]);
+    const heading = screen.getByText("Weitere Einträge");
+    expect(heading.compareDocumentPosition(minorOption)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      heading.compareDocumentPosition(screen.getByRole("option", { name: /Liora/ })),
+    ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+
+    fireEvent.click(minorOption);
+
+    await screen.findByRole("heading", { name: "Liora" });
+    expectOnlyLookup("Alarm clock", 2);
+  });
+
   it("searches as soon as a suggestion is chosen, also a second time", async () => {
     await openReader();
     openLookup();

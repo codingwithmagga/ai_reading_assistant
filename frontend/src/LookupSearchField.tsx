@@ -1,4 +1,5 @@
-import { Autocomplete, Box, TextField, Typography } from "@mui/material";
+import { Fragment } from "react";
+import { Autocomplete, Box, ListSubheader, TextField, Typography } from "@mui/material";
 
 import { EntityListItem } from "./api";
 import { Copy, getEntityTypeLabel } from "./i18n";
@@ -6,19 +7,30 @@ import { Copy, getEntityTypeLabel } from "./i18n";
 interface Suggestion {
   name: string;
   type: string;
+  minor: boolean;
 }
 
-/** Every known name and alias once; entries of different types stay apart. */
+/**
+ * Every known name and alias once; entries of different types stay apart.
+ * Minor entries come last, and a name they share with another entry is not minor.
+ */
 function toSuggestions(entities: EntityListItem[], copy: Copy): Suggestion[] {
   const suggestions = new Map<string, Suggestion>();
-  for (const entity of entities) {
+  const minorLast = [
+    ...entities.filter((entity) => !entity.minor),
+    ...entities.filter((entity) => entity.minor),
+  ];
+  for (const entity of minorLast) {
     const type = getEntityTypeLabel(entity.type, copy);
     const names = [
       entity.canonical_name,
       ...entity.aliases.map((alias) => alias.alias),
     ];
     for (const name of names) {
-      suggestions.set(JSON.stringify([name, type]), { name, type });
+      const key = JSON.stringify([name, type]);
+      if (!suggestions.has(key)) {
+        suggestions.set(key, { name, type, minor: entity.minor ?? false });
+      }
     }
   }
   return [...suggestions.values()];
@@ -47,6 +59,17 @@ export function LookupSearchField({
       }
       getOptionKey={(option) =>
         typeof option === "string" ? option : `${option.name}-${option.type}`
+      }
+      groupBy={(option) => (option.minor ? copy.minorEntries : "")}
+      renderGroup={({ key, group, children }) =>
+        group ? (
+          <li key={key}>
+            <ListSubheader component="div">{group}</ListSubheader>
+            <ul className="lookup-suggestion-group">{children}</ul>
+          </li>
+        ) : (
+          <Fragment key={key}>{children}</Fragment>
+        )
       }
       // No kept value, so that the same suggestion can be chosen again.
       value={null}

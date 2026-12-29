@@ -363,6 +363,13 @@ with up to five key takeaways, stored as a list in
   `object`, `concept`, `term`, `tool`, and `work`. Aliases are also included only up to their
   `first_position`. Ordering: first position, canonical name, ID; aliases:
   first position, name, ID.
+- Minor entries (issue #166): `entities` items and export entities carry `minor`.
+  It is true for a place or object with at most one fact and no relationship at
+  the requested position, counted over all linked entries. Entries of other types
+  are never minor. Only visible notes count, so an entry moves up when the reader
+  reaches its second fact. The search suggestions and the Markdown export list
+  minor entries last under "More entries"; lookup, the chapter overview, and the
+  JSON export treat them like all others, and nothing is deleted.
 - Summaries: `entities` items, `lookup` matches, and `recap` characters carry
   `summaries`, the latest summary with `position <= position` of each linked
   entry (text, position, chapter ID/index/title, volume labels; earlier

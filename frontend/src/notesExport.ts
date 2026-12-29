@@ -1,4 +1,4 @@
-import { Book, NotesExportResponse, Summary, VolumeLabel } from "./api";
+import { Book, NotesExportEntity, NotesExportResponse, Summary, VolumeLabel } from "./api";
 import { Copy, copyForBookKind, getEntityTypeLabel } from "./i18n";
 import { showsEvents } from "./readerViews";
 import { volumeText } from "./volumeLabels";
@@ -56,6 +56,41 @@ function summaryLines(summaries: Summary[], copy: Copy): string[] {
   });
 }
 
+function entityLines(entity: NotesExportEntity, copy: Copy): string[] {
+  const lines = [
+    "",
+    `### ${escapeMarkdown(entity.canonical_name)} (${escapeMarkdown(
+      getEntityTypeLabel(entity.type, copy),
+    )})${volumeSuffix(entity, copy)}`,
+  ];
+  const aliases = visibleAliases(entity.canonical_name, entity.aliases);
+  if (aliases.length > 0) {
+    lines.push(
+      "",
+      `- **${escapeMarkdown(copy.aliases)}:** ${aliases
+        .map((alias) => escapeMarkdown(alias.alias) + volumeSuffix(alias, copy))
+        .join(", ")}`,
+    );
+  }
+  lines.push(...summaryLines(entity.summaries, copy));
+  if (entity.facts.length > 0) {
+    lines.push("", `**${escapeMarkdown(copy.facts)}**`);
+    for (const fact of entity.facts) {
+      const chapter = chapterName(fact.chapter_title, fact.chapter_index, copy);
+      lines.push(
+        "",
+        `- ${escapeMarkdown(fact.text)} (${escapeMarkdown(chapter)}, ${
+          fact.position + 1
+        })${volumeSuffix(fact, copy)}`,
+        `  - **${escapeMarkdown(copy.source)}:** ${escapeMarkdown(
+          fact.source_excerpt,
+        )}`,
+      );
+    }
+  }
+  return lines;
+}
+
 /** Uses the labels of the book's kind, like the reader views. */
 function toMarkdown(
   data: NotesExportResponse,
@@ -100,42 +135,21 @@ function toMarkdown(
     }
   }
 
-  lines.push("", `## ${escapeMarkdown(copy.knownEntities)}`);
+  const mainEntities = data.entities.filter((entity) => !entity.minor);
+  const minorEntities = data.entities.filter((entity) => entity.minor);
+  if (mainEntities.length > 0 || minorEntities.length === 0) {
+    lines.push("", `## ${escapeMarkdown(copy.knownEntities)}`);
+  }
   if (data.entities.length === 0) {
     lines.push("", escapeMarkdown(copy.noKnownEntities));
   }
-  for (const entity of data.entities) {
+  lines.push(...mainEntities.flatMap((entity) => entityLines(entity, copy)));
+  if (minorEntities.length > 0) {
     lines.push(
       "",
-      `### ${escapeMarkdown(entity.canonical_name)} (${escapeMarkdown(
-        getEntityTypeLabel(entity.type, copy),
-      )})${volumeSuffix(entity, copy)}`,
+      `## ${escapeMarkdown(copy.minorEntries)}`,
+      ...minorEntities.flatMap((entity) => entityLines(entity, copy)),
     );
-    const aliases = visibleAliases(entity.canonical_name, entity.aliases);
-    if (aliases.length > 0) {
-      lines.push(
-        "",
-        `- **${escapeMarkdown(copy.aliases)}:** ${aliases
-          .map((alias) => escapeMarkdown(alias.alias) + volumeSuffix(alias, copy))
-          .join(", ")}`,
-      );
-    }
-    lines.push(...summaryLines(entity.summaries, copy));
-    if (entity.facts.length > 0) {
-      lines.push("", `**${escapeMarkdown(copy.facts)}**`);
-      for (const fact of entity.facts) {
-        const chapter = chapterName(fact.chapter_title, fact.chapter_index, copy);
-        lines.push(
-          "",
-          `- ${escapeMarkdown(fact.text)} (${escapeMarkdown(chapter)}, ${
-            fact.position + 1
-          })${volumeSuffix(fact, copy)}`,
-          `  - **${escapeMarkdown(copy.source)}:** ${escapeMarkdown(
-            fact.source_excerpt,
-          )}`,
-        );
-      }
-    }
   }
 
   lines.push("", `## ${escapeMarkdown(copy.relationships)}`);
