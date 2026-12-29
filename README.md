@@ -295,6 +295,55 @@ an entry's members ("Zusammengeführte Einträge" / "Merged entries"), with the
 position the merge applies from; a member can be detached, and a detached pair
 stays apart in later extractions until the split is undone.
 
+### Automatic backups
+
+The backend can write a compressed copy of the whole database to a folder of
+your choice, by default once a day. Unlike the JSON backup below, the copy
+contains the book text, needs no EPUBs to restore, and is also taken while an
+extraction runs or is paused. Choose a folder outside the disk that holds the
+Docker volume: a second disk, a NAS, or a folder that a sync program uploads.
+The files are **not encrypted** and contain book text and spoilers, so use only
+storage that belongs to you.
+
+1. Create the folder and let the container user (id 10001) write to it. The
+   access list keeps you as the owner, so your sync program still works:
+
+   ```bash
+   mkdir -p /mnt/backup/reading-assistant
+   setfacl -m u:10001:rwx /mnt/backup/reading-assistant
+   ```
+
+2. Set the absolute path in `.env`, then run `docker compose up -d`:
+
+   ```bash
+   BACKUP_HOST_DIR=/mnt/backup/reading-assistant
+   ```
+
+`BACKUP_INTERVAL_HOURS` (default 24) sets the interval and `BACKUP_KEEP`
+(default 14) the number of files to keep; older ones are deleted, other files in
+the folder are left alone. The first backup is written right after the start. If
+the computer was off when one was due, it follows within a minute of the next
+start. The settings page shows the last backup and the reason when one failed;
+the app tries again after 15 minutes. An empty library is not backed up, so a
+fresh installation cannot push out the good copies.
+
+To restore, for example on a new computer after the steps above, stop the
+backend, name the file, and start again:
+
+```bash
+docker compose stop backend
+docker compose run --rm backend python -m app.restore_snapshot \
+  /app/backups/reading-assistant-20261229T080000Z.db.gz
+docker compose up -d
+```
+
+This replaces the whole library. The previous database, if there is one, stays
+in the data volume as `reading_assistant.db.before-restore-<time>`. The start
+brings an older copy up to the current database version, and an extraction that
+was running when the copy was made continues.
+
+Outside Docker Compose, set `BACKUP_DIR` instead of `BACKUP_HOST_DIR`.
+
 ### Backup and migration
 
 The library can download a versioned JSON backup of notes, short source

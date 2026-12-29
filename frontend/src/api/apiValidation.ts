@@ -1,4 +1,6 @@
 import type {
+  AutomaticBackup,
+  AutomaticBackupErrorCode,
   Book,
   Series,
   SkippedBackupBooks,
@@ -270,6 +272,28 @@ export function isNotesExportResponse(value: unknown): value is NotesExportRespo
     isArrayOf(value.entities, isNotesExportEntity) &&
     isArrayOf(value.relationships, isLookupRelationship) &&
     isArrayOf(value.events, isRecapEvent);
+}
+
+const AUTOMATIC_BACKUP_ERRORS: readonly AutomaticBackupErrorCode[] = [
+  "directory_missing",
+  "not_writable",
+  "no_space",
+  "database_damaged",
+  "unsupported_database",
+  "failed",
+];
+
+function isNullableTimestamp(value: unknown): value is string | null {
+  return value === null || (isString(value) && !Number.isNaN(Date.parse(value)));
+}
+
+export function isAutomaticBackup(value: unknown): value is AutomaticBackup {
+  return isRecord(value) && typeof value.enabled === "boolean" &&
+    isNonNegativeInteger(value.interval_hours) && isNonNegativeInteger(value.keep) &&
+    isNullableTimestamp(value.last_success_at) &&
+    (value.last_error === null ||
+      AUTOMATIC_BACKUP_ERRORS.some((code) => code === value.last_error)) &&
+    isNullableTimestamp(value.last_error_at);
 }
 
 export function isSkippedBackupBooks(value: unknown): value is SkippedBackupBooks {

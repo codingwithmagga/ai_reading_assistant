@@ -1,6 +1,7 @@
-import type { BackupDownload, Book, BookKindChoice, UploadedBook } from "../apiTypes";
+import type { AutomaticBackup, BackupDownload, Book, BookKindChoice, UploadedBook } from "../apiTypes";
 import {
   isArrayOf,
+  isAutomaticBackup,
   isBook,
   isUploadedBook,
   isRecord,
@@ -83,6 +84,10 @@ export async function getBackup(): Promise<BackupDownload> {
     blob: await response.blob(),
     skippedBooks: parseSkippedBooks(response.headers.get(SKIPPED_BOOKS_HEADER)),
   };
+}
+
+export function getAutomaticBackup(): Promise<AutomaticBackup> {
+  return requestJson("/backup/automatic", isAutomaticBackup);
 }
 
 export function restoreBackup(file: File): Promise<{ restored: number }> {

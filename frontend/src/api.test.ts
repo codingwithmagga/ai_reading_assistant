@@ -18,6 +18,7 @@ import {
   removeBookFromSeries,
   setBookSeries,
   cancelExtractionJob,
+  getAutomaticBackup,
   getBackup,
   pauseExtractionJob,
   resumeExtractionJob,
@@ -1260,6 +1261,42 @@ describe("notes API client", () => {
     );
 
     await expect(lookupBookEntity("book-id", "Marta", 2)).rejects.toMatchObject({
+      message: "The server returned an invalid response.",
+    });
+  });
+});
+
+describe("automatic backup status", () => {
+  const status = {
+    enabled: true,
+    interval_hours: 24,
+    keep: 14,
+    last_success_at: "2026-12-29T08:00:00Z",
+    last_error: null,
+    last_error_at: null,
+  };
+
+  function respondWith(body: unknown) {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body)));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("loads a valid status", async () => {
+    const fetchMock = respondWith(status);
+
+    await expect(getAutomaticBackup()).resolves.toEqual(status);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/backup/automatic");
+  });
+
+  it.each([
+    { last_error: "something_else" },
+    { last_success_at: "yesterday" },
+    { enabled: "yes" },
+  ])("rejects an invalid status %j", async (change) => {
+    respondWith({ ...status, ...change });
+
+    await expect(getAutomaticBackup()).rejects.toMatchObject({
       message: "The server returned an invalid response.",
     });
   });

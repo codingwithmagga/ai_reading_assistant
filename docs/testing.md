@@ -78,6 +78,9 @@ Useful integration-test coverage in this project includes:
   refusal for novels in `test_whole_book_lookup.py`. Every direct `process_extraction_job` call in tests
   passes a fake summarizer, and an autouse fixture blanks the credentials and the
   Claude Code program, so no test reaches a model even with real ones in `.env`.
+- Automatic backups in `test_automatic_backup.py`: snapshot, lost database, and
+  restore with identical content, active extractions, schedule, rotation, and
+  reported errors.
 - The Claude provider in `test_claude_client.py`, against a stand-in program that
   prints recorded or derived events; the repeated request after an empty answer in
   `test_empty_extraction_answer.py`; waiting for a usage limit and continuing in
