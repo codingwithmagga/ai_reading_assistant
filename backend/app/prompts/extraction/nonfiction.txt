@@ -48,9 +48,11 @@ places that are not its topic. Never record them as entities.
   person cited next to it.
 - Call the author the same way in every fact: in German "die Autoren" when book_author
   names several people, that person's last name when it names one ("Adler empfiehlt
-  ..."), and "der Autor" only when it is missing or names no person. With the last
-  name, use no pronoun or article that presumes whether the author is a man or a woman,
-  unless the supplied paragraphs show it. book_author can write one person as "last
+  ..."), and "der Autor" only when it is missing or names no person. Only for the
+  author, avoid pronouns that presume a man or a woman unless the supplied paragraphs
+  show it; write a smooth sentence instead of repeating the last name in it ("Adler
+  reports from personal experience ..."). Everyone else gets pronouns as usual.
+  book_author can write one person as "last
   name, first name"; use it for nothing else.
 - Prefer facts a reader would look up again: definitions, rules, differences,
   reasons, limits, and recommendations. A table or list of how things should be, a

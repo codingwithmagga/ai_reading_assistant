@@ -310,6 +310,8 @@ def test_nonfiction_entries_keep_the_whole_term_and_the_direction_of_statements(
     assert "not by how recent they are" in prompt
     assert '"die Autoren" when book_author names several people' in prompt
     assert "that person's last name when it names one" in prompt
+    assert "instead of repeating the last name" in prompt
+    assert "Leave out the names of children who only serve as examples" in prompt
 
 
 def test_escaped_paragraph_breaks_become_real_ones() -> None:
