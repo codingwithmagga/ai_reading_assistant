@@ -13,6 +13,7 @@ from app.extraction_schemas import (
     EntityType,
     FactKind,
     KnownEntity,
+    distinctive_name_parts,
     inflection_key,
     normalize_entity_name,
     require_allowed_entity_type,
@@ -293,33 +294,12 @@ def _mentions(block_text: str, name: str) -> bool:
     return re.search(rf"(?<!\w){escaped_name}(?!\w)", block_text) is not None
 
 
-# Capitalized words of a person's name that many people share: they identify nobody.
-_TITLE_WORDS = frozenset(
-    {
-        "herr", "herrn", "frau", "fräulein", "doktor", "professor", "professorin",
-        "onkel", "tante", "mutter", "vater", "bruder", "schwester", "oma", "opa",
-        "großmutter", "großvater", "vetter", "cousin", "cousine", "könig", "königin",
-        "prinz", "prinzessin", "graf", "gräfin", "baron", "baronin", "kapitän", "meister",
-        "mister", "miss", "mrs", "doctor", "uncle", "aunt", "mother", "father",
-        "brother", "sister", "grandma", "grandpa", "grandmother", "grandfather",
-        "sir", "madam", "madame", "lord", "lady", "king", "queen", "prince", "princess",
-        "count", "countess", "captain", "master", "der", "die", "das", "von", "the",
-    }
-)  # fmt: skip
-_MIN_NAME_PART = 3
-
-
 def _mentions_part(block_text: str, name: str) -> bool:
     """Whether the block contains a first or last name out of a person's full name.
 
     The spelling must agree, capital letter included: "Ernst" is not "ernst".
     """
-    parts = [word.strip(".,'’\"„“»«()") for word in name.split()]
-    distinctive = [
-        re.escape(part)
-        for part in parts
-        if len(part) >= _MIN_NAME_PART and part[0].isupper() and part.casefold() not in _TITLE_WORDS
-    ]
+    distinctive = [re.escape(part) for part in distinctive_name_parts(name)]
     if not distinctive:
         return False
     # German adds the genitive ending without an apostrophe ("Konrads Hut").

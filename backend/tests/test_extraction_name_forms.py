@@ -117,6 +117,86 @@ def test_alias_that_is_no_name_is_dropped(alias: str) -> None:
     assert item_yield.aliases.dropped == {DropReason.NOT_A_NAME: 1}
 
 
+def _kept_aliases(
+    alias: str, entity_type: str, names: list[str], item_yield: ExtractionYield
+) -> list[str]:
+    known = KnownEntity(canonical_name=names[0], entity_type=entity_type, aliases=names[1:])
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [],
+            "aliases": [{"entity_name": names[0], "alias": alias}],
+            "facts": [],
+            "relationships": [],
+        }
+    )
+    paragraphs = [ChapterParagraph(reference="p0", text="Text.")]
+    normalized = normalize_extraction(result, paragraphs, [known], item_yield)
+    return [item.alias for item in normalized.aliases]
+
+
+@pytest.mark.parametrize(
+    ("alias", "entity_type", "names"),
+    [
+        ("die grimmige Frau Berger", "person", ["Frau Berger"]),
+        ("Die alte, grimmige Frau Berger", "person", ["Frau Berger"]),
+        ("die kleine alte Frau Berger", "person", ["Clara Berger"]),
+        ("der freundliche Herr Berger", "person", ["Hausmeister", "Emil Berger"]),
+        ("die alte von Trotta", "person", ["Anna von Trotta"]),
+        ("the grumpy Mr Berg", "person", ["Mr Berg"]),
+        ("die lauten Bergers", "group", ["Die Bergers"]),
+    ],
+)
+def test_adjective_before_a_known_name_is_no_alias(
+    alias: str, entity_type: str, names: list[str]
+) -> None:
+    item_yield = ExtractionYield()
+
+    assert _kept_aliases(alias, entity_type, names, item_yield) == []
+    assert item_yield.aliases.dropped == {DropReason.NOT_A_NAME: 1}
+
+
+@pytest.mark.parametrize(
+    ("alias", "entity_type", "names"),
+    [
+        ("die von Trotta", "person", ["Anna von Trotta"]),
+        ("the de Winters", "group", ["Winters"]),
+        ("Anna van der Berg", "person", ["Anna"]),
+        ("die Grimmige Berger", "person", ["Frau Berger"]),
+        ("the Grumpy Berg", "person", ["Mr Berg"]),
+        ("Frau Berger", "person", ["Clara Berger"]),
+        ("die Bergers", "group", ["Familie Berger"]),
+        # "Lord" alone does not say whose title it is.
+        ("der dunkle Lord", "person", ["Lord Brom"]),
+        ("die fremde Wanderin", "person", ["Clara Berger"]),
+        ("die alte Wanderin", "person", ["Clara Berger", "die fremde Wanderin"]),
+        ("uncle Emil", "person", ["Emil Berg"]),
+        ("die kognitive Last", "term", ["Last"]),
+    ],
+)
+def test_name_with_a_particle_or_a_capitalized_adjective_stays_an_alias(
+    alias: str, entity_type: str, names: list[str]
+) -> None:
+    assert _kept_aliases(alias, entity_type, names, ExtractionYield()) == [alias]
+
+
+def test_adjective_before_a_name_the_same_answer_gives_is_no_alias() -> None:
+    result = ChapterExtraction.model_validate(
+        {
+            "entities": [{"canonical_name": "Clara Berger", "entity_type": "person"}],
+            "aliases": [
+                {"entity_name": "Clara Berger", "alias": "die flinke Lerche"},
+                {"entity_name": "Clara Berger", "alias": "Lerche"},
+            ],
+            "facts": [],
+            "relationships": [],
+        }
+    )
+
+    normalized = normalize_extraction(result, [ChapterParagraph(reference="p0", text="Text.")], [])
+
+    assert [item.alias for item in normalized.aliases] == ["Lerche"]
+
+
 def test_extraction_stores_an_inflected_name_at_its_paragraph(session: Session) -> None:
     book = Book(title="Winkelgasse", source_hash="f" * 64, status="parsed")
     chapter = Chapter(book=book, index=0, start_position=0, end_position=1, title="Eins")

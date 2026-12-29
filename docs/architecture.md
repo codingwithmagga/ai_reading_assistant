@@ -429,8 +429,10 @@ longer matches the book).
   dropped ones by reason. Normalization drops items whose entity is unknown or
   ambiguous, drops entity names and aliases that start with an indefinite
   article and aliases that are otherwise no name (`not_a_name`: a comma, more
-  than five words, a leading preposition, or "namens"/"named"/"called"), and
-  merges duplicate entities; reference validation drops items
+  than five words, a leading preposition, "namens"/"named"/"called", or for a
+  person or group a lowercase adjective between the article and a known name, as
+  in "die grimmige Frau Berger"; particles such as "von" or "de" are no
+  adjectives), and merges duplicate entities; reference validation drops items
   whose evidence is in no paragraph of the block (`evidence_missing`) or, for
   facts and aliases, in several (`evidence_ambiguous`); persistence adds unknown or ambiguous
   entities, alias conflicts, missing evidence, duplicates, and a second pass's
