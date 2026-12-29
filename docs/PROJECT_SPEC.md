@@ -285,7 +285,8 @@ books, what the book says about itself, and people named only as a source get no
 entry, and introductions and conclusions add only what is not yet noted. Names are written as in running text,
 and a term explained by means of another gets a relationship to it. Its first
 fact is its definition in the book's sense; claims and recommendations are
-reported as the author's, or the authors' when the book's metadata names several
+reported as the author's: by last name when the book's metadata names one person,
+so that every block names them alike, and as the authors' when it names several
 (`book_author`, sent only for non-fiction, also to the summaries); and `block_summary` states what the passage explains.
 The section of `finance` asks for numbers exactly as the book gives them, with
 the period and basis they refer to, for formulas only as the book states them,
@@ -293,7 +294,7 @@ and for recommendations and forecasts as those of the author or the cited
 source, without any advice of its own. The section of `parenting` asks for the
 age or stage of development a statement applies to, for methods with their steps
 in the book's order, for findings of a study kept apart from the author's own
-experience, and for no entries of children who only serve as examples; it adds no
+experience and single cases kept recognizable as such, and for no entries of children who only serve as examples; it adds no
 advice, warning, or diagnosis either.
 All subjects, `programming`, `finance`, and `parenting`, have a section. For a
 subject added without one, extraction work for its books is refused: `POST
