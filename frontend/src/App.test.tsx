@@ -52,6 +52,15 @@ const extractionJob: api.ExtractionJob = {
   skipped_summaries: 0,
 };
 
+const automaticBackup: api.AutomaticBackup = {
+  enabled: true,
+  interval_hours: 24,
+  keep: 14,
+  last_success_at: null,
+  last_error: null,
+  last_error_at: null,
+};
+
 let systemThemeListener: ((event: MediaQueryListEvent) => void) | undefined;
 
 beforeEach(() => {
@@ -86,6 +95,7 @@ beforeEach(() => {
     }),
   );
   vi.spyOn(api, "getBooks").mockResolvedValue([]);
+  vi.spyOn(api, "getAutomaticBackup").mockResolvedValue(automaticBackup);
   vi.spyOn(api, "getBookJobs").mockResolvedValue([]);
   vi.spyOn(api, "startExtractionJob").mockResolvedValue(extractionJob);
   vi.spyOn(api, "uploadBook").mockResolvedValue({
@@ -887,6 +897,57 @@ describe("App", () => {
 
     closeSettings();
     expect(await screen.findByText(/Noch keine Bücher/)).toBeInTheDocument();
+  });
+
+  it("shows when the last automatic backup was written", async () => {
+    vi.mocked(api.getAutomaticBackup).mockResolvedValue({
+      ...automaticBackup,
+      last_success_at: "2026-12-29T12:34:00Z",
+    });
+    render(<App />);
+    openSettings();
+
+    expect(
+      await screen.findByText(/Letztes automatisches Backup: 29\.12\.2026.*:34/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows why an automatic backup failed next to the last good one", async () => {
+    vi.mocked(api.getAutomaticBackup).mockResolvedValue({
+      ...automaticBackup,
+      last_success_at: "2026-12-27T12:34:00Z",
+      last_error: "directory_missing",
+      last_error_at: "2026-12-29T12:56:00Z",
+    });
+    render(<App />);
+    openSettings();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/fehlgeschlagen \(29\.12\.2026.*:56\)/);
+    expect(alert).toHaveTextContent("Der Backup-Ordner fehlt.");
+    expect(screen.getByText(/Letztes automatisches Backup: 27\.12\.2026/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ ...automaticBackup, enabled: false }, /nicht eingerichtet/],
+    [automaticBackup, /noch kein automatisches Backup/],
+  ])("says when there is no automatic backup", async (status, expected) => {
+    vi.mocked(api.getAutomaticBackup).mockResolvedValue(status);
+    render(<App />);
+    openSettings();
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+
+  it("says when the state of the automatic backups is unknown", async () => {
+    vi.mocked(api.getAutomaticBackup).mockRejectedValue(new Error("offline"));
+    render(<App />);
+    openSettings();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Der Stand der automatischen Backups konnte nicht geladen werden.",
+    );
   });
 
   it("keeps a failed extraction start in the dialog and on the card", async () => {

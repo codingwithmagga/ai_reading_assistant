@@ -1,4 +1,4 @@
-import { ApiError, BookKind, EntityType, ExtractionJobStatus, FactKind } from "./api";
+import { ApiError, AutomaticBackupErrorCode, BookKind, EntityType, ExtractionJobStatus, FactKind } from "./api";
 
 export const translations = {
   de: {
@@ -61,6 +61,16 @@ export const translations = {
     library: "Bibliothek",
     backupTitle: "Bibliothek sichern und wiederherstellen",
     backupHelp: "Das Backup enthält alle Notizen und kurze Textbelege, auch spätere Spoiler, aber keine EPUB-Dateien oder vollständigen Buchtexte. Bewahre es privat auf und importiere nur vertrauenswürdige Backups. Lade vor der Wiederherstellung alle ursprünglichen EPUB-Dateien erneut hoch.",
+    automaticBackupOff: "Automatische Backups sind nicht eingerichtet. Das README beschreibt, wie du einen Ordner dafür festlegst.",
+    automaticBackupNone: "Es gibt noch kein automatisches Backup.",
+    automaticBackupLast: "Letztes automatisches Backup: {time}. Es enthält die ganze Bibliothek mit Buchtext.",
+    automaticBackupFailed: "Das automatische Backup ist fehlgeschlagen ({time}).",
+    automaticBackupUnknown: "Der Stand der automatischen Backups konnte nicht geladen werden.",
+    automaticBackupDirectoryMissing: "Der Backup-Ordner fehlt. Prüfe, ob das Laufwerk verbunden ist.",
+    automaticBackupNotWritable: "Die App darf nicht in den Backup-Ordner schreiben. Prüfe die Rechte des Ordners.",
+    automaticBackupNoSpace: "Der Speicherplatz reicht nicht aus.",
+    automaticBackupDatabaseDamaged: "Die Datenbank ist beschädigt. Ältere Backups bleiben erhalten; stelle das letzte wieder her.",
+    automaticBackupFailedOther: "Prüfe die Server-Logs.",
     backupDownload: "Backup herunterladen",
     backupFile: "Backup-Datei auswählen",
     backupRestore: "Backup wiederherstellen",
@@ -406,6 +416,16 @@ export const translations = {
     library: "Library",
     backupTitle: "Back up and restore library",
     backupHelp: "The backup contains all notes and short source excerpts, including future spoilers, but no EPUB files or complete book text. Keep it private and only restore trusted backups. Upload all original EPUB files again before restoring.",
+    automaticBackupOff: "Automatic backups are not set up. The README describes how to choose a folder for them.",
+    automaticBackupNone: "There is no automatic backup yet.",
+    automaticBackupLast: "Last automatic backup: {time}. It contains the whole library including the book text.",
+    automaticBackupFailed: "The automatic backup failed ({time}).",
+    automaticBackupUnknown: "Could not load the state of the automatic backups.",
+    automaticBackupDirectoryMissing: "The backup folder is missing. Check that the drive is connected.",
+    automaticBackupNotWritable: "The app may not write to the backup folder. Check the permissions of the folder.",
+    automaticBackupNoSpace: "There is not enough storage space.",
+    automaticBackupDatabaseDamaged: "The database is damaged. Older backups are kept; restore the latest one.",
+    automaticBackupFailedOther: "Check the server logs.",
     backupDownload: "Download backup",
     backupFile: "Choose a backup file",
     backupRestore: "Restore backup",
@@ -755,6 +775,23 @@ export function getExtractionErrorMessage(code: string | null, copy: Copy): stri
 
 function formatBook(template: string, error: ApiError): string {
   return template.replace("{book}", `„${error.bookTitle ?? "?"}“`);
+}
+
+export function getAutomaticBackupError(code: AutomaticBackupErrorCode, copy: Copy): string {
+  switch (code) {
+    case "directory_missing":
+      return copy.automaticBackupDirectoryMissing;
+    case "not_writable":
+      return copy.automaticBackupNotWritable;
+    case "no_space":
+      return copy.automaticBackupNoSpace;
+    case "database_damaged":
+      return copy.automaticBackupDatabaseDamaged;
+    case "unsupported_database":
+      return copy.backupUnsupported;
+    case "failed":
+      return copy.automaticBackupFailedOther;
+  }
 }
 
 /** Why a book was left out of a backup; the same reasons as for a refused backup. */

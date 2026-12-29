@@ -292,3 +292,24 @@ class LibraryBackup(BackupModel):
 
 class RestoreResponse(BaseModel):
     restored: int = Field(ge=0)
+
+
+AutomaticBackupError = Literal[
+    "directory_missing",
+    "not_writable",
+    "no_space",
+    "database_damaged",
+    "unsupported_database",
+    "failed",
+]
+
+
+class AutomaticBackupStatus(BaseModel):
+    """The last automatic backup; an error stays until a later backup succeeds."""
+
+    enabled: bool
+    interval_hours: int
+    keep: int
+    last_success_at: datetime | None
+    last_error: AutomaticBackupError | None
+    last_error_at: datetime | None

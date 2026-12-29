@@ -124,6 +124,24 @@ export interface SkippedBackupBooks {
   books: { book_id: string; book_title: string; code: string }[];
 }
 
+export type AutomaticBackupErrorCode =
+  | "directory_missing"
+  | "not_writable"
+  | "no_space"
+  | "database_damaged"
+  | "unsupported_database"
+  | "failed";
+
+/** The backups the server writes on its own; an error stays until a later one succeeds. */
+export interface AutomaticBackup {
+  enabled: boolean;
+  interval_hours: number;
+  keep: number;
+  last_success_at: string | null;
+  last_error: AutomaticBackupErrorCode | null;
+  last_error_at: string | null;
+}
+
 export interface BackupDownload {
   blob: Blob;
   skippedBooks: SkippedBackupBooks | null;

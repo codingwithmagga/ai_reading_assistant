@@ -1,6 +1,6 @@
 import logging
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
@@ -17,6 +17,7 @@ from app.extraction_schemas import (
     require_allowed_entity_type,
     require_allowed_fact_kind,
     text_names,
+    text_names_entity,
 )
 from app.extraction_yield import DropReason, ExtractionYield, ItemKind, excerpt_parts
 from app.lookup import shown_name
@@ -413,15 +414,19 @@ def persist_block_extraction(
             None,
         )
 
-    def relationship_position(entity_a_name: str, entity_b_name: str) -> int | None:
-        positions = [
-            position
-            for name in (entity_a_name, entity_b_name)
-            if (position := first_evidence_position(name)) is not None
-        ]
-        if len(positions) != 2:
-            return None
-        return max(positions)
+    known_names = _KnownNames(session, book)
+
+    def last_evidence_position(name: str) -> int | None:
+        return next(
+            (
+                paragraph.position
+                for paragraph in sorted(paragraphs, key=lambda item: item.position, reverse=True)
+                if text_names_entity(
+                    paragraph.text, name, known_names.others(name, paragraph.position)
+                )
+            ),
+            None,
+        )
 
     for item in sorted(
         extraction.entities,
@@ -597,18 +602,19 @@ def persist_block_extraction(
         extraction.relationships,
         key=lambda relation: normalize_entity_name(relation.label),
     ):
-        position = relationship_position(item.entity_a_name, item.entity_b_name)
-        if position is None:
-            counts.drop_missing_evidence(
-                ItemKind.RELATIONSHIP,
-                [
-                    name
-                    for name in (item.entity_a_name, item.entity_b_name)
-                    if first_evidence_position(name) is None
-                ],
-                paragraph_texts,
-            )
+        # The text must name both entities. Which paragraph states the bond is unknown, so it
+        # is shown from the last one naming either: an earlier one could give it away.
+        evidence = {
+            name: last_evidence_position(name)
+            for name in (item.entity_a_name, item.entity_b_name)
+        }
+        unnamed = [name for name, last_position in evidence.items() if last_position is None]
+        if unnamed:
+            counts.drop_missing_evidence(ItemKind.RELATIONSHIP, unnamed, paragraph_texts)
             continue
+        position = max(
+            last_position for last_position in evidence.values() if last_position is not None
+        )
         entity_a, reason_a = resolve_or_drop(item.entity_a_name, position)
         entity_b, reason_b = resolve_or_drop(item.entity_b_name, position)
         if entity_a is None or entity_b is None:
@@ -637,6 +643,48 @@ def persist_block_extraction(
 
     session.flush()
     return dropped_items
+
+
+class _KnownNames:
+    """The names a reader knows an entity by, per position of the book."""
+
+    def __init__(self, session: Session, book: Book) -> None:
+        self._session = session
+        self._book = book
+        self._by_position: dict[int, dict[str, list[str]]] = {}
+
+    def others(self, name: str, position: int) -> list[str]:
+        """All names of the entity `name` stands for at `position`.
+
+        Empty if `name` is unknown or ambiguous there; names several entities share are
+        left out, because they are no evidence for one of them.
+        """
+        if position not in self._by_position:
+            self._by_position[position] = self._load(position)
+        return self._by_position[position].get(normalize_entity_name(name), [])
+
+    def _load(self, position: int) -> dict[str, list[str]]:
+        scopes = visible_scopes(self._session, self._book, position)
+        groups = link_entities(
+            list_scoped_entities(self._session, scopes), scope_links(self._session, scopes)
+        )
+        names_by_group = [
+            {
+                normalize_entity_name(name): name
+                for member in group
+                for name in (
+                    member.entity.canonical_name,
+                    *(alias.alias for alias in member.aliases),
+                )
+            }
+            for group in groups
+        ]
+        owners = Counter(key for names in names_by_group for key in names)
+        known: dict[str, list[str]] = {}
+        for names in names_by_group:
+            own = {key: name for key, name in names.items() if owners[key] == 1}
+            known.update(dict.fromkeys(own, list(own.values())))
+        return known
 
 
 class _EntityResolver:

@@ -200,6 +200,8 @@ Important indexes: `(book_id, position)` on `facts`, `paragraphs`, and
      A relationship is a lasting bond (kinship, romance, friendship, enmity,
      teacher/student, employer, membership) with a label of at most three
      words; actions and events between entities are facts, not relationships.
+     The block must name both entities by a name known at that point; the
+     relationship is shown from the last paragraph naming either of them.
    - Entity resolution: match new names against existing entities and aliases
      only by exact normalized canonical names or documented aliases. Shared
      individual words are not sufficient for a match. Ambiguous exact names and
@@ -539,6 +541,14 @@ with up to five key takeaways, stored as a list in
   book, the request fails (HTTP 409 with the error of the first book, or
   `backup_inconsistent_data`). Keep it private and restore only trusted
   backups.
+- `GET /backup/automatic` returns the state of the automatic backups: `enabled`,
+  `interval_hours`, `keep`, `last_success_at`, `last_error`
+  (`directory_missing`, `not_writable`, `no_space`, `database_damaged`,
+  `unsupported_database`, `failed`, or null), and `last_error_at`. These backups
+  are snapshots of the whole database including book text, written to a folder
+  the owner configures; they are not blocked by active jobs, and the API neither
+  serves nor restores them. A missing folder is an error and is never created by
+  the app. An empty library is not backed up.
 - Restore requires each backed-up EPUB to have been uploaded already, with
   the same SHA-256 and chapter/paragraph position layout. Restore atomically
   replaces the metadata, progress, notes, and jobs of matching books; books not

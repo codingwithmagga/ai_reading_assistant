@@ -161,7 +161,9 @@ class OpenAIChapterExtractor:
                 )
                 item_yield = received_items(result)
                 result = normalize_extraction(result, paragraphs, known_entities, item_yield)
-                result = validate_chapter_references(result, paragraphs, item_yield)
+                result = validate_chapter_references(
+                    result, paragraphs, item_yield, known_entities
+                )
             except ValidationError as error:
                 last_error = error
                 feedback = validation_feedback(error)

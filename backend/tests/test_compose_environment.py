@@ -5,9 +5,9 @@ import pytest
 from app.config import PROJECT_ROOT, Settings
 
 # Keys whose Compose value deliberately differs from the local default:
-# the container keeps its database and its log files on the mounted volume and brings its
-# own Claude Code program.
-CONTAINER_SPECIFIC_DEFAULTS = {"DATABASE_URL", "LOG_DIR", "CLAUDE_EXECUTABLE"}
+# the container keeps its database and its log files on the mounted volume, brings its own
+# Claude Code program, and sees the backup folder of the host under a fixed path.
+CONTAINER_SPECIFIC_DEFAULTS = {"DATABASE_URL", "LOG_DIR", "CLAUDE_EXECUTABLE", "BACKUP_DIR"}
 SECRET_SETTINGS = {"OPENAI_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"}
 
 _ENTRY = re.compile(r"^      (?P<key>[A-Z_]+): (?P<value>.*)$")
