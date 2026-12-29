@@ -1,8 +1,17 @@
-import { Book, NotesExportResponse, Summary, VolumeLabel } from "./api";
+import { strToU8, zipSync, Zippable } from "fflate";
+import {
+  Book,
+  BookImageFile,
+  NoteImage,
+  NotesExportResponse,
+  Summary,
+  VolumeLabel,
+  getBookImage,
+} from "./api";
 import { Copy, copyForBookKind, getEntityTypeLabel } from "./i18n";
 import { showsEvents } from "./readerViews";
 import { volumeText } from "./volumeLabels";
-import { withoutImageMarkers } from "./summaries";
+import { illustratedParagraphs } from "./summaries";
 import { visibleAliases } from "./aliasDisplay";
 
 function escapeMarkdown(value: string): string {
@@ -35,6 +44,32 @@ function chapterName(title: string | null, index: number, copy: Copy): string {
   return title || `${copy.chapter} ${index + 1}`;
 }
 
+/** Where the export keeps each image, by `imageKey`; image ids belong to one book. */
+type ImagePaths = ReadonlyMap<string, string>;
+
+function imageKey(bookId: string, imageId: string): string {
+  return `${bookId}/${imageId}`;
+}
+
+/** The images of a note, each preceded by a blank line, and their caption. */
+function imageLines(image: NoteImage, bookId: string, imagePaths: ImagePaths): string[] {
+  const lines = image.segments.flatMap((segment) => {
+    const path = segment.image_id && imagePaths.get(imageKey(bookId, segment.image_id));
+    return path ? ["", `![${escapeMarkdown(singleLine(segment.text))}](${path})`] : [];
+  });
+  const caption = singleLine(
+    image.segments
+      .filter((segment) => segment.caption)
+      .map((segment) => segment.text)
+      .join(""),
+  );
+  return caption ? [...lines, "", `*${escapeMarkdown(caption)}*`] : lines;
+}
+
+function singleLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
 /** Keeps the paragraphs of a summary, each preceded by a blank line. */
 function paragraphLines(text: string): string[] {
   return text
@@ -43,13 +78,23 @@ function paragraphLines(text: string): string[] {
 }
 
 /** Each summary with the chapter it reaches to, because later facts are not in it. */
-function summaryLines(summaries: Summary[], copy: Copy): string[] {
+function summaryLines(
+  summaries: Summary[],
+  copy: Copy,
+  bookId: string,
+  imagePaths: ImagePaths,
+): string[] {
   return summaries.flatMap((summary) => {
     const chapter = chapterName(summary.chapter_title, summary.chapter_index, copy);
     // A function as replacement keeps "$" in a chapter title literal.
     const until = copy.summaryUntil.replace("{chapter}", () => chapter);
     return [
-      ...paragraphLines(withoutImageMarkers(summary.text)),
+      ...illustratedParagraphs(summary).flatMap(({ text, images }) => [
+        ...(text ? paragraphLines(text) : []),
+        ...images.flatMap((image) =>
+          imageLines(image, summary.book_id ?? bookId, imagePaths),
+        ),
+      ]),
       "",
       `*${escapeMarkdown(until)}*${volumeSuffix(summary, copy)}`,
     ];
@@ -61,6 +106,7 @@ function toMarkdown(
   data: NotesExportResponse,
   book: Pick<Book, "kind" | "subject">,
   baseCopy: Copy,
+  imagePaths: ImagePaths,
 ): string {
   const copy = copyForBookKind(baseCopy, book.kind);
   const lines = [
@@ -77,7 +123,7 @@ function toMarkdown(
     lines.push(
       "",
       `## ${escapeMarkdown(heading)}`,
-      ...summaryLines(data.story_summaries, copy),
+      ...summaryLines(data.story_summaries, copy, data.book_id, imagePaths),
     );
   }
   if (data.chapters.length > 0) {
@@ -120,7 +166,15 @@ function toMarkdown(
           .join(", ")}`,
       );
     }
-    lines.push(...summaryLines(entity.summaries, copy));
+    lines.push(...summaryLines(entity.summaries, copy, data.book_id, imagePaths));
+    // Several facts can point to one image; like the reader, an entry shows it once.
+    const shownImages = new Set(
+      entity.summaries.flatMap((summary) =>
+        (summary.images ?? []).map(
+          (image) => `${summary.book_id ?? data.book_id}-${image.position}`,
+        ),
+      ),
+    );
     if (entity.facts.length > 0) {
       lines.push("", `**${escapeMarkdown(copy.facts)}**`);
       for (const fact of entity.facts) {
@@ -134,6 +188,15 @@ function toMarkdown(
             fact.source_excerpt,
           )}`,
         );
+        const imageBookId = fact.book_id ?? data.book_id;
+        const shownKey = fact.image && `${imageBookId}-${fact.image.position}`;
+        if (fact.image && shownKey && !shownImages.has(shownKey)) {
+          shownImages.add(shownKey);
+          lines.push(
+            // Indented, the image belongs to the list item of its fact.
+            ...imageLines(fact.image, imageBookId, imagePaths).map((line) => line && `  ${line}`),
+          );
+        }
       }
     }
   }
@@ -174,21 +237,77 @@ function toMarkdown(
   return `${lines.join("\n")}\n`;
 }
 
-export function downloadNotesExport(
+/** The files of every image the exported notes point to, by `imageKey`. */
+async function loadImages(data: NotesExportResponse): Promise<Map<string, BookImageFile>> {
+  const requests = new Map<string, Promise<BookImageFile>>();
+  function request(image: NoteImage, note: VolumeLabel) {
+    const bookId = note.book_id ?? data.book_id;
+    for (const { image_id: imageId } of image.segments) {
+      if (imageId && !requests.has(imageKey(bookId, imageId))) {
+        requests.set(imageKey(bookId, imageId), getBookImage(bookId, imageId));
+      }
+    }
+  }
+  for (const entity of data.entities) {
+    for (const summary of entity.summaries) {
+      summary.images?.forEach((image) => request(image, summary));
+    }
+    for (const fact of entity.facts) {
+      if (fact.image) request(fact.image, fact);
+    }
+  }
+  const files = await Promise.all(requests.values());
+  return new Map([...requests.keys()].map((key, index) => [key, files[index]]));
+}
+
+/** The Markdown file alone, or a ZIP file with the images its notes point to. */
+async function markdownDownload(
+  data: NotesExportResponse,
+  book: Pick<Book, "kind" | "subject">,
+  copy: Copy,
+): Promise<{ blob: Blob; extension: string }> {
+  const images = await loadImages(data);
+  if (images.size === 0) {
+    return {
+      blob: new Blob([toMarkdown(data, book, copy, new Map())], {
+        type: "text/markdown;charset=utf-8",
+      }),
+      extension: "md",
+    };
+  }
+  const fileName = safeFileName(data.title);
+  const paths = new Map<string, string>();
+  const files: Zippable = {};
+  for (const [key, { extension, content }] of images) {
+    // Named after the book, so that several exports can share a folder.
+    const path = `${fileName}-images/${String(paths.size + 1).padStart(3, "0")}.${extension}`;
+    paths.set(key, path);
+    // Image formats are compressed already.
+    files[path] = [content, { level: extension === "svg" ? 6 : 0 }];
+  }
+  files[`${fileName}-notes.md`] = strToU8(toMarkdown(data, book, copy, paths));
+  return { blob: new Blob([zipSync(files)], { type: "application/zip" }), extension: "zip" };
+}
+
+export async function downloadNotesExport(
   data: NotesExportResponse,
   book: Pick<Book, "kind" | "subject">,
   format: "json" | "markdown",
   copy: Copy,
-): void {
-  const markdown = format === "markdown";
-  const content = markdown ? toMarkdown(data, book, copy) : `${JSON.stringify(data, null, 2)}\n`;
-  const blob = new Blob([content], {
-    type: markdown ? "text/markdown;charset=utf-8" : "application/json;charset=utf-8",
-  });
+): Promise<void> {
+  const { blob, extension } =
+    format === "markdown"
+      ? await markdownDownload(data, book, copy)
+      : {
+          blob: new Blob([`${JSON.stringify(data, null, 2)}\n`], {
+            type: "application/json;charset=utf-8",
+          }),
+          extension: "json",
+        };
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${safeFileName(data.title)}-notes.${markdown ? "md" : "json"}`;
+  link.download = `${safeFileName(data.title)}-notes.${extension}`;
   link.click();
   URL.revokeObjectURL(url);
 }

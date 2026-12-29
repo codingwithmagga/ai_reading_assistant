@@ -22,6 +22,7 @@ export {
 } from "./api/extraction";
 export {
   bookImageUrl,
+  getBookImage,
   getChapterContent,
   getReadingProgress,
   saveReadingProgress,

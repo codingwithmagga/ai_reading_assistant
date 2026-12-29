@@ -173,6 +173,11 @@ export interface NoteImage {
   segments: RichTextSegment[];
 }
 
+export interface BookImageFile {
+  extension: string;
+  content: Uint8Array;
+}
+
 /** A running summary as known at the end of its chapter. */
 export interface Summary extends VolumeLabel {
   text: string;
