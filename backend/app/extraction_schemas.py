@@ -1,8 +1,9 @@
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from enum import StrEnum
 from functools import lru_cache
+from itertools import dropwhile
 from typing import Annotated, Any
 
 from pydantic import (
@@ -67,6 +68,27 @@ _DESCRIPTION_WORDS = frozenset({"namens", "named", "called"})
 _LEADING_PREPOSITIONS = frozenset(
     {"im", "in", "am", "auf", "unter", "hinter", "neben", "zum", "zur", "beim", "at", "on"}
 )
+# Lowercase words that belong to a name after an article: "die von Trottas", "the de Winters".
+_NAME_PARTICLES = frozenset(
+    {
+        "von", "vom", "zu", "zum", "zur", "van", "der", "den", "ten", "ter", "de", "des",
+        "del", "della", "di", "da", "dos", "du", "la", "le", "al", "el", "bin", "ibn", "of",
+    }
+)  # fmt: skip
+# Capitalized words of a person's name that many people share: they identify nobody.
+_TITLE_WORDS = frozenset(
+    {
+        "herr", "herrn", "frau", "fräulein", "doktor", "professor", "professorin",
+        "onkel", "tante", "mutter", "vater", "bruder", "schwester", "oma", "opa",
+        "großmutter", "großvater", "vetter", "cousin", "cousine", "könig", "königin",
+        "prinz", "prinzessin", "graf", "gräfin", "baron", "baronin", "kapitän", "meister",
+        "mister", "miss", "mrs", "doctor", "uncle", "aunt", "mother", "father",
+        "brother", "sister", "grandma", "grandpa", "grandmother", "grandfather",
+        "sir", "madam", "madame", "lord", "lady", "king", "queen", "prince", "princess",
+        "count", "countess", "captain", "master", "der", "die", "das", "von", "the",
+    }
+)  # fmt: skip
+_MIN_NAME_PART = 3
 
 
 def _period_belongs_to_name(name: str) -> bool:
@@ -402,6 +424,17 @@ def normalize_extraction(
                 counts.drop(kind, unresolved_reason(unresolved))
         return kept
 
+    def names_of(owner: tuple[str, EntityType]) -> set[str]:
+        """The owner's names that can stand behind an adjective, never a description itself."""
+        names = [owner[0]]
+        for known in known_entities:
+            if known.canonical_name == owner[0]:
+                names.extend(known.aliases)
+        names.extend(
+            alias.alias for alias in normalized.aliases if resolve_name(alias.entity_name) == owner
+        )
+        return {normalize_entity_name(name) for name in names if not _starts_with_adjective(name)}
+
     merge_targets: dict[str, tuple[str, EntityType]] = {}
     kept_aliases = []
     for alias in normalized.aliases:
@@ -412,6 +445,9 @@ def normalize_extraction(
         target = resolve_name(alias.alias)
         if owner is None:
             counts.drop(ItemKind.ALIAS, unresolved_reason(alias.entity_name))
+            continue
+        if target is None and _describes_known_name(alias.alias, names_of(owner), owner[1]):
+            counts.drop(ItemKind.ALIAS, DropReason.NOT_A_NAME)
             continue
         if target is None or owner[0] == target[0]:
             kept_aliases.append(alias)
@@ -728,6 +764,57 @@ def _is_name(alias: str) -> bool:
         and len(words) <= _MAX_ALIAS_WORDS
         and words[0] not in _LEADING_PREPOSITIONS
         and not _DESCRIPTION_WORDS.intersection(words)
+    )
+
+
+def distinctive_name_parts(name: str) -> list[str]:
+    """The capitalized words of a person's name that are no title or form of address."""
+    parts = [word.strip(".,'’\"„“»«()") for word in name.split()]
+    return [
+        part
+        for part in parts
+        if len(part) >= _MIN_NAME_PART and part[0].isupper() and part.casefold() not in _TITLE_WORDS
+    ]
+
+
+def _without_article(name: str) -> list[str]:
+    words = name.split()
+    return words[1:] if len(words) > 1 and words[0].casefold() in _DEFINITE_ARTICLES else words
+
+
+def _starts_with_adjective(name: str) -> bool:
+    """Whether a lowercase word that is no particle comes first, after any article.
+
+    A name capitalizes its adjectives ("der Große Bär"), a description does not.
+    """
+    first = _without_article(name)[0]
+    return first[0].islower() and first not in _NAME_PARTICLES
+
+
+def _describes_known_name(
+    alias: str, known_names: Collection[str], entity_type: EntityType
+) -> bool:
+    """Whether `alias` only adds an adjective to one of the entity's normalized names.
+
+    "die grimmige Frau Berger" describes Frau Berger. Without an article the lowercase word
+    can be a form of address ("uncle Emil"). Terms and places are left alone: "die kognitive
+    Last" is the usual spelling of a term.
+    """
+    words = _without_article(alias)
+    if (
+        entity_type not in (EntityType.PERSON, EntityType.GROUP)
+        or len(words) == len(alias.split())
+        or not _starts_with_adjective(alias)
+    ):
+        return False
+    named = " ".join(dropwhile(lambda word: word[0].islower(), words))
+    if normalize_entity_name(named) in known_names:
+        return True
+    parts = {part.casefold() for part in distinctive_name_parts(named)}
+    return (
+        entity_type == EntityType.PERSON
+        and bool(parts)
+        and any(parts.issubset(known.split()) for known in known_names)
     )
 
 
