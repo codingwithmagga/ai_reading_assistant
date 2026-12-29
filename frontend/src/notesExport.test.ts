@@ -12,6 +12,32 @@ const data: NotesExportResponse = {
   author: null,
   language: "de",
   position: 2,
+  story_summaries: [
+    {
+      text: "Alles beginnt.\n\nDann geht es weiter.",
+      position: 2,
+      chapter_id: "c1",
+      chapter_index: 0,
+      chapter_title: null,
+    },
+  ],
+  chapters: [
+    {
+      id: "c0",
+      index: 0,
+      title: "Aufbruch",
+      summary: "Aus dem ersten Band.",
+      key_points: [],
+      ...earlier,
+    },
+    {
+      id: "c1",
+      index: 0,
+      title: null,
+      summary: "Absatz eins.\n\n# Absatz zwei.",
+      key_points: ["Module sind <tief>.", "Zweitens."],
+    },
+  ],
   entities: [
     {
       id: "e1",
@@ -20,6 +46,16 @@ const data: NotesExportResponse = {
       first_position: 0,
       ...earlier,
       aliases: [{ alias: "Lia", first_position: 1, ...earlier }],
+      summaries: [
+        {
+          text: "Liora kommt aus dem Norden.",
+          position: 0,
+          chapter_id: "c0",
+          chapter_index: 0,
+          chapter_title: "Aufbruch",
+          ...earlier,
+        },
+      ],
       facts: [
         {
           id: "f1",
@@ -86,6 +122,51 @@ describe("notes export", () => {
     expect(currentFact).not.toContain("Band 1");
   });
 
+  it("puts the overview and the chapters before the entries and their facts", async () => {
+    const markdown = await exportedText("markdown", {
+      kind: "nonfiction",
+      subject: "programming",
+    });
+    const lines = markdown.split("\n");
+    const order = [
+      "## Bisher behandelt",
+      "Alles beginnt\\.",
+      "Dann geht es weiter\\.",
+      "*Stand: Ende von Kapitel 1*",
+      "## Kapitelzusammenfassungen",
+      "### Aufbruch [Band 1 \\(Eins\\)]",
+      "Aus dem ersten Band\\.",
+      "### Kapitel 1",
+      "Absatz eins\\.",
+      "\\# Absatz zwei\\.",
+      "**Kernaussagen**",
+      "- Module sind &lt;tief&gt;\\.",
+      "- Zweitens\\.",
+      "## Bekannte Einträge",
+      "Liora kommt aus dem Norden\\.",
+      "*Stand: Ende von Aufbruch* [Band 1 \\(Eins\\)]",
+      "**Fakten**",
+    ].map((line) => lines.indexOf(line));
+
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Only a chapter with key points gets their heading.
+    expect(lines.filter((line) => line === "**Kernaussagen**")).toHaveLength(1);
+  });
+
+  it("leaves out the summary sections of a book without summaries", async () => {
+    const { story_summaries, chapters } = data;
+    data.story_summaries = [];
+    data.chapters = [];
+    try {
+      const markdown = await exportedText("markdown");
+      expect(markdown).not.toContain("Was bisher geschah");
+      expect(markdown).not.toContain("Kapitelzusammenfassungen");
+    } finally {
+      Object.assign(data, { story_summaries, chapters });
+    }
+  });
+
   it("leaves out form-of-address names in Markdown but keeps them in JSON", async () => {
     data.entities[0].aliases.push({ alias: "Mrs Liora", first_position: 1 });
     try {
@@ -106,6 +187,7 @@ describe("notes export", () => {
       const novel = await exportedText("markdown");
       expect(novel).toContain("### Orvik (Gruppe)");
       expect(novel).toContain("## Was bisher geschah");
+      expect(novel).toContain("## Ereignisse");
 
       const guide = await exportedText("markdown", {
         kind: "nonfiction",

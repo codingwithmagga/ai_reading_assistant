@@ -120,6 +120,8 @@ beforeEach(() => {
     author: book.author,
     language: book.language,
     position: 0,
+    story_summaries: [],
+    chapters: [],
     entities: [],
     relationships: [],
     events: [],
@@ -2237,6 +2239,8 @@ describe("App", () => {
       author: "Test Author",
       language: "en",
       position: 1,
+      story_summaries: [],
+      chapters: [],
       entities: [
         {
           id: "entity-1",
@@ -2244,6 +2248,7 @@ describe("App", () => {
           canonical_name: "<Liora>",
           first_position: 0,
           aliases: [{ alias: "*Traveler*", first_position: 1 }],
+          summaries: [],
           facts: [
             {
               id: "fact-1",

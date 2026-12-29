@@ -248,10 +248,15 @@ jumps to the source passage, which leave the reading position unchanged.
 The recap is a deterministic chronological list of already extracted `event`
 facts. It does not use a model or transmit additional book text.
 The export endpoint returns spoiler-filtered metadata, entities, aliases,
-facts, relationships, and recap events through the inclusive position. It
-never includes chapter or paragraph text. In the reader, the JSON and Markdown
+facts, relationships, recap events, and the summaries of the story, the
+chapters (with key takeaways), and the entries through the inclusive position.
+It never includes chapter or paragraph text. In the reader, the JSON and Markdown
 downloads in the header menu use the active notes position; changing that position does not alter
-saved reader progress. Markdown output escapes book/model-provided text and
+saved reader progress. The book card menu in the library offers the Markdown
+download as well ("Notizen als Markdown exportieren" / "Export notes as
+Markdown"): up to the saved reading position, or for the whole book while its
+whole-book lookup is on. The Markdown file starts with the overview and the
+chapter summaries; the entries with their facts follow. Markdown output escapes book/model-provided text and
 download filenames are sanitized.
 
 ### Book series

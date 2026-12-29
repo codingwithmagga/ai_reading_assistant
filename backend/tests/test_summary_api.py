@@ -234,3 +234,59 @@ def test_chapter_overview_shows_key_points_only_once_the_chapter_is_read(
     assert key_points(1) == [[]]
     assert key_points(2) == [["Erstens.", "Zweitens."]]
     assert key_points(5) == [["Erstens.", "Zweitens."], []]
+
+
+def test_notes_export_contains_only_the_summaries_visible_at_the_position(
+    client: TestClient,
+) -> None:
+    book_id = _summarized_book(client)
+    _add_chapter_summary(client, book_id, 1, "Kapitel 2 erklärt.")
+    _add_chapter_summary(client, book_id, 0, "Kapitel 1 erklärt.", ["Erstens.", "Zweitens."])
+
+    def export(position: int) -> tuple[list, list[str], list[str]]:
+        data = client.get(f"/books/{book_id}/export", params={"position": position}).json()
+        marta = next(e for e in data["entities"] if e["canonical_name"] == "Marta")
+        return (
+            [(c["index"], c["title"], c["summary"], c["key_points"]) for c in data["chapters"]],
+            [s["text"] for s in data["story_summaries"]],
+            [s["text"] for s in marta["summaries"]],
+        )
+
+    first = (0, "Anfang", "Kapitel 1 erklärt.", ["Erstens.", "Zweitens."])
+    second = (1, "Später", "Kapitel 2 erklärt.", [])
+    assert export(1) == ([], [], [])
+    after_first = ([first], ["Handlung bis Kapitel 1."], ["Marta bis Kapitel 1."])
+    assert export(2) == after_first
+    assert export(4) == after_first
+    assert export(5) == (
+        [first, second],
+        ["Handlung bis Kapitel 2."],
+        ["Marta bis Kapitel 2."],
+    )
+
+
+def test_notes_export_labels_summaries_of_earlier_volumes(
+    client: TestClient, series_books: dict[int, str]  # noqa: F811
+) -> None:
+    for volume in (1, 2, 4):
+        _add_summary(client, series_books[volume], "Liora", 0, f"Liora in Band {volume}.")
+        _add_summary(client, series_books[volume], None, 0, f"Handlung Band {volume}.")
+        _add_chapter_summary(client, series_books[volume], 0, f"Kapitel aus Band {volume}.")
+
+    response = client.get(f"/books/{series_books[2]}/export", params={"position": 0})
+    data = response.json()
+
+    liora = next(
+        e for e in data["entities"] if e["canonical_name"] == "Liora" and e["type"] == "person"
+    )
+    assert [(s["text"], s["series_volume"]) for s in liora["summaries"]] == [
+        ("Liora in Band 1.", 1)
+    ]
+    assert [(s["text"], s["series_volume"]) for s in data["story_summaries"]] == [
+        ("Handlung Band 1.", 1)
+    ]
+    assert [(c["summary"], c["series_volume"]) for c in data["chapters"]] == [
+        ("Kapitel aus Band 1.", 1)
+    ]
+    assert "Band 2." not in response.text
+    assert "Band 4." not in response.text

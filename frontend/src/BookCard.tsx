@@ -5,6 +5,7 @@ import { Book } from "./api";
 import { Copy, getStatusLabel } from "./i18n";
 import { BookKindDialog } from "./BookKindDialog";
 import { CancelExtractionDialog } from "./CancelExtractionDialog";
+import { ErrorNotice } from "./ErrorNotice";
 import { ExtractionDialog } from "./ExtractionDialog";
 import { ReExtractDialog } from "./ReExtractDialog";
 import { ExtractionStatus } from "./ExtractionStatus";
@@ -14,6 +15,7 @@ import { StatusNotice } from "./StatusNotice";
 import { useBookKind } from "./useBookKind";
 import { useBookSeries } from "./useBookSeries";
 import { useExtraction } from "./useExtraction";
+import { loadNotesPosition, useNotesExport } from "./useNotesExport";
 
 export function BookCard({
   book,
@@ -43,6 +45,11 @@ export function BookCard({
   const extraction = useExtraction(book, copy, onJobPhaseChanged);
   const series = useBookSeries(book, copy, onSeriesChanged);
   const bookKind = useBookKind(book, copy, extraction, onKindChanged);
+  const notesExport = useNotesExport({
+    book,
+    getPosition: () => loadNotesPosition(book),
+    copy,
+  });
   const kindLabel =
     book.subject === null
       ? copy.bookKindNovel
@@ -140,6 +147,15 @@ export function BookCard({
             </MenuItem>
           )}
           <MenuItem
+            disabled={openDisabled || notesExport.exportLoading}
+            onClick={() => {
+              setMenuAnchor(null);
+              void notesExport.exportNotes("markdown");
+            }}
+          >
+            {copy.exportNotesMarkdown}
+          </MenuItem>
+          <MenuItem
             onClick={() => {
               setMenuAnchor(null);
               series.openDialog();
@@ -169,6 +185,26 @@ export function BookCard({
         </Menu>
       </div>
       {deleting && <StatusNotice loading>{copy.deletingBook}</StatusNotice>}
+      {notesExport.exportLoading && (
+        <StatusNotice loading>{copy.exportingNotes}</StatusNotice>
+      )}
+      {notesExport.exportedPosition !== null && (
+        <StatusNotice>
+          {book.whole_book_lookup
+            ? copy.exportedWholeBook
+            : copy.exportedToPosition.replace(
+                "{position}",
+                String(notesExport.exportedPosition + 1),
+              )}
+        </StatusNotice>
+      )}
+      {notesExport.exportError && (
+        <ErrorNotice
+          copy={copy}
+          message={`${copy.exportFailed} ${notesExport.exportError}`}
+          onDismiss={notesExport.dismissExportError}
+        />
+      )}
       <ExtractionStatus copy={copy} extraction={extraction} />
       <ExtractionDialog book={book} copy={copy} extraction={extraction} />
       <ReExtractDialog book={book} copy={copy} extraction={extraction} />

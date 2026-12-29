@@ -1,4 +1,4 @@
-import { Book, NotesExportResponse, VolumeLabel } from "./api";
+import { Book, NotesExportResponse, Summary, VolumeLabel } from "./api";
 import { Copy, copyForBookKind, getEntityTypeLabel } from "./i18n";
 import { showsEvents } from "./readerViews";
 import { volumeText } from "./volumeLabels";
@@ -30,6 +30,31 @@ function volumeSuffix(label: VolumeLabel, copy: Copy): string {
   return volume ? ` [${escapeMarkdown(volume)}]` : "";
 }
 
+function chapterName(title: string | null, index: number, copy: Copy): string {
+  return title || `${copy.chapter} ${index + 1}`;
+}
+
+/** Keeps the paragraphs of a summary, each preceded by a blank line. */
+function paragraphLines(text: string): string[] {
+  return text
+    .split(/\n\s*\n/)
+    .flatMap((paragraph) => ["", escapeMarkdown(paragraph.trim())]);
+}
+
+/** Each summary with the chapter it reaches to, because later facts are not in it. */
+function summaryLines(summaries: Summary[], copy: Copy): string[] {
+  return summaries.flatMap((summary) => {
+    const chapter = chapterName(summary.chapter_title, summary.chapter_index, copy);
+    // A function as replacement keeps "$" in a chapter title literal.
+    const until = copy.summaryUntil.replace("{chapter}", () => chapter);
+    return [
+      ...paragraphLines(summary.text),
+      "",
+      `*${escapeMarkdown(until)}*${volumeSuffix(summary, copy)}`,
+    ];
+  });
+}
+
 /** Uses the labels of the book's kind, like the reader views. */
 function toMarkdown(
   data: NotesExportResponse,
@@ -44,6 +69,34 @@ function toMarkdown(
   ];
   if (data.author) {
     lines.push("", `**${escapeMarkdown(copy.author)}:** ${escapeMarkdown(data.author)}`);
+  }
+
+  if (data.story_summaries.length > 0) {
+    const heading = book.kind === "fiction" ? copy.recapTitle : copy.coveredSoFar;
+    lines.push(
+      "",
+      `## ${escapeMarkdown(heading)}`,
+      ...summaryLines(data.story_summaries, copy),
+    );
+  }
+  if (data.chapters.length > 0) {
+    lines.push("", `## ${escapeMarkdown(copy.chapterSummaries)}`);
+  }
+  for (const chapter of data.chapters) {
+    const name = chapterName(chapter.title, chapter.index, copy);
+    lines.push(
+      "",
+      `### ${escapeMarkdown(name)}${volumeSuffix(chapter, copy)}`,
+      ...paragraphLines(chapter.summary),
+    );
+    if (chapter.key_points.length > 0) {
+      lines.push(
+        "",
+        `**${escapeMarkdown(copy.keyPoints)}**`,
+        "",
+        ...chapter.key_points.map((point) => `- ${escapeMarkdown(point)}`),
+      );
+    }
   }
 
   lines.push("", `## ${escapeMarkdown(copy.knownEntities)}`);
@@ -66,10 +119,11 @@ function toMarkdown(
           .join(", ")}`,
       );
     }
+    lines.push(...summaryLines(entity.summaries, copy));
     if (entity.facts.length > 0) {
       lines.push("", `**${escapeMarkdown(copy.facts)}**`);
       for (const fact of entity.facts) {
-        const chapter = fact.chapter_title || `${copy.chapter} ${fact.chapter_index + 1}`;
+        const chapter = chapterName(fact.chapter_title, fact.chapter_index, copy);
         lines.push(
           "",
           `- ${escapeMarkdown(fact.text)} (${escapeMarkdown(chapter)}, ${
@@ -102,12 +156,12 @@ function toMarkdown(
   if (!showsEvents(book)) {
     return `${lines.join("\n")}\n`;
   }
-  lines.push("", `## ${escapeMarkdown(copy.recapTitle)}`);
+  lines.push("", `## ${escapeMarkdown(copy.tabEvents)}`);
   if (data.events.length === 0) {
     lines.push("", escapeMarkdown(copy.noRecapEvents));
   } else {
     for (const event of data.events) {
-      const chapter = event.chapter_title || `${copy.chapter} ${event.chapter_index + 1}`;
+      const chapter = chapterName(event.chapter_title, event.chapter_index, copy);
       lines.push(
         "",
         `- ${escapeMarkdown(event.text)} (${escapeMarkdown(chapter)}, ${

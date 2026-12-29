@@ -27,6 +27,7 @@ import type {
   ChapterOverviewFact,
   ChapterOverviewChapter,
   ChapterOverviewResponse,
+  NotesExportChapter,
   NotesExportEntity,
   NotesExportResponse,
   EntityLink,
@@ -267,12 +268,21 @@ export function isNotesExportResponse(value: unknown): value is NotesExportRespo
     return isRecord(entity) &&
       isLookupEntitySummary(entity) &&
       isArrayOf(entity.aliases, isEntityAlias) &&
+      isArrayOf(entity.summaries, isSummary) &&
       isArrayOf(entity.facts, isLookupFact);
+  }
+  function isNotesExportChapter(chapter: unknown): chapter is NotesExportChapter {
+    return isRecord(chapter) && isString(chapter.id) &&
+      isNonNegativeInteger(chapter.index) && isNullableString(chapter.title) &&
+      isString(chapter.summary) && isArrayOf(chapter.key_points, isString) &&
+      hasValidVolumeLabel(chapter);
   }
 
   return isRecord(value) && isString(value.book_id) && isString(value.title) &&
     isNullableString(value.author) && isNullableString(value.language) &&
     isNonNegativeInteger(value.position) &&
+    isArrayOf(value.story_summaries, isSummary) &&
+    isArrayOf(value.chapters, isNotesExportChapter) &&
     isArrayOf(value.entities, isNotesExportEntity) &&
     isArrayOf(value.relationships, isLookupRelationship) &&
     isArrayOf(value.events, isRecapEvent);
