@@ -12,6 +12,7 @@ import {
 import { currentSummary, firstSentence, notesSinceSummary, withoutImageMarkers } from "./summaries";
 import { EntryLinks } from "./EntryLinks";
 import { NoteImages } from "./NoteImages";
+import { MergeSuggestions } from "./MergeSuggestions";
 import { mergeCandidates } from "./mergeCandidates";
 import { ErrorNotice } from "./ErrorNotice";
 import { EntityLinksState } from "./useEntityLinks";
@@ -29,7 +30,7 @@ export interface EntryViewProps {
   loading: boolean;
   error: string | null;
   sections: ExpandedSections;
-  /** Manual merge and split of entries; only for books of a series. */
+  /** Manual merge and split of entries, and entries that may be the same. */
   entityLinks?: EntityLinksState;
   onRetry: () => void;
   onErrorDismiss: () => void;
@@ -66,6 +67,14 @@ export function EntryList({
           copy={copy}
           message={entityLinks.error}
           onDismiss={entityLinks.dismissError}
+        />
+      )}
+      {entityLinks && (
+        <MergeSuggestions
+          copy={copy}
+          entryIds={entries.map((entry) => entry.id)}
+          every
+          state={entityLinks}
         />
       )}
       {entries.map((entry) => {

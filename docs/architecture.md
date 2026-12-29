@@ -54,6 +54,8 @@ to help contributors navigate the code.
   scope book with the scope's position limit.
 - `app/entity_links.py` lists, creates, and deletes manual merge and split
   corrections inside the visible scope of a book at a position.
+- `app/merge_suggestions.py` finds entries that may be the same, for the reader
+  to merge or to keep apart.
 - `app/backup.py` provides the explicitly unfiltered, private full-library
   backup and atomic restore, validating book hashes, layouts, and references;
   a backup skips books that cannot be restored and names them in a response
@@ -369,6 +371,22 @@ of another type, or a pair the reader split, is dropped as an alias conflict; a
 repeated link is a duplicate. Discarding an extraction range deletes the merges
 and proposals found in it. The reader can split such a merge like any other
 entry.
+
+The reader also decides on open cases (issue 214). `suggest_merges` lists pairs
+of entries that a visible, unconfirmed proposal names, and pairs of persons whose
+names fit: the distinctive words of one name (no titles, no descriptions with an
+article) are all part of the other's, no third known person has any of them, and
+neither the full names nor the forms of address ("Herr", "Frau") contradict. A
+last name shared by a family therefore suggests nothing once three members are
+known; with only two ("Herr Seiler", "Konrad Seiler") the pair is suggested and
+may be wrong. The names are compared on each read, only among entities, aliases,
+and proposals visible at the position, and are not stored as proposals: a single
+model answer must not confirm them. So they also work for books extracted
+earlier. Accepting stores a merge with the reading position, because the reader's
+knowledge from there must not show at an earlier position; entries of an earlier
+volume merge from that volume's last paragraph on. Rejecting stores a split.
+Discarding an extraction range also deletes a merge the reader accepted at a
+position in it; the suggestion returns with the entries.
 
 An entry stored under a description ("Tramp") gets its proper name once the text
 reveals it (issue 212). The model marks that alias with `reveals_name`; a form of

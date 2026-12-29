@@ -32,6 +32,7 @@ import type {
   NotesExportEntity,
   NotesExportResponse,
   EntityLink,
+  MergeSuggestion,
 } from "../apiTypes";
 import { isBookSubject } from "./bookKinds";
 import { isEntityTypeValue, isFactKindValue } from "./entityKinds";
@@ -329,6 +330,11 @@ export function isSkippedBackupBooks(value: unknown): value is SkippedBackupBook
       isRecord(item) && isString(item.book_id) && isString(item.book_title) &&
       isString(item.code)) &&
     value.books.length <= value.count;
+}
+
+export function isMergeSuggestion(value: unknown): value is MergeSuggestion {
+  return isRecord(value) &&
+    isLookupEntitySummary(value.entity_a) && isLookupEntitySummary(value.entity_b);
 }
 
 export function isEntityLink(value: unknown): value is EntityLink {

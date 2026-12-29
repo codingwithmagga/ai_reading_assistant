@@ -36,7 +36,9 @@ export {
 } from "./api/notes";
 export {
   getEntityLinks,
+  getMergeSuggestions,
   mergeEntries,
+  keepEntriesApart,
   detachEntry,
   deleteEntityLink,
 } from "./api/entityLinks";

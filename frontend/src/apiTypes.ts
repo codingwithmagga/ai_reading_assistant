@@ -338,6 +338,12 @@ export interface EntityLink {
   kind: EntityLinkKind;
   entity_a: LookupEntitySummary;
   entity_b: LookupEntitySummary;
-  /** Set for a merge the extraction found within one book; it applies from here on. */
+  /** Set for a merge within one book; it applies from here on. */
   position: number | null;
+}
+
+/** Two entries that may be the same; the user decides. */
+export interface MergeSuggestion {
+  entity_a: LookupEntitySummary;
+  entity_b: LookupEntitySummary;
 }

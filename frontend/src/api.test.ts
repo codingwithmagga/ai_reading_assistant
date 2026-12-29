@@ -32,6 +32,8 @@ import {
   updateWholeBookLookup,
   getEntityLinks,
   mergeEntries,
+  getMergeSuggestions,
+  keepEntriesApart,
   detachEntry,
   deleteEntityLink,
 } from "./api";
@@ -73,6 +75,27 @@ describe("entity links API client", () => {
     });
     expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
       kind: "split", entity_id: "f2", position: 3,
+    });
+  });
+
+  it("lists suggested merges and keeps a pair apart", async () => {
+    const suggestion = { entity_a: mara, entity_b: fremde };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([suggestion])))
+      .mockResolvedValueOnce(new Response(JSON.stringify([link]), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ entity_a: mara }])));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getMergeSuggestions("b/2", 3)).resolves.toEqual([suggestion]);
+    await expect(keepEntriesApart("b/2", "m1", "f2", 3)).resolves.toEqual([link]);
+    await expect(getMergeSuggestions("b/2", 3)).rejects.toThrow();
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/books/b%2F2/entity-merge-suggestions?position=3",
+    );
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      kind: "split", entity_id: "m1", other_entity_id: "f2", position: 3,
     });
   });
 

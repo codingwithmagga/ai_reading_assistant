@@ -14,6 +14,7 @@ import { LookupSearchField } from "./LookupSearchField";
 import { NoteImages } from "./NoteImages";
 import { ImageContext, RichText } from "./RichText";
 import { EntryLinks } from "./EntryLinks";
+import { MergeSuggestions } from "./MergeSuggestions";
 import { mergeCandidates } from "./mergeCandidates";
 import { EvidenceDetails, SinceSummary, SummaryList } from "./noteBlocks";
 import { EntityLinksState } from "./useEntityLinks";
@@ -336,6 +337,14 @@ export function NotesPanel({
                       ))}
                     </ul>
                   </>
+                )}
+                {entityLinks && (
+                  <MergeSuggestions
+                    copy={copy}
+                    entryIds={[match.entity.id]}
+                    state={entityLinks}
+                    headingLevel={4}
+                  />
                 )}
                 {entityLinks && (
                   <EntryLinks

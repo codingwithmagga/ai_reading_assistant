@@ -118,6 +118,7 @@ beforeEach(() => {
     })),
   });
   vi.spyOn(api, "getEntityLinks").mockResolvedValue([]);
+  vi.spyOn(api, "getMergeSuggestions").mockResolvedValue([]);
   vi.spyOn(api, "getBookEntities").mockResolvedValue([slot, ada, guild, paper, binder]);
   vi.spyOn(api, "getChapterOverview").mockImplementation((_, position) =>
     Promise.resolve(overviewAt(position)),

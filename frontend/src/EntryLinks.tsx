@@ -4,15 +4,7 @@ import { EntityLink, LookupEntitySummary } from "./api";
 import { Copy } from "./i18n";
 import { LinkedEntry } from "./mergeCandidates";
 import { EntityLinksState } from "./useEntityLinks";
-import { volumeText } from "./volumeLabels";
-
-/** Names carry their volume only in a series, where entries can span volumes. */
-function entryName(copy: Copy, entity: LookupEntitySummary, inSeries: boolean): string {
-  if (!inSeries) {
-    return entity.canonical_name;
-  }
-  return `${entity.canonical_name} (${volumeText(copy, entity) ?? copy.currentVolume})`;
-}
+import { entryName } from "./volumeLabels";
 
 function linkText(copy: Copy, link: EntityLink, inSeries: boolean): string {
   const template =

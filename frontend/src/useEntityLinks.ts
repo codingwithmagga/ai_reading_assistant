@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   EntityLink,
+  MergeSuggestion,
   deleteEntityLink,
   detachEntry,
   getEntityLinks,
+  getMergeSuggestions,
+  keepEntriesApart,
   mergeEntries,
 } from "./api";
 import { Copy, getErrorMessage } from "./i18n";
@@ -18,7 +21,7 @@ interface UseEntityLinksOptions {
   onChanged: () => void;
 }
 
-/** Loads the visible manual corrections of linked entries and changes them. */
+/** Loads the visible corrections and suggested merges of entries and changes them. */
 export function useEntityLinks({
   bookId,
   position,
@@ -26,7 +29,11 @@ export function useEntityLinks({
   copy,
   onChanged,
 }: UseEntityLinksOptions) {
-  const [loaded, setLoaded] = useState<{ key: string; links: EntityLink[] } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    links: EntityLink[];
+    suggestions: MergeSuggestion[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reload, setReload] = useState(0);
@@ -43,9 +50,12 @@ export function useEntityLinks({
       return;
     }
     let active = true;
-    getEntityLinks(bookId, position).then(
-      (links) => {
-        if (active) setLoaded({ key, links });
+    Promise.all([
+      getEntityLinks(bookId, position),
+      getMergeSuggestions(bookId, position),
+    ]).then(
+      ([links, suggestions]) => {
+        if (active) setLoaded({ key, links, suggestions });
       },
       (requestError: unknown) => {
         if (active) {
@@ -82,6 +92,7 @@ export function useEntityLinks({
   return {
     // Corrections of another position or book are never shown.
     links: loaded !== null && loaded.key === key ? loaded.links : [],
+    suggestions: loaded !== null && loaded.key === key ? loaded.suggestions : [],
     inSeries,
     error,
     saving,
@@ -90,6 +101,11 @@ export function useEntityLinks({
       run(
         (at) => mergeEntries(bookId, entityId, otherEntityId, at),
         copy.entityMergeFailed,
+      ),
+    keepApart: (entityId: string, otherEntityId: string) =>
+      run(
+        (at) => keepEntriesApart(bookId, entityId, otherEntityId, at),
+        copy.entityKeepApartFailed,
       ),
     detach: (entityId: string) =>
       run((at) => detachEntry(bookId, entityId, at), copy.entityDetachFailed),

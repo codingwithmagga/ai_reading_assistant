@@ -299,7 +299,12 @@ def test_entities_of_later_volumes_or_positions_cannot_be_corrected(
             "entity_link_type_mismatch",
         ),
         ({"kind": "split", "entity": "Bote@2"}, 409, "entity_link_not_linked"),
-        ({"kind": "split", "entity": "Liora@2", "other": "Liora@1"}, 422, "invalid_entity_link"),
+        ({"kind": "split", "entity": "Liora@2", "other": "Liora@1"}, 409, "entity_link_same_entry"),
+        (
+            {"kind": "split", "entity": "Bote@2", "other": "Hafen@1"},
+            409,
+            "entity_link_type_mismatch",
+        ),
         ({"kind": "merge", "entity": "Bote@2"}, 422, "invalid_entity_link"),
     ],
 )

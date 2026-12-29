@@ -1,4 +1,4 @@
-import { VolumeLabel } from "./apiTypes";
+import { LookupEntitySummary, VolumeLabel } from "./apiTypes";
 import { Copy } from "./i18n";
 
 /** "Band 2 (Titel)" for entries of an earlier volume, null for the current book. */
@@ -23,6 +23,14 @@ export function positionText(
 
 export function isFromEarlierVolume(label: VolumeLabel): boolean {
   return label.series_volume != null;
+}
+
+/** Names carry their volume only in a series, where entries can span volumes. */
+export function entryName(copy: Copy, entity: LookupEntitySummary, inSeries: boolean): string {
+  if (!inSeries) {
+    return entity.canonical_name;
+  }
+  return `${entity.canonical_name} (${volumeText(copy, entity) ?? copy.currentVolume})`;
 }
 
 /** Opens the passage of a note; its label tells which volume the passage is in. */

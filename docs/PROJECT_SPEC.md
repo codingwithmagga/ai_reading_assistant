@@ -158,8 +158,8 @@ Monorepo structure:
   it, which would cascade deletes into the notes.
 - `entity_links`: id, kind (`merge` or `split`), entity_type, book_a_id,
   name_a, book_b_id, name_b, position, created_at. Manual corrections of linked
-  entries across volumes, and merges the extraction found within one book,
-  which alone carry the position they apply from; entities are referenced by book, type, and canonical name so
+  entries across volumes, and merges within one book that the extraction found
+  or the reader accepted as a suggestion, which alone carry the position they apply from; entities are referenced by book, type, and canonical name so
   corrections survive re-extraction and restore. A pair is stored in a fixed
   order and carries one correction; deleting a book deletes its corrections
   (see `ISSUE_107_PLAN.md`).
@@ -469,15 +469,21 @@ with up to five key takeaways, stored as a list in
 - `GET /books/{id}/entity-links?position=` lists the manual corrections whose
   two entities are visible at the position. `POST /books/{id}/entity-links
   {kind, entity_id, other_entity_id?, position}` merges the entries of two
-  entities (`merge`; entries that share a book are refused) or detaches an
-  entity from its entry (`split`, stored as one split per other member); it
-  returns the stored corrections. A merge deletes splits between the two
+  entities (`merge`; entries that share a book only if the merge is suggested,
+  and then from `position` on), keeps two entries apart (`split` with
+  `other_entity_id`), or detaches an entity from its entry (`split` without it,
+  stored as one split per other member); it returns the stored corrections. A merge deletes splits between the two
   entries. `DELETE /books/{id}/entity-links/{link_id}?position=` undoes a
   visible correction. Errors: `entity_link_entity_not_found` and
   `entity_link_not_found` (HTTP 404, also for entities or corrections of later
   volumes or positions), `entity_link_type_mismatch`, `entity_link_same_entry`,
   `entity_link_same_book`, `entity_link_not_linked` (HTTP 409), and
   `invalid_entity_link` (HTTP 422).
+- `GET /books/{id}/entity-merge-suggestions?position=` lists pairs of entries
+  (`entity_a`, `entity_b`) that may be the same, judged only by names and merge
+  proposals visible at the position; pairs already merged or kept apart are left
+  out. Nothing is merged until the reader accepts. The person list shows them, and
+  the lookup shows those of the found entry (issue #214).
 - `GET /books/{id}/jobs` (processing progress)
 - `POST /books/{id}/extraction-jobs` (start or resume AI extraction; optional
   `min_chapter_index` defaults to 0, and `max_chapter_index` bounds work
@@ -802,7 +808,8 @@ more.
   credentials exclusively in `.env`.
 - **Character confusion and duplicates:** alias management and resolution;
   across volumes of a series, entries of every type can be merged and split
-  manually in the person view and the lookup results (issue #107).
+  manually in the person view and the lookup results (issue #107); within a
+  book the reader merges suggested pairs (issue #214).
 - **Cost:** long books require many tokens. Mitigation: chapter-by-chapter
   processing, caching, token tracking, configurable model choice.
 - **EPUB diversity:** inconsistent structure (missing chapters, footnotes,

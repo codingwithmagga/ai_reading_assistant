@@ -107,6 +107,7 @@ beforeEach(() => {
   vi.spyOn(api, "getChapterOverview").mockResolvedValue({ position: 2, chapters: [] });
   vi.spyOn(api, "getBookEntities").mockResolvedValue(linkedEntries);
   vi.spyOn(api, "getEntityLinks").mockResolvedValue([]);
+  vi.spyOn(api, "getMergeSuggestions").mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -236,7 +237,7 @@ describe("Entries the extraction merged within a book", () => {
       }),
     ).toBeVisible();
     expect(person.queryByText(/dieser Band/)).not.toBeInTheDocument();
-    // Entries of one book cannot be merged by hand.
+    // Entries of one book are merged only where this is suggested.
     expect(person.queryByLabelText("Zusammenführen mit")).not.toBeInTheDocument();
 
     fireEvent.click(person.getByRole("button", { name: "Onkel Vernon abtrennen" }));
@@ -266,6 +267,58 @@ describe("Entries the extraction merged within a book", () => {
     const other = within(await openPerson(/^Mara/, book));
     expect(other.queryByText("Zusammengeführte Einträge")).not.toBeInTheDocument();
     expect(other.queryByText("Einträge aus der Reihe")).not.toBeInTheDocument();
+  });
+});
+
+describe("Entries that may be the same", () => {
+  const book: api.Book = { ...seriesBook, series_id: null, series_name: null, series_volume: null };
+  const konrad: api.LookupEntitySummary = { ...fremde, id: "konrad", canonical_name: "Konrad" };
+  const seiler: api.LookupEntitySummary = {
+    ...fremde, id: "seiler", canonical_name: "Konrad Seiler",
+  };
+
+  async function openPersons() {
+    vi.mocked(api.getBookEntities).mockResolvedValue([entry([seiler]), entry([konrad])]);
+    vi.mocked(api.getMergeSuggestions).mockResolvedValue([
+      { entity_a: seiler, entity_b: konrad },
+      // Not a person: belongs to the lookup, not to this list.
+      { entity_a: kai, entity_b: hafenOne },
+    ]);
+    render(<Reader book={book} copy={translations.de} onBack={() => {}} onBookChange={() => {}} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Personen" }));
+    expect(await screen.findByRole("heading", { name: "Vielleicht doppelt" })).toBeVisible();
+    expect(screen.queryByText(/Kaimauer/)).not.toBeInTheDocument();
+  }
+
+  it("merges a suggested pair at the notes position", async () => {
+    const merge = vi.spyOn(api, "mergeEntries").mockResolvedValue([]);
+    await openPersons();
+    vi.mocked(api.getMergeSuggestions).mockResolvedValue([]);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Zusammenführen: Konrad Seiler und Konrad" }),
+    );
+
+    await waitFor(() => expect(merge).toHaveBeenCalledWith("book-2", "seiler", "konrad", 2));
+    await waitFor(() =>
+      expect(screen.queryByText("Vielleicht doppelt")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("keeps a suggested pair apart and reports a failure", async () => {
+    const keepApart = vi
+      .spyOn(api, "keepEntriesApart")
+      .mockRejectedValue(new api.ApiError("", "entity_link_same_entry"));
+    await openPersons();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Getrennt lassen: Konrad Seiler und Konrad" }),
+    );
+
+    await waitFor(() => expect(keepApart).toHaveBeenCalledWith("book-2", "seiler", "konrad", 2));
+    expect(
+      await screen.findByText(/Die Einträge konnten nicht getrennt gehalten werden\./),
+    ).toBeVisible();
   });
 });
 
@@ -307,6 +360,20 @@ describe("Entries of every type in the lookup", () => {
 
     await waitFor(() => expect(merge).toHaveBeenCalledWith("book-2", "kai-2", "hafen-1", 2));
     await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows a suggested merge of the found entry", async () => {
+    vi.spyOn(api, "lookupBookEntity").mockResolvedValue(lookupMatch(2));
+    vi.mocked(api.getMergeSuggestions).mockResolvedValue([
+      { entity_a: hafenOne, entity_b: kai },
+      { entity_a: mara, entity_b: fremde },
+    ]);
+    const result = within((await searchKai()).closest("article")!);
+
+    expect(
+      result.getByText("Hafen (Band 1 (Band Eins)) und Die Kaimauer (dieser Band)"),
+    ).toBeVisible();
+    expect(result.queryByText(/Mara .* und/)).not.toBeInTheDocument();
   });
 
   it("offers no corrections for a lookup at an earlier position than the notes", async () => {
