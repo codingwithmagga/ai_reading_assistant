@@ -127,7 +127,8 @@ images and a `figcaption` is one paragraph whose caption segments are marked. Th
 gets alt text and caption but no image; paragraphs without text are left out of its
 input, and a block of only such paragraphs gets a checkpoint without a request.
 `GET /books/{id}/images/{image_id}` serves an image only for its own book, with headers
-that keep an SVG from running scripts. A backup holds neither the book text nor its
+that keep an SVG from running scripts. An automatic backup contains the images,
+because they are in the database. The downloaded backup holds neither book text nor
 images: both return when the EPUB is uploaded again. Books imported before have no images.
 A `pre` block is one paragraph that keeps its line breaks and indentation, also
 inside a list item or quote; all its rich-text segments are marked as code. The

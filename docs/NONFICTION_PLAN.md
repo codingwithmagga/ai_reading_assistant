@@ -175,9 +175,9 @@ Implemented (#176). Before, no image reached the app (see Findings). Showing the
 1. **Keep image data at upload.** Store the images the spine references (only
    image media types from the manifest, within the existing archive limits) in
    a new table `book_images` (book id, manifest path, media type, bytes); the
-   EPUB itself is still not kept. Deleting a book deletes its images. Backups
-   leave them out like the book text: a restore needs the EPUB uploaded again,
-   which brings the images back.
+   EPUB itself is still not kept. Deleting a book deletes its images. Automatic
+   backups copy the database with them; the downloaded backup leaves them out like
+   the book text, because its restore needs the EPUB uploaded again.
 2. **Image paragraphs.** An `img`, an SVG `image`, or a `figure` that stands alone
    (an image within a sentence, listing, or table cell stays there) becomes its own
    paragraph with a position, its text being the `alt` text or the
