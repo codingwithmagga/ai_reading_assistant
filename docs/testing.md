@@ -58,7 +58,8 @@ Useful integration-test coverage in this project includes:
   verified together (`test_extraction_jobs.py` and
   `test_workflow_integration.py`). Tolerant extraction (dropped items, skipped
   blocks, retry of skipped blocks, backup of skipped checkpoints) is covered in
-  `test_tolerant_extraction.py`; the per-reason item counts of each
+  `test_tolerant_extraction.py`; which names locate a relationship, and where it
+  starts, in `test_relationship_evidence.py`; the per-reason item counts of each
   checkpoint, the breakdown of missing evidence, their report, and their
   backup in `test_extraction_yield.py`; the evaluation against target notes
   (the reference books and their targets, recorded or hand-written model answers

@@ -1,6 +1,6 @@
 import re
-from collections import defaultdict
-from collections.abc import Callable
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Any
@@ -528,10 +528,13 @@ def validate_chapter_references(
     result: ChapterExtraction,
     paragraphs: list[ChapterParagraph],
     item_yield: ExtractionYield | None = None,
+    known_entities: Sequence[KnownEntity] = (),
 ) -> ChapterExtraction:
     """Point each item at the paragraph its evidence is in; drop items without evidence.
 
-    Dropped items are counted in `item_yield`.
+    A relationship is also located by the other names of its entities, from
+    `known_entities` and from the answer's own aliases. Dropped items are counted in
+    `item_yield`.
     """
     counts = item_yield if item_yield is not None else ExtractionYield()
     paragraph_texts = [paragraph.text for paragraph in paragraphs]
@@ -577,13 +580,10 @@ def validate_chapter_references(
         kept_facts.append(resolved)
     repaired.facts = kept_facts
 
+    other_names = _unambiguous_names(known_entities, repaired)
     kept_relationships = []
     for relationship in repaired.relationships:
-        resolved = _resolve_relationship_reference(
-            relationship,
-            allowed_refs,
-            paragraphs,
-        )
+        resolved = _resolve_relationship_reference(relationship, paragraphs, other_names)
         if resolved is None:
             drop(
                 ItemKind.RELATIONSHIP,
@@ -593,6 +593,49 @@ def validate_chapter_references(
         kept_relationships.append(resolved)
     repaired.relationships = kept_relationships
     return repaired
+
+
+def _unambiguous_names(
+    known_entities: Sequence[KnownEntity], extraction: ChapterExtraction
+) -> dict[str, list[str]]:
+    """Per normalized canonical name, the entity's names that no other entity shares."""
+    names: dict[str, list[str]] = defaultdict(list)
+    for known in known_entities:
+        names[normalize_entity_name(known.canonical_name)] += [
+            known.canonical_name,
+            *known.aliases,
+        ]
+    for entity in extraction.entities:
+        names[normalize_entity_name(entity.canonical_name)].append(entity.canonical_name)
+    for alias in extraction.aliases:
+        names[normalize_entity_name(alias.entity_name)].append(alias.alias)
+    owners = Counter(
+        name for owned in names.values() for name in {normalize_entity_name(n) for n in owned}
+    )
+    return {
+        owner: [name for name in owned if owners[normalize_entity_name(name)] == 1]
+        for owner, owned in names.items()
+    }
+
+
+def text_names_entity(text: str, name: str, other_names: Iterable[str]) -> bool:
+    """Whether `text` contains an entity's `name` or, as a whole word, another name of it.
+
+    Aliases are often short: "Ron" must not be found in "Elektronik".
+    """
+    return text_names(text, name) or any(_text_names_word(text, other) for other in other_names)
+
+
+def _text_names_word(text: str, name: str) -> bool:
+    needle = _normalized_text(name)
+    if not needle:
+        return False
+    haystack = _normalized_text(text)
+    # German adds the genitive ending without an apostrophe, also to short names ("Rons").
+    if re.search(rf"(?<!\w){re.escape(needle)}s?(?!\w)", haystack) is not None:
+        return True
+    pattern = _inflected_name_pattern(needle)
+    return pattern is not None and pattern.search(haystack) is not None
 
 
 def text_names(text: str, name: str) -> bool:
@@ -749,33 +792,19 @@ def _resolve_fact_reference(
 
 def _resolve_relationship_reference(
     relationship: RelationshipExtraction,
-    allowed_refs: set[str],
     paragraphs: list[ChapterParagraph],
+    other_names: Mapping[str, Sequence[str]],
 ) -> RelationshipExtraction | None:
-    matched_positions: list[int] = []
-    for paragraph in paragraphs:
-        for evidence in (relationship.entity_a_name, relationship.entity_b_name):
-            if text_names(paragraph.text, evidence):
-                matched_positions.append(paragraphs.index(paragraph))
-    if matched_positions:
-        relationship.paragraph_ref = paragraphs[max(matched_positions)].reference
-        return relationship
-    if relationship.paragraph_ref not in allowed_refs:
-        return None
-    current = next(
-        (
-            paragraph
-            for paragraph in paragraphs
-            if paragraph.reference == relationship.paragraph_ref
-        ),
-        None,
-    )
-    if current is None:
-        return None
-    if text_names(current.text, relationship.entity_a_name) and text_names(
-        current.text, relationship.entity_b_name
-    ):
-        return relationship
+    """Point the relationship at the last paragraph naming one of its entities."""
+    for paragraph in reversed(paragraphs):
+        if any(
+            text_names_entity(
+                paragraph.text, name, other_names.get(normalize_entity_name(name), ())
+            )
+            for name in (relationship.entity_a_name, relationship.entity_b_name)
+        ):
+            relationship.paragraph_ref = paragraph.reference
+            return relationship
     return None
 
 
