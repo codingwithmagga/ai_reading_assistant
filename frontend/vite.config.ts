@@ -45,8 +45,19 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{css,html,js,svg}"],
-        navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+        // Load the page from the server and use the cached shell only offline:
+        // a cached page of an older build may reject the responses of a newer
+        // backend. Without these two, the precache would answer first.
+        directoryIndex: null,
+        navigateFallback: null,
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, url }) =>
+              request.mode === "navigate" && !/^\/api(?:\/|$)/.test(url.pathname),
+            handler: "NetworkOnly",
+            options: { precacheFallback: { fallbackURL: "/index.html" } },
+          },
+        ],
       },
     }),
   ],

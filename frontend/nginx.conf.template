@@ -9,6 +9,11 @@ server {
         default_type application/manifest+json;
     }
 
+    # Names the assets of the current build, so browsers must not reuse an old copy unchecked.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
     location /api/ {
         proxy_pass http://backend:8000/;
         proxy_http_version 1.1;
