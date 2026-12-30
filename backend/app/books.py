@@ -43,6 +43,7 @@ from app.extraction_control import (
     retry_skipped_blocks,
     rewrite_summaries,
 )
+from app.extraction_coverage import extraction_coverage
 from app.extraction_jobs import (
     ChaptersAlreadyExtractedError,
     ExtractionJobAlreadyActiveError,
@@ -62,6 +63,7 @@ from app.schemas import (
     BookSubject,
     ChapterContentResponse,
     ChapterResponse,
+    ExtractionCoverageChapterResponse,
     ExtractionJobCancelRequest,
     ExtractionJobStartRequest,
     JobResponse,
@@ -374,6 +376,17 @@ def list_chapters(book_id: str, session: Session = Depends(get_session)) -> list
         select(Chapter).where(Chapter.book_id == book_id).order_by(Chapter.index, Chapter.id)
     )
     return list(session.scalars(statement))
+
+
+@router.get(
+    "/{book_id}/extraction-coverage",
+    response_model=list[ExtractionCoverageChapterResponse],
+)
+def get_extraction_coverage(
+    book_id: str, session: Session = Depends(get_session)
+) -> list[ExtractionCoverageChapterResponse]:
+    _require_book(session, book_id)
+    return extraction_coverage(session, book_id)
 
 
 @router.get(

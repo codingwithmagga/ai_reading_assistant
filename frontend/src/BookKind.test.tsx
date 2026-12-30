@@ -73,6 +73,7 @@ beforeEach(() => {
   );
   vi.spyOn(api, "getBooks").mockResolvedValue([]);
   vi.spyOn(api, "getBookJobs").mockResolvedValue([]);
+  vi.spyOn(api, "getExtractionCoverage").mockResolvedValue([]);
   vi.spyOn(api, "getChapters").mockResolvedValue(chapters);
   vi.spyOn(api, "uploadBook").mockResolvedValue({
     ...novel,

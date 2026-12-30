@@ -96,6 +96,7 @@ export function cssVariables(mode: ThemeMode): Record<string, string> {
     "--color-muted": palette.textSecondary,
     "--color-border": palette.border,
     "--color-control-border": palette.controlBorder,
+    "--color-accent": palette.accent,
     "--color-focus": palette.focus,
     "--image-paper": imagePaper,
     // The reader sets the measured header height on the lookup sidebar.

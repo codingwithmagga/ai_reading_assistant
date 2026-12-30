@@ -485,6 +485,10 @@ with up to five key takeaways, stored as a list in
   out. Nothing is merged until the reader accepts. The person list shows them, and
   the lookup shows those of the found entry (issue #214).
 - `GET /books/{id}/jobs` (processing progress)
+- `GET /books/{id}/extraction-coverage` (every chapter in reading order with
+  `chapter_index`, `chapter_title`, `paragraph_count`, and
+  `extracted_paragraph_count` over all extraction jobs; paragraphs of skipped
+  blocks count as not extracted)
 - `POST /books/{id}/extraction-jobs` (start or resume AI extraction; optional
   `min_chapter_index` defaults to 0, and `max_chapter_index` bounds work
   through that chapter, inclusive; omit or pass `null` for no end limit). A range
@@ -635,7 +639,9 @@ Views:
    subject) as a label, and its menu changes both. The change is tried with
    `PATCH /books/{id}`; if the book has notes (`book_has_notes`), the dialog
    asks for confirmation and re-extracts the whole book with the new kind. The
-   action is disabled while an extraction job is pending or running. A settings
+   action is disabled while an extraction job is pending or running. The card also
+   shows how many chapters are extracted completely or partly, as a bar with one
+   segment per chapter, and lists the state of each chapter on request. A settings
    page holds language, theme, and backup.
 2. **Reader:** render stored chapter paragraphs with safe plain-text fallback
    and approved inline formatting, show images in the width of the text with their
