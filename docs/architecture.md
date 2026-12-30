@@ -13,10 +13,12 @@ to help contributors navigate the code.
   and theme preferences and switches between the library and `Reader.tsx`,
   which composes the reading and notes workflows.
 - **PWA shell:** Vite PWA builds and registers a service worker that precaches
-  only static frontend assets and falls back to the app shell for offline
-  navigation. API requests and book data are not cached. A new build takes
-  over automatically: the worker activates at once and the page reloads, so a
-  rebuilt app is visible without a manual update step.
+  only static frontend assets. The page itself is loaded from the server, so a
+  cached older build does not meet a newer backend; the cached app shell only
+  answers when the server cannot be reached. API requests and book data are
+  not cached. A new build takes over automatically: the worker activates at
+  once and the page reloads, so a rebuilt app is visible without a manual
+  update step.
 - **Persistence:** Books, chapters, paragraphs, extracted entities and facts,
   jobs, and reading progress are stored in SQLite.
 - **External AI:** `AI_PROVIDER` selects Claude (default, through the Claude Code
