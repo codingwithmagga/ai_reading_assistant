@@ -73,6 +73,14 @@ export interface ExtractionJob {
   created_at: string;
 }
 
+/** How much of a chapter all extractions of the book have processed so far. */
+export interface ExtractionCoverageChapter {
+  chapter_index: number;
+  chapter_title: string | null;
+  paragraph_count: number;
+  extracted_paragraph_count: number;
+}
+
 export interface Chapter {
   id: string;
   book_id: string;

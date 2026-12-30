@@ -181,6 +181,11 @@ range (the whole book by default) and warns about the model cost; it calls
 checkpoints of the range (grown to cover overlapping jobs) and starts a new job. The reading position and book text are kept,
 and the call is refused with HTTP 409 while a job is active.
 
+The book card shows which parts of the book are extracted so far: the number of
+chapters, a bar with one segment per chapter, and, behind "Kapitel anzeigen" /
+"Show chapters", the state of each chapter (`GET /api/books/{id}/extraction-coverage`).
+A partly extracted chapter was interrupted or contains skipped blocks.
+
 "Zusammenfassungen neu schreiben" / "Rewrite summaries" in the same menu writes all
 summaries of a finished book again from its stored notes, for example after an update
 that improves them. It keeps the notes, extracts no text, and costs only the summary

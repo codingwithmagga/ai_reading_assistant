@@ -6,6 +6,7 @@ import { Copy, getStatusLabel } from "./i18n";
 import { BookKindDialog } from "./BookKindDialog";
 import { CancelExtractionDialog } from "./CancelExtractionDialog";
 import { ErrorNotice } from "./ErrorNotice";
+import { ExtractionCoverage } from "./ExtractionCoverage";
 import { ExtractionDialog } from "./ExtractionDialog";
 import { ReExtractDialog } from "./ReExtractDialog";
 import { ExtractionStatus } from "./ExtractionStatus";
@@ -206,6 +207,7 @@ export function BookCard({
         />
       )}
       <ExtractionStatus copy={copy} extraction={extraction} />
+      <ExtractionCoverage book={book} copy={copy} extraction={extraction} />
       <ExtractionDialog book={book} copy={copy} extraction={extraction} />
       <ReExtractDialog book={book} copy={copy} extraction={extraction} />
       <RewriteSummariesDialog copy={copy} extraction={extraction} />

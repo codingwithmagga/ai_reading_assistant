@@ -11,6 +11,7 @@ export {
 } from "./api/series";
 export {
   getBookJobs,
+  getExtractionCoverage,
   startExtractionJob,
   reExtractBook,
   getChapters,

@@ -7,6 +7,7 @@ import type {
   UploadedBook,
   ExtractionJob,
   Chapter,
+  ExtractionCoverageChapter,
   ChapterContent,
   Paragraph,
   RichTextSegment,
@@ -140,6 +141,13 @@ export function isExtractionJob(value: unknown): value is ExtractionJob {
     isNonNegativeInteger(value.dropped_items) &&
     isNonNegativeInteger(value.skipped_summaries) &&
     isString(value.created_at);
+}
+export function isExtractionCoverageChapter(value: unknown): value is ExtractionCoverageChapter {
+  return isRecord(value) && isNonNegativeInteger(value.chapter_index) &&
+    isNullableString(value.chapter_title) &&
+    isNonNegativeInteger(value.paragraph_count) && value.paragraph_count > 0 &&
+    isNonNegativeInteger(value.extracted_paragraph_count) &&
+    value.extracted_paragraph_count <= value.paragraph_count;
 }
 export function isChapter(value: unknown): value is Chapter & Record<string, unknown> {
   return isRecord(value) && isString(value.id) && isString(value.book_id) &&

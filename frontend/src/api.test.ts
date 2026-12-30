@@ -11,6 +11,7 @@ import {
   getBooks,
   getChapterContent,
   getChapters,
+  getExtractionCoverage,
   getReadingProgress,
   lookupBookEntity,
   restoreBackup,
@@ -40,6 +41,33 @@ import {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("extraction coverage API client", () => {
+  const chapter = {
+    chapter_index: 0,
+    chapter_title: null,
+    paragraph_count: 3,
+    extracted_paragraph_count: 2,
+  };
+
+  it("loads the coverage of a book", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify([chapter])));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getExtractionCoverage("a/b")).resolves.toEqual([chapter]);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/books/a%2Fb/extraction-coverage");
+  });
+
+  it.each([
+    { ...chapter, extracted_paragraph_count: 4 },
+    { ...chapter, paragraph_count: 0, extracted_paragraph_count: 0 },
+    { ...chapter, chapter_title: 7 },
+  ])("rejects an invalid chapter %#", async (invalid) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify([invalid]))));
+
+    await expect(getExtractionCoverage("b1")).rejects.toThrow();
+  });
 });
 
 describe("entity links API client", () => {

@@ -1,11 +1,29 @@
-import type { BookKindChoice, Chapter, ExtractionJob } from "../apiTypes";
-import { isArrayOf, isChapter, isExtractionJob } from "./apiValidation";
+import type {
+  BookKindChoice,
+  Chapter,
+  ExtractionCoverageChapter,
+  ExtractionJob,
+} from "../apiTypes";
+import {
+  isArrayOf,
+  isChapter,
+  isExtractionCoverageChapter,
+  isExtractionJob,
+} from "./apiValidation";
 import { requestJson, responseError } from "./apiRequest";
 
 export function getBookJobs(bookId: string): Promise<ExtractionJob[]> {
   return requestJson(
     `/books/${encodeURIComponent(bookId)}/jobs`,
     (value): value is ExtractionJob[] => isArrayOf(value, isExtractionJob),
+  );
+}
+
+export function getExtractionCoverage(bookId: string): Promise<ExtractionCoverageChapter[]> {
+  return requestJson(
+    `/books/${encodeURIComponent(bookId)}/extraction-coverage`,
+    (value): value is ExtractionCoverageChapter[] =>
+      isArrayOf(value, isExtractionCoverageChapter),
   );
 }
 

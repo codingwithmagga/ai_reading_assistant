@@ -51,6 +51,7 @@ function chapter(index: number, start: number, end: number): api.Chapter {
 beforeEach(() => {
   vi.mocked(downloadNotesExport).mockReset();
   vi.spyOn(api, "getBookJobs").mockResolvedValue([]);
+  vi.spyOn(api, "getExtractionCoverage").mockResolvedValue([]);
   vi.spyOn(api, "getChapters").mockResolvedValue([chapter(0, 0, 3), chapter(1, 4, 9)]);
   vi.spyOn(api, "getReadingProgress").mockResolvedValue({
     book_id: guide.id,

@@ -92,6 +92,14 @@ class ChapterResponse(BaseModel):
     end_position: int
 
 
+class ExtractionCoverageChapterResponse(BaseModel):
+    chapter_index: int
+    chapter_title: str | None
+    paragraph_count: int
+    # Paragraphs of skipped blocks do not count.
+    extracted_paragraph_count: int
+
+
 class RichTextSegment(BaseModel):
     text: str
     bold: bool = False

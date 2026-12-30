@@ -79,6 +79,8 @@ to help contributors navigate the code.
 - `app/extraction_jobs.py`, `app/openai_extractor.py`,
   `app/extraction_schemas.py`, and `app/extraction_prompt.py` implement
   extraction orchestration, model interaction, validation, and prompts.
+- `app/extraction_coverage.py` counts per chapter the paragraphs that the
+  checkpoints of all extraction jobs cover; skipped blocks do not count.
 - `app/openai_client.py` sends the structured requests of extraction, summaries,
   and the check, with retries, to the selected provider; `app/claude_client.py`
   is the adapter for Claude, and `app/provider_errors.py` holds the errors that
@@ -202,6 +204,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/useExtraction.ts` owns extraction range selection, start/resume
   actions, and job polling. `src/ExtractionDialog.tsx` renders the form;
   `src/ExtractionStatus.tsx` keeps progress and safe errors on the book card.
+  `src/ExtractionCoverage.tsx` shows there which chapters are extracted;
+  `src/useExtractionCoverage.ts` loads that again whenever the polled job moves on.
   When the polled job starts, pauses, ends, or disappears, the card reloads
   the library so its status label always comes from the backend book status.
 - `src/Reader.tsx` composes the reader hooks and views: chapter display,
