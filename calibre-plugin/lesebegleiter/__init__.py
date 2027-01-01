@@ -13,7 +13,7 @@ class LesebegleiterPlugin(InterfaceActionBase):
         "welche Bücher schon dort sind."
     )
     supported_platforms = ["windows", "osx", "linux"]
-    author = "Marco"
+    author = "codingwithmagga"
     version = (1, 0, 0)
     minimum_calibre_version = (7, 0, 0)
     actual_plugin = "calibre_plugins.lesebegleiter.ui:LesebegleiterAction"
