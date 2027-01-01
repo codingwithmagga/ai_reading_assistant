@@ -210,7 +210,7 @@ def test_book_library_chapters_and_content_endpoints(client: TestClient) -> None
     assert books_response.status_code == 200
     assert len(books_response.json()) == 1
     assert books_response.json()[0]["id"] == book_id
-    assert "source_hash" not in books_response.json()[0]
+    assert books_response.json()[0]["source_hash"] == book["source_hash"]
 
     book_response = client.get(f"/books/{book_id}")
     assert book_response.status_code == 200

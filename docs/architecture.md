@@ -203,6 +203,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/useLibraryBooks.ts`, `src/useUpload.ts`, and `src/useBackup.ts` own the
   library state and requests. `App.tsx` calls them so selections, notices, and
   running requests survive a visit to the reader.
+- `src/useBookLink.ts` opens the book named in the address (`/?book=<id>`) once the
+  library is loaded, and removes the parameter on the way back to the library.
 - `src/useExtraction.ts` owns extraction range selection, start/resume
   actions, and job polling. `src/ExtractionDialog.tsx` renders the form;
   `src/ExtractionStatus.tsx` keeps progress and safe errors on the book card.

@@ -14,6 +14,7 @@ import { ThemePreference, isThemePreference } from "./themePreference";
 import { ThemeMode, colors } from "./designTokens";
 import { StatusNotice } from "./StatusNotice";
 import { useBackup } from "./useBackup";
+import { useBookLink } from "./useBookLink";
 import { useLibraryBooks } from "./useLibraryBooks";
 import { useUpload } from "./useUpload";
 
@@ -40,6 +41,7 @@ export function App() {
   const theme = themePreference === "system" ? systemTheme : themePreference;
   const library = useLibraryBooks(copy);
   const { refreshBooks } = library;
+  const bookLink = useBookLink(library.books, library.booksLoaded, setSelectedBook);
   const upload = useUpload(copy, refreshBooks);
   const backup = useBackup(copy, refreshBooks);
 
@@ -128,7 +130,10 @@ export function App() {
           key={selectedBook.id}
           book={selectedBook}
           copy={copy}
-          onBack={() => setSelectedBook(null)}
+          onBack={() => {
+            bookLink.clear();
+            setSelectedBook(null);
+          }}
           onBookChange={(changed) => {
             // The answer can arrive after the reader was left.
             setSelectedBook((current) =>
@@ -158,6 +163,8 @@ export function App() {
             library={library}
             uploading={upload.uploading}
             uploadMessage={upload.uploadMessage}
+            bookLinkError={bookLink.problem && copy[bookLink.problem]}
+            onDismissBookLinkError={bookLink.clear}
             backupBusy={backup.backupBusy}
             onOpen={setSelectedBook}
           />

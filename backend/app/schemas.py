@@ -41,6 +41,7 @@ class BookResponse(BaseModel):
     kind: BookKind
     subject: BookSubject | None
     whole_book_lookup: bool
+    source_hash: str
 
 
 class BookKindUpdate(BaseModel):
@@ -76,7 +77,6 @@ class SeriesVolumeUpdate(BaseModel):
 
 
 class UploadResponse(BookResponse):
-    source_hash: str
     reused: bool
     error: str | None = None
 
