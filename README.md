@@ -51,6 +51,8 @@ in their own size after a tap; this too needs a new upload of an older book. Not
 extracted afterwards can point to such an image: the glossary, the persons, and the
 lookup show it below the entry once you have read that far.
 The address `http://127.0.0.1:8080/?book=<id>` opens that book directly in the reader.
+A [calibre plugin](calibre-plugin/README.md) uses this to open, and if needed upload, the
+book selected in calibre.
 The app can be installed from a supported browser over HTTPS (or on
 `localhost`). Its offline support is limited to the application shell:
 libraries, book text, and notes still require a connection to the server.
@@ -493,7 +495,7 @@ docker compose down
 
 ### CI
 
-GitHub Actions runs backend and frontend checks for pull requests and pushes
+GitHub Actions runs backend, calibre plugin, and frontend checks for pull requests and pushes
 to `main`. It also builds both container images and starts an isolated Compose
 stack, waits for the containers' health checks, verifies
 `/api/health`, and removes the stack afterward. This smoke test uses no

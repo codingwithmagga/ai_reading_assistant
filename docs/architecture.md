@@ -19,6 +19,10 @@ to help contributors navigate the code.
   not cached. A new build takes over automatically: the worker activates at
   once and the page reloads, so a rebuilt app is visible without a manual
   update step.
+- **calibre plugin:** `calibre-plugin/` holds an optional calibre plugin that finds a
+  calibre book in `GET /books` by `source_hash`, uploads a missing EPUB through
+  `POST /books`, and opens `/?book=<id>`. It never starts an extraction. See its
+  [README](../calibre-plugin/README.md).
 - **Persistence:** Books, chapters, paragraphs, extracted entities and facts,
   jobs, and reading progress are stored in SQLite.
 - **External AI:** `AI_PROVIDER` selects Claude (default, through the Claude Code

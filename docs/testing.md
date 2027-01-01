@@ -100,6 +100,21 @@ delete tests or reduce meaningful coverage.
 E2E tests are intentionally deferred. Do not add an E2E framework or tests
 unless the project explicitly takes up that work.
 
+## calibre plugin
+
+The plugin in `calibre-plugin/` is tested with the backend's environment. From
+`backend/`:
+
+```bash
+uv run pytest ../calibre-plugin/tests
+uv run ruff check ../calibre-plugin
+uv run ruff format --check ../calibre-plugin
+```
+
+The tests cover the API client and the matching, which import neither calibre nor Qt, and
+compare the plugin's subjects with `BookSubject`. Check the calibre-facing modules by hand
+with a separate calibre configuration; see the [plugin README](../calibre-plugin/README.md).
+
 ## Frontend
 
 The frontend uses Vitest, React Testing Library, ESLint, and TypeScript. Node
@@ -129,7 +144,7 @@ runtime response validation cannot regress.
 
 ## CI
 
-GitHub Actions runs backend and frontend checks for pull requests and pushes
+GitHub Actions runs backend, calibre plugin, and frontend checks for pull requests and pushes
 to `main`. It also builds both container images and starts an isolated Compose
 stack on an ephemeral host port, checks `/api/health`, and removes the stack.
 The smoke test does not set provider credentials and does not upload private books or

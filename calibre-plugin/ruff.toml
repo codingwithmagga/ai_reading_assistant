@@ -1,0 +1,6 @@
+extend = "../backend/pyproject.toml"
+# calibre provides this function to plugin code.
+builtins = ["get_icons"]
+
+[lint.isort]
+known-first-party = ["api_client", "app", "calibre_plugins", "matching"]

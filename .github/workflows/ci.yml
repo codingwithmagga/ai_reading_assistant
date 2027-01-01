@@ -26,6 +26,12 @@ jobs:
         working-directory: backend
       - run: uv run pytest
         working-directory: backend
+      - name: Check the calibre plugin
+        run: |
+          uv run ruff check ../calibre-plugin
+          uv run ruff format --check ../calibre-plugin
+          uv run pytest ../calibre-plugin/tests
+        working-directory: backend
 
   frontend:
     runs-on: ubuntu-latest
