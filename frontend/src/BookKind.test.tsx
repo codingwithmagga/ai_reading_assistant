@@ -23,6 +23,7 @@ const novel: api.Book = {
   kind: "fiction",
   subject: null,
   whole_book_lookup: false,
+  source_hash: "hash",
 };
 
 const guide: api.Book = { ...novel, kind: "nonfiction", subject: "programming" };

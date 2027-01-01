@@ -170,6 +170,7 @@ describe("series API client", () => {
     kind: "fiction",
     subject: null,
     whole_book_lookup: false,
+    source_hash: "hash",
   };
 
   it("lists and creates series and validates the responses", async () => {
@@ -1153,6 +1154,7 @@ describe("notes API client", () => {
           kind: "fiction",
           subject: null,
           whole_book_lookup: false,
+          source_hash: "hash",
         },
       ]),
       JSON.stringify({
@@ -1292,6 +1294,7 @@ describe("notes API client", () => {
       created_at: "2026-11-10T00:00:00Z", status: "parsed", series_id: null,
       series_name: null, series_volume: null, kind: "nonfiction", subject: "finance",
       whole_book_lookup: true,
+      source_hash: "hash",
     };
     const fetchMock = vi
       .fn()
@@ -1318,6 +1321,7 @@ describe("notes API client", () => {
       created_at: "2026-11-10T00:00:00Z", status: "parsed", series_id: null,
       series_name: null, series_volume: null, kind: "nonfiction", subject: "programming",
       whole_book_lookup: false,
+      source_hash: "hash",
     };
     const fetchMock = vi
       .fn()

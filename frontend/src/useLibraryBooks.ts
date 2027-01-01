@@ -6,6 +6,7 @@ export function useLibraryBooks(copy: Copy) {
   const [books, setBooks] = useState<Book[]>([]);
   const booksRequestId = useRef(0);
   const [booksLoading, setBooksLoading] = useState(true);
+  const [booksLoaded, setBooksLoaded] = useState(false);
   const [booksError, setBooksError] = useState<string | null>(null);
   const [deletingBookId, setDeletingBookId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -19,6 +20,7 @@ export function useLibraryBooks(copy: Copy) {
       const currentBooks = await getBooks();
       if (requestId === booksRequestId.current) {
         setBooks(currentBooks);
+        setBooksLoaded(true);
       }
     } catch (error) {
       if (requestId === booksRequestId.current) {
@@ -56,6 +58,7 @@ export function useLibraryBooks(copy: Copy) {
   return {
     books,
     booksLoading,
+    booksLoaded,
     booksError,
     refreshBooks,
     dismissBooksError: () => setBooksError(null),

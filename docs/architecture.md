@@ -19,6 +19,10 @@ to help contributors navigate the code.
   not cached. A new build takes over automatically: the worker activates at
   once and the page reloads, so a rebuilt app is visible without a manual
   update step.
+- **calibre plugin:** `calibre-plugin/` holds an optional calibre plugin that finds a
+  calibre book in `GET /books` by `source_hash`, uploads a missing EPUB through
+  `POST /books`, and opens `/?book=<id>`. It never starts an extraction. See its
+  [README](../calibre-plugin/README.md).
 - **Persistence:** Books, chapters, paragraphs, extracted entities and facts,
   jobs, and reading progress are stored in SQLite.
 - **External AI:** `AI_PROVIDER` selects Claude (default, through the Claude Code
@@ -203,6 +207,8 @@ navigation boundaries is rejected instead of silently remapping saved data.
 - `src/useLibraryBooks.ts`, `src/useUpload.ts`, and `src/useBackup.ts` own the
   library state and requests. `App.tsx` calls them so selections, notices, and
   running requests survive a visit to the reader.
+- `src/useBookLink.ts` opens the book named in the address (`/?book=<id>`) once the
+  library is loaded, and removes the parameter on the way back to the library.
 - `src/useExtraction.ts` owns extraction range selection, start/resume
   actions, and job polling. `src/ExtractionDialog.tsx` renders the form;
   `src/ExtractionStatus.tsx` keeps progress and safe errors on the book card.

@@ -12,6 +12,8 @@ export function LibraryView({
   library,
   uploading,
   uploadMessage,
+  bookLinkError,
+  onDismissBookLinkError,
   backupBusy,
   onOpen,
 }: {
@@ -19,6 +21,8 @@ export function LibraryView({
   library: ReturnType<typeof useLibraryBooks>;
   uploading: boolean;
   uploadMessage: string | null;
+  bookLinkError: string | null;
+  onDismissBookLinkError: () => void;
   backupBusy: boolean;
   onOpen: (book: Book) => void;
 }) {
@@ -42,6 +46,13 @@ export function LibraryView({
       <h2 className="visually-hidden" id="library-heading">
         {copy.library}
       </h2>
+      {bookLinkError && (
+        <ErrorNotice
+          copy={copy}
+          message={bookLinkError}
+          onDismiss={onDismissBookLinkError}
+        />
+      )}
       {deleteError && (
         <ErrorNotice
           copy={copy}

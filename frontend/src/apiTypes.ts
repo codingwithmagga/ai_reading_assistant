@@ -23,6 +23,8 @@ export interface Book {
   subject: BookSubject | null;
   /** Notes cover the whole book instead of following the position; never for a novel. */
   whole_book_lookup: boolean;
+  /** SHA-256 of the uploaded EPUB file. */
+  source_hash: string;
 }
 
 export interface Series {
@@ -32,7 +34,6 @@ export interface Series {
 }
 
 export interface UploadedBook extends Book {
-  source_hash: string;
   reused: boolean;
   error: string | null;
 }

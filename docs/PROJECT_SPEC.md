@@ -441,7 +441,8 @@ with up to five key takeaways, stored as a list in
   its kind or subject.
 - `GET /books`, `GET /books/{id}`, `DELETE /books/{id}`. Books report
   `series_id`, `series_name`, and `series_volume` (all `null` without a series),
-  and `kind`, `subject`, and `whole_book_lookup`.
+  and `kind`, `subject`, `whole_book_lookup`, and `source_hash` (SHA-256 of the
+  uploaded EPUB file, so a client can recognize its own copy).
 - `PATCH /books/{id} {kind, subject}` changes kind and subject. Errors:
   `book_not_found` (HTTP 404), `invalid_book_kind` (HTTP 422),
   `extraction_job_active` while an extraction job is pending, running, or paused,
@@ -642,7 +643,9 @@ Views:
    action is disabled while an extraction job is pending or running. The card also
    shows how many chapters are extracted completely or partly, as a bar with one
    segment per chapter, and lists the state of each chapter on request. A settings
-   page holds language, theme, and backup.
+   page holds language, theme, and backup. The address `/?book=<id>` opens that book
+   directly in the reader; an unknown book leads to the library with a message, and
+   returning to the library removes the parameter.
 2. **Reader:** render stored chapter paragraphs with safe plain-text fallback
    and approved inline formatting, show images in the width of the text with their
    caption and in their own size after a tap, navigate chapters (including previous and

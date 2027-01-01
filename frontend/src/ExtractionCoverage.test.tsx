@@ -19,6 +19,7 @@ const book: api.Book = {
   kind: "nonfiction",
   subject: "programming",
   whole_book_lookup: false,
+  source_hash: "hash",
 };
 
 const runningJob: api.ExtractionJob = {

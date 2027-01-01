@@ -107,14 +107,15 @@ export function isBook(value: unknown): value is Book & Record<string, unknown> 
       (isNonNegativeInteger(value.series_volume) && value.series_volume >= 1)) &&
     isBookKindWithSubject(value.kind, value.subject) &&
     (value.whole_book_lookup === false ||
-      (value.whole_book_lookup === true && value.kind === "nonfiction"));
+      (value.whole_book_lookup === true && value.kind === "nonfiction")) &&
+    isString(value.source_hash);
 }
 export function isSeries(value: unknown): value is Series {
   return isRecord(value) && isString(value.id) && isString(value.name) &&
     isString(value.created_at);
 }
 export function isUploadedBook(value: unknown): value is UploadedBook {
-  return isBook(value) && isString(value.source_hash) &&
+  return isBook(value) &&
     typeof value.reused === "boolean" && isNullableString(value.error);
 }
 export function isExtractionJob(value: unknown): value is ExtractionJob {

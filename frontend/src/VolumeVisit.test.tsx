@@ -27,6 +27,7 @@ const book: api.Book = {
   kind: "fiction",
   subject: null,
   whole_book_lookup: false,
+  source_hash: "hash",
 };
 
 const READING_POSITION = 4;
